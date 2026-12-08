@@ -21,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Validate compose
+        run: docker compose -f deploy/compose.yml config --quiet
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
