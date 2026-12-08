@@ -39,6 +39,24 @@
 > 状态：`待办` / `进行中` / `待验收` / `完成` / `阻塞`。**同一时间只允许一个任务处于「进行中」。**
 > 每个任务完成后必须贴自测证据；没有证据不得改为 `待验收`。
 
+### 3.1 阶段技能（每阶段开始前加载）
+
+| 阶段 | 必加载 | 说明 |
+|---|---|---|
+| P0 | `ci-cd-and-automation`；`fullstack-engineering-playbook` → `references/nestjs-architecture.md`；`test-driven-development`（T-004 起加 `references/postgresql-data-layer.md`） | 骨架、配置、通道、最小闭环 |
+| P1 | `references/postgresql-data-layer.md`；`test-driven-development`；`code-simplification`（移植后收尾） | 入库、分块、索引 |
+| P2 | `references/nestjs-architecture.md`；`test-driven-development`；`api-and-interface-design`（T-029 前后）；`code-review-and-quality`（阶段末） | 检索、问答、引用 |
+| P3 | `security-and-hardening`；`references/postgresql-data-layer.md`；`test-driven-development` | 权限、ACL、审计 |
+| P4 | `observability-and-instrumentation`；`references/production-operations.md`；`ci-cd-and-automation` | 监控、压测、上线 |
+| P5 | `security-and-hardening`；`references/postgresql-data-layer.md`；`test-driven-development`；`frontend-ui-engineering`（仅 v1.1 界面，Vue 覆盖见 ADR） | 文档级 ACL |
+
+**规则**：
+
+- 每阶段第一个任务开始前，加载本阶段「必加载」技能；报告中写「已加载：…」。
+- 阶段内任务类型变化时，按 `.agents/skills/INDEX.zh.md` 的「任务路由」补加载。
+- 技能与项目约定冲突时，以 `AGENTS.md` / `docs/adr/` 为准（尤其前端：Vue 不用 React 结构）。
+- 加载技能不是目的：报告里要写清它**具体影响了哪些文件或结构**。
+
 ### P0 — Walking Skeleton（10d）
 
 | ID | 任务 | 依赖 | 自测点 | 交付物 | 估时 | 状态 |
