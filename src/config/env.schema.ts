@@ -17,6 +17,15 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  FEISHU_APP_ID: z.string().min(1),
+  FEISHU_APP_SECRET: z.string().min(1),
+  FEISHU_BOT_MODE: z.enum(['websocket', 'webhook']).default('websocket'),
+  FEISHU_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  FEISHU_VERIFICATION_TOKEN: z.string().optional(),
+  FEISHU_ENCRYPT_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

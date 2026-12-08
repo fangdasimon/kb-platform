@@ -46,4 +46,20 @@ export class AppConfigService {
   get s3ForcePathStyle(): Env['S3_FORCE_PATH_STYLE'] {
     return this.config.get('S3_FORCE_PATH_STYLE', { infer: true });
   }
+
+  get feishuAppId(): Env['FEISHU_APP_ID'] {
+    return this.config.get('FEISHU_APP_ID', { infer: true });
+  }
+
+  get feishuAppSecret(): Env['FEISHU_APP_SECRET'] {
+    return this.config.get('FEISHU_APP_SECRET', { infer: true });
+  }
+
+  get feishuBotMode(): Env['FEISHU_BOT_MODE'] {
+    return this.config.get('FEISHU_BOT_MODE', { infer: true });
+  }
+
+  get feishuEnabled(): Env['FEISHU_ENABLED'] {
+    return this.config.get('FEISHU_ENABLED', { infer: true });
+  }
 }
