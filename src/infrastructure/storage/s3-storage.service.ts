@@ -35,7 +35,9 @@ function isAlreadyExistsError(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return false;
   }
-  return error.name === 'BucketAlreadyOwnedByYou' || error.name === 'BucketAlreadyExists';
+  // BucketAlreadyExists means another account owns the global bucket name on AWS.
+  // Only the same-owner case is a safe idempotent success.
+  return error.name === 'BucketAlreadyOwnedByYou';
 }
 
 @Injectable()

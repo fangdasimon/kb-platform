@@ -16,6 +16,7 @@ describe('S3 storage adapter', () => {
   let storage: ObjectStorage;
   let config: AppConfigService;
   const key = `t005/${randomUUID()}.txt`;
+  const shortTtlKey = `t005/${randomUUID()}-short.txt`;
   const content = 'hello kb-platform';
 
   beforeAll(async () => {
@@ -30,6 +31,7 @@ describe('S3 storage adapter', () => {
   afterAll(async () => {
     if (storage) {
       await storage.delete(key).catch(() => undefined);
+      await storage.delete(shortTtlKey).catch(() => undefined);
     }
     if (moduleRef) {
       await moduleRef.close();
@@ -67,6 +69,16 @@ describe('S3 storage adapter', () => {
 
   it('rejects a TTL above two hours', async () => {
     await expect(storage.presignGet(key, 7201)).rejects.toThrow(/7200/);
+  });
+
+  it('rejects a presigned URL after it expires', async () => {
+    await storage.upload(shortTtlKey, Buffer.from(content), 'text/plain');
+    const url = await storage.presignGet(shortTtlKey, 1);
+
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+
+    const response = await fetch(url);
+    expect(response.status).toBe(403);
   });
 
   it('rejects an invalid object key', async () => {
