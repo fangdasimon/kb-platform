@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
 import { AppConfigService } from '../../../config/app-config.service';
 import type { FeishuMessenger } from './feishu.port';
+import { SafeFeishuSdkLogger } from './feishu-sdk-logger';
 
 @Injectable()
 export class FeishuApiService implements FeishuMessenger, OnModuleInit {
@@ -19,7 +20,8 @@ export class FeishuApiService implements FeishuMessenger, OnModuleInit {
     this.client = new lark.Client({
       appId: this.appId,
       appSecret: this.appSecret,
-      loggerLevel: lark.LoggerLevel.error,
+      logger: new SafeFeishuSdkLogger(),
+      loggerLevel: lark.LoggerLevel.warn,
     });
   }
 

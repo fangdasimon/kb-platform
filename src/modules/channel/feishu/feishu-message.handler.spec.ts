@@ -92,6 +92,14 @@ describe('FeishuMessageHandler', () => {
     expect(sendText).toHaveBeenCalledWith('oc_2', '目前只支持文本消息');
   });
 
+  it('does not throw when echo delivery fails', async () => {
+    const { handler, sendText } = createHandler();
+    sendText.mockRejectedValue(new Error('network down'));
+
+    await expect(handler.handle(createMessageEvent())).resolves.toBeUndefined();
+    expect(sendText).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores events without an event id', async () => {
     const { handler, sendText } = createHandler();
 

@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 
 import { AppConfigService } from '../../../config/app-config.service';
 import { FeishuMessageHandler } from './feishu-message.handler';
+import { SafeFeishuSdkLogger } from './feishu-sdk-logger';
 
 @Injectable()
 export class FeishuWsService implements OnModuleInit, OnModuleDestroy {
@@ -32,6 +33,7 @@ export class FeishuWsService implements OnModuleInit, OnModuleDestroy {
     this.wsClient = new lark.WSClient({
       appId: this.config.feishuAppId,
       appSecret: this.config.feishuAppSecret,
+      logger: new SafeFeishuSdkLogger(),
       loggerLevel: lark.LoggerLevel.warn,
       autoReconnect: true,
       handshakeTimeoutMs: 10_000,
