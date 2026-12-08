@@ -24,7 +24,7 @@ description: 全栈 TypeScript 项目交付手册与脚手架入口。用于开�
 
 ## 路由表
 
-> **技能名解析**：先查项目 `AGENTS.md` 的技能索引或 `.scaffold/skills/INDEX.zh.md`，按路径 Read 对应的 `SKILL.md`；不要依赖客户端是否安装了该技能。
+> **技能名解析**：先按技能名加载（ZCode 扫描 `.agents/skills/`）；失败再查项目 `AGENTS.md` 的技能索引或 `.agents/skills/INDEX.zh.md`，按路径 Read 对应 `SKILL.md`。
 
 | 任务 | 读什么 |
 |---|---|
@@ -107,7 +107,7 @@ description: 全栈 TypeScript 项目交付手册与脚手架入口。用于开�
 
 ## 新项目启动
 
-1. **放技能。** 团队：`mkdir -p .scaffold && cp -R skills .scaffold/`；个人：装全局。
+1. **放技能。** 团队：`mkdir -p .agents && cp -R skills .agents/`；个人：装全局。
 2. **复制模板。** 把 `project-template/` 复制到新仓库根目录。
 3. **填 `AGENTS.md`。** 记 `scaffold`、`skill_path`、命令、所有权；技术栈已定，不需要重新讨论。
 4. **需求 → SPEC。** 用户一次讲完，Agent 归档，只问缺口；三节逐项确认。

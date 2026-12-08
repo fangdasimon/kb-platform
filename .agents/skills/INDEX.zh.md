@@ -6,30 +6,45 @@
 
 路由表里出现「技能 `xxx`」时，按以下顺序找到它：
 
-1. 项目 `AGENTS.md` 的「技能索引」表 → 相对路径
-2. 本文件的路径列
-3. 运行时技能注册表（`~/.zcode/skills/` 等，仅当上面都没有时）
+1. 运行时按技能名加载（ZCode 扫描 `<repo>/.agents/skills/`，`SKILL.md` 的 `name` 即技能名）
+2. 加载失败时，按本文件「技能清单」的路径 Read 对应 `SKILL.md`
+3. 仍找不到时，才考虑用户级 `~/.zcode/skills/`
 
 **读法**：先读该目录的 `SKILL.md`；只在它明确要求时，再读同目录 `references/` 下的文件。不要一次读完所有技能。
+
+## 任务路由（任务类型 → 先加载）
+
+| 任务 | 先加载 |
+|---|---|
+| 仓库骨架 / CI / 发布 | `ci-cd-and-automation`；`fullstack-engineering-playbook` → `references/nestjs-architecture.md` |
+| NestJS 模块 / DI / Guard / 配置 | `fullstack-engineering-playbook` → `references/nestjs-architecture.md` |
+| 数据库 / 迁移 / 索引 / 慢查询 | `fullstack-engineering-playbook` → `references/postgresql-data-layer.md` |
+| API / DTO / 契约 | `api-and-interface-design` |
+| 前端（v1.1，Vue） | `frontend-ui-engineering`（只取设计原则；Vue 约定见项目 ADR） |
+| 测试 / 修 bug | `test-driven-development`；调试用 `debugging-and-error-recovery` |
+| 权限 / 鉴权 / 输入校验 | `security-and-hardening` |
+| 监控 / 告警 / 上线 | `observability-and-instrumentation`；`production-operations.md` |
+
+**闸门**：任务开始前，在报告里写「已加载：<技能 / reference>」；没有加载就开始写代码，视为任务未完成。
 
 ## 技能清单
 
 | 技能 | 用途 | 什么时候命中 | 路径 |
 |---|---|---|---|
-| `fullstack-engineering-playbook` | 总入口：技术栈默认值、文档协议、路由表 | 开新项目、横跨多层的任务、不确定读哪份参考 | `skills/fullstack-engineering-playbook/SKILL.md` |
-| `spec-driven-development` | 先写规格再写代码 | 新项目/新功能、需求模糊、要拆能力地图 | `skills/spec-driven-development/SKILL.md` |
-| `planning-and-task-breakdown` | 把规格拆成有序、可验收的任务 | 有 SPEC、需要排期与依赖、任务太大不知从哪下手 | `skills/planning-and-task-breakdown/SKILL.md` |
-| `incremental-implementation` | 小步交付、每步可验证 | 改动超过一个文件、要开 feature flag、想一次写太多 | `skills/incremental-implementation/SKILL.md` |
-| `test-driven-development` | 红-绿-重构 | 写逻辑、修 bug、改行为；**先写失败测试** | `skills/test-driven-development/SKILL.md` |
-| `code-review-and-quality` | 多维度代码评审 | 合并前；评审自己/他人/agent 写的代码 | `skills/code-review-and-quality/SKILL.md` |
-| `security-and-hardening` | 安全加固与威胁建模 | 处理用户输入、鉴权、会话、第三方集成、OWASP、隐私合规 | `skills/security-and-hardening/SKILL.md` |
-| `api-and-interface-design` | 稳定的 API / 模块边界 | 设计 REST/GraphQL、定义 DTO、前后端契约 | `skills/api-and-interface-design/SKILL.md` |
-| `frontend-ui-engineering` | 生产级可访问 UI | 写页面/组件、响应式、WCAG、状态管理 | `skills/frontend-ui-engineering/SKILL.md` |
-| `documentation-and-adrs` | ADR 与文档漂移检测 | 记录不可逆决策、改公开 API、文档可能过期 | `skills/documentation-and-adrs/SKILL.md` |
-| `ci-cd-and-automation` | CI/CD 与质量门禁 | 搭流水线、配测试/构建/发布 | `skills/ci-cd-and-automation/SKILL.md` |
-| `debugging-and-error-recovery` | 系统化根因定位 | 测试挂了、构建坏了、昨天还好今天不行 | `skills/debugging-and-error-recovery/SKILL.md` |
-| `code-simplification` | 不改变行为的前提下简化 | 代码能跑但难读、嵌套太深、复杂度堆积 | `skills/code-simplification/SKILL.md` |
-| `observability-and-instrumentation` | 日志/指标/追踪/告警 | 上线需要证据、线上问题查不出原因 | `skills/observability-and-instrumentation/SKILL.md` |
+| `fullstack-engineering-playbook` | 总入口：技术栈默认值、文档协议、路由表 | 开新项目、横跨多层的任务、不确定读哪份参考 | `.agents/skills/fullstack-engineering-playbook/SKILL.md` |
+| `spec-driven-development` | 先写规格再写代码 | 新项目/新功能、需求模糊、要拆能力地图 | `.agents/skills/spec-driven-development/SKILL.md` |
+| `planning-and-task-breakdown` | 把规格拆成有序、可验收的任务 | 有 SPEC、需要排期与依赖、任务太大不知从哪下手 | `.agents/skills/planning-and-task-breakdown/SKILL.md` |
+| `incremental-implementation` | 小步交付、每步可验证 | 改动超过一个文件、要开 feature flag、想一次写太多 | `.agents/skills/incremental-implementation/SKILL.md` |
+| `test-driven-development` | 红-绿-重构 | 写逻辑、修 bug、改行为；**先写失败测试** | `.agents/skills/test-driven-development/SKILL.md` |
+| `code-review-and-quality` | 多维度代码评审 | 合并前；评审自己/他人/agent 写的代码 | `.agents/skills/code-review-and-quality/SKILL.md` |
+| `security-and-hardening` | 安全加固与威胁建模 | 处理用户输入、鉴权、会话、第三方集成、OWASP、隐私合规 | `.agents/skills/security-and-hardening/SKILL.md` |
+| `api-and-interface-design` | 稳定的 API / 模块边界 | 设计 REST/GraphQL、定义 DTO、前后端契约 | `.agents/skills/api-and-interface-design/SKILL.md` |
+| `frontend-ui-engineering` | 生产级可访问 UI | 写页面/组件、响应式、WCAG、状态管理 | `.agents/skills/frontend-ui-engineering/SKILL.md` |
+| `documentation-and-adrs` | ADR 与文档漂移检测 | 记录不可逆决策、改公开 API、文档可能过期 | `.agents/skills/documentation-and-adrs/SKILL.md` |
+| `ci-cd-and-automation` | CI/CD 与质量门禁 | 搭流水线、配测试/构建/发布 | `.agents/skills/ci-cd-and-automation/SKILL.md` |
+| `debugging-and-error-recovery` | 系统化根因定位 | 测试挂了、构建坏了、昨天还好今天不行 | `.agents/skills/debugging-and-error-recovery/SKILL.md` |
+| `code-simplification` | 不改变行为的前提下简化 | 代码能跑但难读、嵌套太深、复杂度堆积 | `.agents/skills/code-simplification/SKILL.md` |
+| `observability-and-instrumentation` | 日志/指标/追踪/告警 | 上线需要证据、线上问题查不出原因 | `.agents/skills/observability-and-instrumentation/SKILL.md` |
 
 ## 项目级覆盖（重要）
 
