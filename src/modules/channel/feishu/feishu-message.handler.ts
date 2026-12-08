@@ -19,6 +19,7 @@ interface FeishuMessageEvent {
   sender?: { sender_type?: string };
   message?: {
     message_id?: string;
+    chat_id?: string;
     message_type?: string;
     content?: string;
   };
@@ -66,12 +67,13 @@ export class FeishuMessageHandler {
     }
 
     const message = event.message;
-    const messageId = message?.message_id;
 
-    if (!messageId) {
-      this.logger.warn(`Feishu event ${eventId} has no message_id`);
+    if (!message || !message.chat_id) {
+      this.logger.warn(`Feishu event ${eventId} has no chat_id`);
       return;
     }
+
+    const chatId = message.chat_id;
 
     if (event.sender?.sender_type === 'app') {
       return;
@@ -82,11 +84,11 @@ export class FeishuMessageHandler {
     const startedAt = Date.now();
 
     try {
-      await this.messenger.replyText(messageId, reply);
-      this.logger.log(`Replied to Feishu event ${eventId} in ${Date.now() - startedAt}ms`);
+      await this.messenger.sendText(chatId, reply);
+      this.logger.log(`Echoed Feishu event ${eventId} in ${Date.now() - startedAt}ms`);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Failed to reply to Feishu event ${eventId}: ${detail}`);
+      this.logger.error(`Failed to echo Feishu event ${eventId}: ${detail}`);
     }
   }
 }

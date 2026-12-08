@@ -37,51 +37,51 @@ function createMessageEvent(overrides: Partial<TestEventBody['event']> = {}): Te
 
 function createHandler(): {
   handler: FeishuMessageHandler;
-  replyText: ReturnType<typeof vi.fn>;
+  sendText: ReturnType<typeof vi.fn>;
 } {
-  const replyText = vi.fn().mockResolvedValue(undefined);
-  const messenger: FeishuMessenger = { replyText };
+  const sendText = vi.fn().mockResolvedValue(undefined);
+  const messenger: FeishuMessenger = { sendText };
   const handler = new FeishuMessageHandler(messenger, new FeishuEventDeduplicator());
-  return { handler, replyText };
+  return { handler, sendText };
 }
 
 describe('FeishuMessageHandler', () => {
   it('echoes a text message', async () => {
-    const { handler, replyText } = createHandler();
+    const { handler, sendText } = createHandler();
 
     await handler.handle(createMessageEvent());
 
-    expect(replyText).toHaveBeenCalledWith('om_1', '收到：你好');
+    expect(sendText).toHaveBeenCalledWith('oc_1', '收到：你好');
   });
 
   it('processes a duplicate event only once', async () => {
-    const { handler, replyText } = createHandler();
+    const { handler, sendText } = createHandler();
     const event = createMessageEvent();
 
     await handler.handle(event);
     await handler.handle(event);
 
-    expect(replyText).toHaveBeenCalledTimes(1);
+    expect(sendText).toHaveBeenCalledTimes(1);
   });
 
   it('ignores messages sent by the bot itself', async () => {
-    const { handler, replyText } = createHandler();
+    const { handler, sendText } = createHandler();
 
     await handler.handle(
       createMessageEvent({ sender: { sender_type: 'app', sender_id: { open_id: 'ou_bot' } } }),
     );
 
-    expect(replyText).not.toHaveBeenCalled();
+    expect(sendText).not.toHaveBeenCalled();
   });
 
   it('replies with a fixed message for non-text messages', async () => {
-    const { handler, replyText } = createHandler();
+    const { handler, sendText } = createHandler();
 
     await handler.handle(
       createMessageEvent({
         message: {
           message_id: 'om_2',
-          chat_id: 'oc_1',
+          chat_id: 'oc_2',
           chat_type: 'p2p',
           message_type: 'image',
           content: '{"image_key":"img_1"}',
@@ -89,14 +89,14 @@ describe('FeishuMessageHandler', () => {
       }),
     );
 
-    expect(replyText).toHaveBeenCalledWith('om_2', '目前只支持文本消息');
+    expect(sendText).toHaveBeenCalledWith('oc_2', '目前只支持文本消息');
   });
 
   it('ignores events without an event id', async () => {
-    const { handler, replyText } = createHandler();
+    const { handler, sendText } = createHandler();
 
     await handler.handle({ header: {}, event: createMessageEvent().event });
 
-    expect(replyText).not.toHaveBeenCalled();
+    expect(sendText).not.toHaveBeenCalled();
   });
 });
