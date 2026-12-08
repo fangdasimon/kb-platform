@@ -10,10 +10,10 @@
 
 | 项 | 状态 |
 |---|---|
-| 阶段 | **P0 可开始（S1/S2/S3 全部通过）** |
-| 已完成 | SPEC v0.1；脚手架 1.1.0（13 个技能 vendored）；飞书应用已发布；S1/S2/S3 三项验证通过 |
+| 阶段 | **P0 进行中（T-001 完成，T-002 待开始）** |
+| 已完成 | SPEC v0.1；脚手架 1.1.0（13 个技能 vendored）；飞书应用已发布；S1/S2/S3 三项验证通过；T-001 仓库骨架 |
 | 阻塞 | 无。App ID/Secret 需重置后写入本地 `.env` |
-| 下一步 | 补 RUNBOOK/ADR/evals → 交给 agent 执行 T-001 |
+| 下一步 | T-002 配置与健康检查（Zod env + `/health` + 优雅停机） |
 
 ---
 
@@ -61,7 +61,7 @@
 
 | ID | 任务 | 依赖 | 自测点 | 交付物 | 估时 | 状态 |
 |---|---|---|---|---|---|---|
-| T-001 | 仓库骨架：pnpm、TS strict、eslint、vitest、GitHub Actions | — | `pnpm verify` 全绿；CI 通过 | 仓库 + CI | 1d | 待验收 |
+| T-001 | 仓库骨架：pnpm、TS strict、eslint、vitest、GitHub Actions | — | `pnpm verify` 全绿；CI 通过 | 仓库 + CI | 1d | 完成 |
 | T-002 | 配置加载（Zod）+ `/health` + 优雅停机 | T-001 | 缺 env 启动失败并指出字段；SIGTERM 10s 内退出 | 服务骨架 | 1d | 待办 |
 | T-003 | docker-compose：PG(paradedb)、Redis、MinIO、docreader | T-001 | `docker compose up -d` 后四个服务 healthy | compose 文件 | 1d | 待办 |
 | T-004 | 迁移框架 + 初始 schema（见 SPEC §7.3） | T-003 | 空库迁移成功；重复执行幂等 | migrations | 1.5d | 待办 |
