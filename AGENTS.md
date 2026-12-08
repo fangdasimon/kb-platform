@@ -10,7 +10,7 @@
 
 ```yaml
 scaffold: fullstack-engineering-playbook@1.1.0
-skill_path: .zcode/skills/fullstack-engineering-playbook
+skill_path: .agents/skills/fullstack-engineering-playbook
 ```
 
 ## 技术栈
@@ -51,18 +51,17 @@ pnpm verify       # 全部门禁，提交前必跑
 
 ## 技能索引
 
-- **运行时注册**：`.zcode/skills/`（ZCode 自动发现，按技能名加载）。
-- **源与中文索引**：`.scaffold/skills/`（供应商中立；`INDEX.zh.md` 说明用途、触发场景、路径）。
-- 命中路由表里的技能名时，优先按名加载；加载失败再按 `INDEX.zh.md` 的路径 Read。
-- 技能目录只读。改技能只能改 `.scaffold/skills/` 源，然后跑 `./scripts/sync-skills.sh`；**不要直接改 `.zcode/skills/`**。
+- 全部技能在 `.agents/skills/`：ZCode 会扫描工作区的 `.agents/skills/`，按技能名加载；遵循 `.agents` 约定的其他客户端也能读。
+- 中文索引：`.agents/skills/INDEX.zh.md`（用途、触发场景、路径）。
+- 命中技能名时优先按名加载；加载失败再按索引路径 Read。
+- 技能只读；升级时整目录替换，不逐文件改。
 - 与本项目冲突时以本文件 / `docs/adr/` 为准。
 
 ## 文件所有权
 
 | 路径 | 所有者 | 可写 |
 |---|---|---|
-| `.scaffold/skills/**` | scaffold | 源：只在升级技能时整目录替换 |
-| `.zcode/skills/**` | scaffold | 生成物：由 `scripts/sync-skills.sh` 同步，不手改 |
+| `.agents/skills/**` | scaffold | 否，只读；升级时整目录替换 |
 | `AGENTS.md` / `SPEC.md` / `PLAN.md` / `RUNBOOK.md` | 本项目 | 是 |
 | `docs/adr/` | 本项目 | 追加，不改旧 ADR |
 | `docs/evals/` | 本项目 | 追加，期望值人工确认 |

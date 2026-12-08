@@ -38,14 +38,13 @@ cp .env.example .env   # 填真实值；.env 已在 .gitignore
 | `docs/RUNBOOK.md` | 发布 / 回滚 / 备份 / 告警 / 故障 |
 | `docs/adr/` | 7 条不可逆决策 |
 | `docs/evals/` | 50 条评测用例 + 口径 |
-| `.zcode/skills/` | 技能运行时注册（ZCode 按名加载） |
-| `.scaffold/skills/` | 技能源与中文索引（改这里，再跑 `scripts/sync-skills.sh`） |
+| `.agents/skills/` | 技能（ZCode 自动扫描，按名加载）+ 中文索引 |
 | `spikes/` | P0 前的三个验证脚本与结果 |
 
 ## 关键约束
 
 - 文档用中文；代码、注释、commit message 用英文。
 - 权限相关改动必须附越权测试；prompt / 模型 / 检索参数改动必须跑 eval。
-- 技能：改 `.scaffold/skills/` 源 → 跑 `./scripts/sync-skills.sh`；不直接改 `.zcode/skills/`。
-- 不改 `.scaffold/skills/` 里的上游原文；不动 `docs/SPEC.md` 的已确认决策，除非先讨论。
+- 技能只读：`.agents/skills/` 整目录替换升级，不逐文件改。
+- 不动 `docs/SPEC.md` 的已确认决策，除非先讨论。
 - 生产环境 `LOG_FULL_CONTENT=false`；开发期可开。
