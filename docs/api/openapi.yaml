@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: 企业知识助手 API
+  version: 0.1.0
+  description: |
+    契约占位。P0 起由 DTO / @nestjs/swagger 生成，不要手改。
+    当前仅列出健康检查与飞书回调入口，其余在对应任务中补齐。
+paths:
+  /health:
+    get:
+      summary: 健康检查
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+components:
+  schemas: {}

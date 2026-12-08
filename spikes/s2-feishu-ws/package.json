@@ -1,0 +1,11 @@
+{
+  "name": "spike-s2-feishu-ws",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.30.0"
+  }
+}

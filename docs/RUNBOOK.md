@@ -1,0 +1,195 @@
+# 运行手册（RUNBOOK）
+
+> 目标形态：单机 Docker Compose（`api` / `worker` / `postgres` / `redis` / `minio` / `docreader`）。
+> 命令中的 `deploy/compose.yml`、镜像名、脚本名以 P0 落地为准；本文件先定义流程与判定标准。
+
+---
+
+## 1. 环境
+
+| 环境 | 用途 | 地址 | 数据库 | 备注 |
+|---|---|---|---|---|
+| dev | 本地开发 | http://localhost:3000 | compose 内 PG | `LOG_FULL_CONTENT=true` 允许 |
+| staging | 预发 | 待定 | 独立库 | 与生产同构；迁移先在这里跑 |
+| prod | 生产 | 待定 | 独立库 | `LOG_FULL_CONTENT=false` 强制 |
+
+---
+
+## 2. 密钥与配置
+
+| 变量 | 用途 | 来源 | 轮换 |
+|---|---|---|---|
+| `FEISHU_APP_ID` / `FEISHU_APP_SECRET` | 飞书应用 | 开放平台 | 泄露立即轮换 |
+| `MODEL_API_KEY` | 模型网关 | ogllmapi | 90 天 |
+| `DATABASE_URL` | PostgreSQL | 部署时生成 | 密码 90 天 |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | MinIO/对象存储 | 部署时生成 | 90 天 |
+| `JWT_SECRET` | 会话签名 | `openssl rand -hex 32` | 泄露立即轮换 |
+| `LANGFUSE_PUBLIC_KEY` / `SECRET_KEY` | 追踪 | Langfuse Cloud | 按需 |
+| `SENTRY_DSN` | 错误追踪 | Sentry | 按需 |
+| `LOG_FULL_CONTENT` | 是否记录全文 | 手写 | 生产必须 `false` |
+
+规则：
+
+- `.env` 只存在于服务器，权限 `600`，**永不入 Git**；仓库只有 `.env.example`。
+- 轮换步骤：新值写入 `.env` → `docker compose up -d --no-deps api worker` → 验证 → 在提供方使旧值失效。
+- 任何密钥出现在聊天/工单/截图中，视为已泄露，走轮换。
+
+---
+
+## 3. 发布
+
+```bash
+# 1. 确认版本
+git rev-parse --short HEAD
+
+# 2. 拉取镜像
+docker compose -f deploy/compose.yml pull api worker
+
+# 3. 迁移（见 §4）
+docker compose -f deploy/compose.yml run --rm api pnpm migrate
+
+# 4. 发布（只重启应用，不动数据库）
+docker compose -f deploy/compose.yml up -d --no-deps api worker
+
+# 5. 验证
+curl -fsS http://localhost:3000/health
+# 飞书发一条已知问题，确认有答案 + 引用
+
+# 6. 观察 10 分钟
+# 5xx 比例、P95 首字延迟、队列积压、模型错误率
+```
+
+发布纪律：
+
+- 低峰发布；一次只发一个服务。
+- 迁移与发布分开：迁移失败不发布，发布失败不回滚数据库。
+- 每次发布记录：commit、迁移版本、eval 结果、发布人。
+
+---
+
+## 4. 数据库迁移
+
+- 迁移文件在 `prisma/migrations/`，允许裸 SQL（`halfvec` 索引、BM25 索引必须裸 SQL）。
+- **staging 先跑**；生产只在一个 job 执行，禁止并发。
+- 执行前：`pnpm migrate status` 确认待执行列表。
+- 破坏性变更采用两步：先加列/双写 → 切读 → 下个版本再删旧列。
+- 迁移脚本必须可重复执行（`IF NOT EXISTS` / 幂等检查）。
+
+---
+
+## 5. 回滚
+
+```bash
+# 用上一个镜像 tag 重启应用
+docker compose -f deploy/compose.yml up -d --no-deps \
+  api worker   # 需先把 compose 中的 tag 改为上一个版本
+```
+
+- 镜像回滚目标：**5 分钟内**完成。
+- **数据库迁移不回滚**（forward-only）。必须回退时走 §6 备份恢复。
+- 回滚后验证：`/health`、一条真实问答、一条权限用例（UC-2）。
+
+---
+
+## 6. 备份与恢复
+
+| 对象 | 方式 | 频率 | 保留 |
+|---|---|---|---|
+| PostgreSQL | `pg_dump -Fc` | 每日 02:00 | 14 天 + 每月 1 份 3 个月 |
+| MinIO | `mc mirror --overwrite` 到备份桶/异地 | 每日 | 30 天 |
+| `.env` | 加密后存密码管理器 | 变更时 | 长期 |
+
+恢复步骤：
+
+1. 新建空库（不要覆盖生产库）。
+2. `pg_restore -d <new_db> <dump>`。
+3. `pnpm migrate deploy`，确认无待执行。
+4. 校验行数：`knowledge_bases` / `documents` / `chunks` / `embeddings` / `messages`。
+5. 起一个临时 api 指向新库，跑冒烟 + `pnpm eval`。
+6. 切流量；旧库保留 48 小时再删。
+
+演练：每季度一次，记录耗时与差异。
+
+---
+
+## 7. 告警
+
+| 告警 | 阈值 | 通知 | 第一步 |
+|---|---|---|---|
+| 健康检查失败 | 2 分钟 | 飞书 + 手机 | 看 `api` 日志与容器状态 |
+| 5xx 比例 | > 2% 持续 5 分钟 | 飞书 | Sentry 看错误栈 |
+| P95 首字延迟 | > 5s 持续 10 分钟 | 飞书 | 看检索耗时 / 模型 TTFB |
+| DB 连接数 | > 80% `max_connections` | 飞书 | 看连接池与慢查询 |
+| 磁盘使用 | > 85% | 飞书 | 清镜像/日志，扩容 |
+| 队列积压 | > 1000 或最老任务 > 10 分钟 | 飞书 | 看 worker、模型配额 |
+| 模型错误率 | > 5% 持续 5 分钟 | 飞书 | 看网关与上游 |
+| 飞书长连接断开 | > 5 分钟 | 飞书 | 看重连日志、重启 channel |
+| 备份失败 | 一次 | 飞书 | 手动重跑并记录 |
+
+---
+
+## 8. 故障处理
+
+### 8.1 数据库连不上
+
+```bash
+docker compose -f deploy/compose.yml ps postgres
+docker compose -f deploy/compose.yml logs --tail=200 postgres
+docker compose -f deploy/compose.yml exec postgres pg_isready
+```
+
+查：磁盘是否满、连接数是否打满、是否有长事务。单机无主从，恢复靠重启/备份。
+
+### 8.2 刚发的版本有问题
+
+1. 立即回滚镜像（§5）。
+2. 若迁移已执行且不兼容 → 停止写入，走备份恢复（§6）。
+3. 记录：版本、现象、影响面、回滚耗时。
+
+### 8.3 模型/网关超时
+
+1. 看网关健康与上游配额（429/5xx）。
+2. 降级：关重排、降 topK、切备用模型。
+3. 对用户返回明确提示，不要静默空答案。
+
+### 8.4 docreader 不可用
+
+1. `docker compose ps docreader` / `logs`。
+2. 重启；仍失败则暂停解析队列（`QUEUE_PAUSE=parse`），保留已入库文档可用。
+3. 恢复后重跑失败任务。
+
+### 8.5 飞书长连接断开
+
+1. 看日志是否有 `ws client ready` 与重连记录。
+2. 检查 App Secret 是否被轮换但未更新。
+3. 重启 channel；仍不行则临时切 webhook + Tunnel（需公网）。
+
+### 8.6 队列积压
+
+1. 看是 parse 还是 embed 队列。
+2. 扩容 worker；检查模型并发配额。
+3. 暂停低优先级任务（如重建索引），保在线问答。
+
+### 8.7 磁盘满
+
+1. `docker system df` / `du` 定位。
+2. 清旧镜像、日志轮转；对象存储扩容。
+3. **不要**直接删数据库文件。
+
+### 8.8 疑似越权/数据泄露（P0）
+
+1. 立即关闭入口（飞书应用停用或 `FEATURE_QA=false`）。
+2. 保留现场：不要删日志、不要重启前先导出。
+3. 查审计日志：谁、何时、访问了哪些资源。
+4. 轮换密钥；通知负责人；按公司流程上报。
+5. 事后：补越权用例进 eval，修权限判定，复盘。
+
+---
+
+## 9. 演练记录
+
+| 日期 | 演练 | 结果 | 耗时 | 改进 |
+|---|---|---|---|---|
+| — | 备份恢复 | 待首次 | — | — |
+| — | 镜像回滚 | 待首次 | — | — |
+| — | 越权应急 | 待首次 | — | — |
