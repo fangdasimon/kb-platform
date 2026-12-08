@@ -22,4 +22,28 @@ export class AppConfigService {
   get databaseUrl(): Env['DATABASE_URL'] {
     return this.config.get('DATABASE_URL', { infer: true });
   }
+
+  get s3Endpoint(): Env['S3_ENDPOINT'] {
+    return this.config.get('S3_ENDPOINT', { infer: true });
+  }
+
+  get s3Region(): Env['S3_REGION'] {
+    return this.config.get('S3_REGION', { infer: true });
+  }
+
+  get s3Bucket(): Env['S3_BUCKET'] {
+    return this.config.get('S3_BUCKET', { infer: true });
+  }
+
+  get s3AccessKeyId(): Env['S3_ACCESS_KEY_ID'] {
+    return this.config.get('S3_ACCESS_KEY_ID', { infer: true });
+  }
+
+  get s3SecretAccessKey(): Env['S3_SECRET_ACCESS_KEY'] {
+    return this.config.get('S3_SECRET_ACCESS_KEY', { infer: true });
+  }
+
+  get s3ForcePathStyle(): Env['S3_FORCE_PATH_STYLE'] {
+    return this.config.get('S3_FORCE_PATH_STYLE', { infer: true });
+  }
 }

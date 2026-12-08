@@ -25,6 +25,7 @@
     "test/**/*.ts",
     "vitest.config.mts",
     "vitest.e2e.config.mts",
+    "vitest.storage.config.mts",
     "prisma7.config.ts"
   ],
   "exclude": ["node_modules", "dist"]

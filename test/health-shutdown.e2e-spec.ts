@@ -106,6 +106,12 @@ describe('service lifecycle', () => {
       PORT: String(port),
       LOG_FULL_CONTENT: 'false',
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+      S3_ENDPOINT: 'http://127.0.0.1:9000',
+      S3_REGION: 'us-east-1',
+      S3_BUCKET: 'kb-files',
+      S3_ACCESS_KEY_ID: 'minioadmin',
+      S3_SECRET_ACCESS_KEY: 'minioadmin',
+      S3_FORCE_PATH_STYLE: 'true',
     });
     child = proc;
     const getStdout = collect(proc.stdout);
