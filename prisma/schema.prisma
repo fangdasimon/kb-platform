@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  parentId  String?  @map("parent_id") @db.Uuid
+  path      String   @unique
+  name      String
+  source    String
+  syncedAt  DateTime @map("synced_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("departments")
+}
+
+model Employee {
+  id         String   @id @default(uuid()) @db.Uuid
+  unionId    String   @unique @map("union_id")
+  name       String
+  status     String
+  employeeNo String   @unique @map("employee_no")
+  email      String?  @unique
+  title      String?
+  source     String
+  syncedAt   DateTime @map("synced_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("employees")
+}
+
+model EmployeeDepartment {
+  employeeId String  @map("employee_id") @db.Uuid
+  deptId     String  @map("dept_id") @db.Uuid
+  isPrimary  Boolean @default(false) @map("is_primary")
+
+  @@id([employeeId, deptId])
+  @@map("employee_departments")
+}
+
+model AclGroup {
+  id        String   @id @default(uuid()) @db.Uuid
+  type      String
+  refId     String?  @map("ref_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("acl_groups")
+}
+
+model AclGroupMember {
+  groupId     String @map("group_id") @db.Uuid
+  subjectType String @map("subject_type")
+  subjectId   String @map("subject_id") @db.Uuid
+
+  @@id([groupId, subjectType, subjectId])
+  @@map("acl_group_members")
+}
+
+model KnowledgeBase {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String
+  ownerDeptId       String   @map("owner_dept_id") @db.Uuid
+  defaultPermission String   @map("default_permission")
+  classification    Int      @db.SmallInt
+  createdBy         String   @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([ownerDeptId, name])
+  @@map("knowledge_bases")
+}
+
+model Document {
+  id             String   @id @default(uuid()) @db.Uuid
+  kbId           String   @map("kb_id") @db.Uuid
+  title          String
+  sourceUri      String   @map("source_uri")
+  classification Int      @db.SmallInt
+  aclGroupIds    String[] @default([]) @map("acl_group_ids") @db.Uuid
+  derivedFrom    String[] @default([]) @map("derived_from") @db.Uuid
+  status         String   @default("pending")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("documents")
+}
+
+model Chunk {
+  id             String   @id @default(uuid()) @db.Uuid
+  docId          String   @map("doc_id") @db.Uuid
+  kbId           String   @map("kb_id") @db.Uuid
+  parentId       String?  @map("parent_id") @db.Uuid
+  chunkIndex     Int      @map("chunk_index")
+  content        String
+  aclGroupIds    String[] @default([]) @map("acl_group_ids") @db.Uuid
+  classification Int      @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([docId, chunkIndex])
+  @@map("chunks")
+}
+
+model Embedding {
+  id             String   @id @default(uuid()) @db.Uuid
+  chunkId        String   @map("chunk_id") @db.Uuid
+  kbId           String   @map("kb_id") @db.Uuid
+  dimension      Int      @db.SmallInt
+  embedding      Unsupported("halfvec")
+  content        String
+  aclGroupIds    String[] @default([]) @map("acl_group_ids") @db.Uuid
+  classification Int      @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([chunkId, dimension])
+  @@map("embeddings")
+}
+
+model Conversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  channel   String   @default("feishu")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("conversations")
+}
+
+model Message {
+  id              String   @id @default(uuid()) @db.Uuid
+  conversationId  String   @map("conversation_id") @db.Uuid
+  role            String
+  content         String
+  renderedContent String?  @map("rendered_content")
+  references      Json     @default("[]")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("messages")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorId      String?  @map("actor_id") @db.Uuid
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String?  @map("resource_id") @db.Uuid
+  result       String
+  ip           String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("audit_logs")
+}

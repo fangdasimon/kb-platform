@@ -20,6 +20,12 @@
     "declaration": false,
     "outDir": "./dist"
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.mts", "vitest.e2e.config.mts"],
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "vitest.config.mts",
+    "vitest.e2e.config.mts",
+    "prisma7.config.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }

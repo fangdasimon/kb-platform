@@ -4,9 +4,9 @@
 
 ## 当前状态
 
-- ✅ 规格、计划、运维手册、7 条 ADR、50 条评测用例已完成
+- ✅ 规格、计划、运维手册、8 条 ADR、50 条评测用例已完成
 - ✅ 三项方案级验证（docreader gRPC / 飞书长连接 / PG 双索引）已通过
-- ⏳ 代码从 `T-001` 开始，按 `docs/PLAN.md` 执行
+- ✅ T-001~T-004 完成；⏳ T-005 S3/MinIO 适配器
 
 ## 仓库职责
 
@@ -19,6 +19,17 @@
 ```bash
 cp .env.example .env   # 填真实值；.env 已在 .gitignore
 ```
+
+## 本地依赖与迁移
+
+```bash
+docker compose -f deploy/compose.yml up -d   # PostgreSQL/ParadeDB、Redis、MinIO、docreader
+brew install dbmate                          # 一次性；CI 用固定版本
+pnpm migrate                                 # 应用 db/migrations 下的纯 SQL 迁移
+pnpm migrate:status                          # 查看已应用/待执行
+```
+
+迁移用 dbmate，Prisma 只负责 Client 生成与 CRUD；不要使用 `prisma migrate dev`（见 `docs/adr/0008`）。
 
 然后按顺序读：
 
@@ -36,8 +47,10 @@ cp .env.example .env   # 填真实值；.env 已在 .gitignore
 | `docs/SPEC.md` | 产品规格 |
 | `docs/PLAN.md` | 实施计划 + 阶段 SOP |
 | `docs/RUNBOOK.md` | 发布 / 回滚 / 备份 / 告警 / 故障 |
-| `docs/adr/` | 7 条不可逆决策 |
+| `docs/adr/` | 8 条不可逆决策 |
 | `docs/evals/` | 50 条评测用例 + 口径 |
+| `db/migrations/` | 纯 SQL 迁移（dbmate） |
+| `prisma/` | Prisma Client schema（只用于 CRUD，不作为迁移事实源） |
 | `.agents/skills/` | 技能（ZCode 自动扫描，按名加载）+ 中文索引 |
 | `spikes/` | P0 前的三个验证脚本与结果 |
 

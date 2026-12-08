@@ -105,6 +105,7 @@ describe('service lifecycle', () => {
       NODE_ENV: 'test',
       PORT: String(port),
       LOG_FULL_CONTENT: 'false',
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
     });
     child = proc;
     const getStdout = collect(proc.stdout);

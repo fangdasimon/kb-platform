@@ -18,4 +18,8 @@ export class AppConfigService {
   get logFullContent(): Env['LOG_FULL_CONTENT'] {
     return this.config.get('LOG_FULL_CONTENT', { infer: true });
   }
+
+  get databaseUrl(): Env['DATABASE_URL'] {
+    return this.config.get('DATABASE_URL', { infer: true });
+  }
 }
