@@ -1,0 +1,149 @@
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+const PROCESS_TIMEOUT_MS = 10_000;
+
+interface ExitResult {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+}
+
+function getFreePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        server.close();
+        reject(new Error('Failed to allocate a free port'));
+        return;
+      }
+      const { port } = address;
+      server.close(() => resolvePort(port));
+    });
+  });
+}
+
+function collect(stream: NodeJS.ReadableStream): () => string {
+  let output = '';
+  stream.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  return () => output;
+}
+
+function waitForExit(
+  child: ChildProcessWithoutNullStreams,
+  timeoutMs: number,
+): Promise<ExitResult> {
+  if (child.exitCode !== null) {
+    return delay(10).then(() => ({ code: child.exitCode, signal: child.signalCode }));
+  }
+
+  return new Promise((resolveExit, reject) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(new Error(`Process did not exit within ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      resolveExit({ code, signal });
+    });
+  });
+}
+
+async function waitForHealth(port: number, getStderr: () => string): Promise<Response> {
+  const deadline = Date.now() + PROCESS_TIMEOUT_MS;
+  let lastError: unknown;
+
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/health`);
+      if (response.ok) {
+        return response;
+      }
+      lastError = new Error(`/health returned ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await delay(100);
+  }
+
+  const detail = lastError instanceof Error ? lastError.message : String(lastError);
+  throw new Error(`Health check timed out: ${detail}\n${getStderr()}`);
+}
+
+function spawnService(cwd: string, env: NodeJS.ProcessEnv): ChildProcessWithoutNullStreams {
+  return spawn(process.execPath, [resolve('dist/main.js')], {
+    cwd,
+    env,
+    stdio: 'pipe',
+  });
+}
+
+describe('service lifecycle', () => {
+  let child: ChildProcessWithoutNullStreams | undefined;
+
+  afterEach(() => {
+    if (child !== undefined && child.exitCode === null) {
+      child.kill('SIGKILL');
+    }
+  });
+
+  it('serves /health and exits within 10s on SIGTERM', async () => {
+    const port = await getFreePort();
+    const proc = spawnService(process.cwd(), {
+      ...process.env,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      LOG_FULL_CONTENT: 'false',
+    });
+    child = proc;
+    const getStdout = collect(proc.stdout);
+    const getStderr = collect(proc.stderr);
+
+    const response = await waitForHealth(port, getStderr);
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({ status: 'ok' });
+    expect(body).toEqual(expect.objectContaining({ uptimeSeconds: expect.any(Number) }));
+
+    const startedAt = Date.now();
+    proc.kill('SIGTERM');
+    const result = await waitForExit(proc, PROCESS_TIMEOUT_MS);
+    const elapsedMs = Date.now() - startedAt;
+
+    // Nest closes the app, then re-raises SIGTERM so the exit status reflects the signal.
+    expect(result.signal, getStderr()).toBe('SIGTERM');
+    expect(result.code).toBeNull();
+    expect(getStdout()).toContain('Shutdown complete');
+    expect(elapsedMs).toBeLessThan(PROCESS_TIMEOUT_MS);
+  });
+
+  it('fails fast and names the missing field when NODE_ENV is absent', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'kb-platform-env-'));
+    try {
+      const proc = spawnService(cwd, {
+        PATH: process.env.PATH,
+        PORT: '3100',
+      });
+      child = proc;
+      const getStderr = collect(proc.stderr);
+
+      const result = await waitForExit(proc, PROCESS_TIMEOUT_MS);
+
+      expect(result.code).toBe(1);
+      expect(result.signal).toBeNull();
+      expect(getStderr()).toContain('NODE_ENV');
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+});
