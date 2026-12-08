@@ -89,7 +89,7 @@ pnpm verify       # 全部门禁，提交前必跑
 
 - 开始前读：任务行 + SPEC 相关章节 + PLAN §3.1 的本阶段技能 + 一份 reference；报告里写「已加载 + 影响」。
 - 逻辑/修 bug 先写失败测试；UI/探索先写验收清单。
-- 完成后跑自测，贴命令与输出摘要，状态改 `待验收`，附交付物路径；不口头说"做完了"。
+- 完成后跑自测，push 分支 + PR，贴命令与输出摘要，状态改 `待复审`，附交付物路径；不口头说"做完了"。
 - 只改任务范围内的文件；新需求先写进 SPEC 的开放问题。
 
 ### 变更
@@ -97,7 +97,11 @@ pnpm verify       # 全部门禁，提交前必跑
 - 需求/行为变了：先改 SPEC，再改 PLAN，再改代码。
 - 难回头的决策（存储、模型、权限来源、检索参数）：写 `docs/adr/`。
 - AI 行为变了：更新 SPEC §9，跑 `docs/evals/`，记录基线对比。
-- 非平凡变更（跨模块/权限/迁移/prompt）写完后，用新会话或另一模型做一次只读复审。
+
+### 复审与合并
+
+- 每个任务完成后，编码 agent 派 **独立 reviewer subagent**（全新上下文、只读）按 `docs/REVIEW.md` 复审；reviewer 自己跑 `pnpm verify` 和任务专项命令。
+- `APPROVE` + CI 全绿 → squash merge 并改 `完成`；`CHANGES_REQUESTED` → 修改后由新 reviewer 复审（最多 3 轮，仍不过升级用户）；用户只在阶段末验收，阶段报告/复审由编码 agent 汇总。
 
 ## 约定
 
@@ -127,9 +131,10 @@ pnpm verify       # 全部门禁，提交前必跑
 - [ ] 迁移向后兼容，回滚路径明确，新路径可观测
 - [ ] 涉及权限：越权用例通过
 - [ ] 涉及 AI：eval 未回退
+- [ ] reviewer APPROVE + CI 全绿；阶段末用户验收
 
 ## 文档索引
 
-- `docs/SPEC.md` / `docs/PLAN.md` / `docs/RUNBOOK.md`：规格、计划、运维
+- `docs/SPEC.md` / `docs/PLAN.md` / `docs/RUNBOOK.md` / `docs/REVIEW.md`：规格、计划、运维、复审
 - `docs/adr/` / `docs/evals/` / `docs/api/openapi.yaml`：决策、评测、契约
 - `spikes/`：P0 前的三个方案级验证
