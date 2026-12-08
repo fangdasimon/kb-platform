@@ -11,6 +11,10 @@ const BASE_ENV = {
   S3_ACCESS_KEY_ID: 'minioadmin',
   S3_SECRET_ACCESS_KEY: 'minioadmin',
   S3_FORCE_PATH_STYLE: 'true',
+  FEISHU_APP_ID: 'cli_test',
+  FEISHU_APP_SECRET: 'test-secret',
+  FEISHU_BOT_MODE: 'websocket',
+  FEISHU_ENABLED: 'false',
 };
 
 describe('validateEnv', () => {
@@ -26,12 +30,17 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...BASE_ENV, S3_BUCKET: '' })).toThrowError(/S3_BUCKET/);
   });
 
+  it('names the missing FEISHU_APP_ID field', () => {
+    expect(() => validateEnv({ ...BASE_ENV, FEISHU_APP_ID: '' })).toThrowError(/FEISHU_APP_ID/);
+  });
+
   it('applies safe defaults', () => {
     expect(validateEnv(BASE_ENV)).toEqual({
       ...BASE_ENV,
       PORT: 3000,
       LOG_FULL_CONTENT: false,
       S3_FORCE_PATH_STYLE: true,
+      FEISHU_ENABLED: false,
     });
   });
 

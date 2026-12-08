@@ -112,6 +112,10 @@ describe('service lifecycle', () => {
       S3_ACCESS_KEY_ID: 'minioadmin',
       S3_SECRET_ACCESS_KEY: 'minioadmin',
       S3_FORCE_PATH_STYLE: 'true',
+      FEISHU_APP_ID: 'cli_test',
+      FEISHU_APP_SECRET: 'test-secret',
+      FEISHU_BOT_MODE: 'websocket',
+      FEISHU_ENABLED: 'false',
     });
     child = proc;
     const getStdout = collect(proc.stdout);
