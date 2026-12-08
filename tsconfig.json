@@ -20,6 +20,6 @@
     "declaration": false,
     "outDir": "./dist"
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.mts"],
+  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.mts", "vitest.e2e.config.mts"],
   "exclude": ["node_modules", "dist"]
 }
