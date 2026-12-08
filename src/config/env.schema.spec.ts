@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { validateEnv } from './env.schema';
 
-const DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/kb?schema=public';
+const BASE_ENV = {
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+  S3_ENDPOINT: 'http://127.0.0.1:9000',
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'kb-files',
+  S3_ACCESS_KEY_ID: 'minioadmin',
+  S3_SECRET_ACCESS_KEY: 'minioadmin',
+  S3_FORCE_PATH_STYLE: 'true',
+};
 
 describe('validateEnv', () => {
   it('names the missing NODE_ENV field', () => {
@@ -13,31 +22,39 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ NODE_ENV: 'test' })).toThrowError(/DATABASE_URL/);
   });
 
+  it('names the missing S3_BUCKET field', () => {
+    expect(() => validateEnv({ ...BASE_ENV, S3_BUCKET: '' })).toThrowError(/S3_BUCKET/);
+  });
+
   it('applies safe defaults', () => {
-    expect(validateEnv({ NODE_ENV: 'test', DATABASE_URL })).toEqual({
-      NODE_ENV: 'test',
+    expect(validateEnv(BASE_ENV)).toEqual({
+      ...BASE_ENV,
       PORT: 3000,
       LOG_FULL_CONTENT: false,
-      DATABASE_URL,
+      S3_FORCE_PATH_STYLE: true,
     });
   });
 
   it('coerces PORT to a number', () => {
-    expect(validateEnv({ NODE_ENV: 'test', DATABASE_URL, PORT: '3100' }).PORT).toBe(3100);
+    expect(validateEnv({ ...BASE_ENV, PORT: '3100' }).PORT).toBe(3100);
   });
 
   it('rejects an out-of-range PORT', () => {
-    expect(() => validateEnv({ NODE_ENV: 'test', DATABASE_URL, PORT: '0' })).toThrowError(/PORT/);
+    expect(() => validateEnv({ ...BASE_ENV, PORT: '0' })).toThrowError(/PORT/);
   });
 
   it('parses LOG_FULL_CONTENT as a boolean', () => {
-    expect(
-      validateEnv({ NODE_ENV: 'test', DATABASE_URL, LOG_FULL_CONTENT: 'true' }).LOG_FULL_CONTENT,
-    ).toBe(true);
+    expect(validateEnv({ ...BASE_ENV, LOG_FULL_CONTENT: 'true' }).LOG_FULL_CONTENT).toBe(true);
+  });
+
+  it('parses S3_FORCE_PATH_STYLE as a boolean', () => {
+    expect(validateEnv({ ...BASE_ENV, S3_FORCE_PATH_STYLE: 'false' }).S3_FORCE_PATH_STYLE).toBe(
+      false,
+    );
   });
 
   it('rejects an invalid DATABASE_URL', () => {
-    expect(() => validateEnv({ NODE_ENV: 'test', DATABASE_URL: 'not-a-url' })).toThrowError(
+    expect(() => validateEnv({ ...BASE_ENV, DATABASE_URL: 'not-a-url' })).toThrowError(
       /DATABASE_URL/,
     );
   });

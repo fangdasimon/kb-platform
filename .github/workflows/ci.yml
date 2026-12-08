@@ -92,3 +92,42 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select extname from pg_extension where extname in ('vector', 'pg_search') order by 1" | grep -qx pg_search
           test "$(psql "$DATABASE_URL" -tAc 'select count(*) from schema_migrations')" = "2"
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname in ('idx_documents_acl_group_ids', 'idx_chunks_acl_group_ids', 'idx_embeddings_acl_group_ids', 'idx_embeddings_bm25', 'idx_embeddings_embedding_hnsw_1024')")" = "5"
+
+  storage:
+    name: storage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs minio
+          exit 1
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Storage integration
+        run: pnpm test:storage
+
+      - name: Stop MinIO
+        if: always()
+        run: docker rm -f minio || true
