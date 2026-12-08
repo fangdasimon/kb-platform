@@ -69,11 +69,14 @@ curl -fsS http://localhost:3000/health
 
 ## 4. 数据库迁移
 
-- 迁移文件在 `prisma/migrations/`，允许裸 SQL（`halfvec` 索引、BM25 索引必须裸 SQL）。
+- 迁移文件在 `db/migrations/`，dbmate 纯 SQL；`halfvec` HNSW、BM25、扩展直接写 SQL。
+- 依赖 dbmate 2.38.2：本地 `brew install dbmate`；CI 安装同版本二进制。
+- 执行：`pnpm migrate`（dbmate up，带 migration lock）；查看：`pnpm migrate:status`。
+- **不要用 `prisma migrate dev`**：Prisma schema 只用于 Client 生成，原生索引会被它当成 drift（ADR-008）。
 - **staging 先跑**；生产只在一个 job 执行，禁止并发。
-- 执行前：`pnpm migrate status` 确认待执行列表。
 - 破坏性变更采用两步：先加列/双写 → 切读 → 下个版本再删旧列。
-- 迁移脚本必须可重复执行（`IF NOT EXISTS` / 幂等检查）。
+- 迁移脚本必须可重复执行（dbmate `schema_migrations` + `IF NOT EXISTS`）。
+- Prisma Client 生成：安装时自动执行；手动 `pnpm prisma:generate`。
 
 ---
 
@@ -103,7 +106,7 @@ docker compose -f deploy/compose.yml up -d --no-deps \
 
 1. 新建空库（不要覆盖生产库）。
 2. `pg_restore -d <new_db> <dump>`。
-3. `pnpm migrate deploy`，确认无待执行。
+3. `pnpm migrate`，确认 `pnpm migrate:status` 无待执行。
 4. 校验行数：`knowledge_bases` / `documents` / `chunks` / `embeddings` / `messages`。
 5. 起一个临时 api 指向新库，跑冒烟 + `pnpm eval`。
 6. 切流量；旧库保留 48 小时再删。

@@ -10,10 +10,10 @@
 
 | 项 | 状态 |
 |---|---|
-| 阶段 | **P0 进行中（T-001/T-002/T-003 完成，T-004 待开始）** |
-| 已完成 | SPEC v0.1；脚手架 1.1.0（13 个技能 vendored）；飞书应用已发布；S1/S2/S3 三项验证通过；T-001 仓库骨架；T-002 配置与健康检查；T-003 本地依赖 compose |
+| 阶段 | **P0 进行中（T-001~T-004 完成，T-005 待开始）** |
+| 已完成 | SPEC v0.1；脚手架 1.1.0（13 个技能 vendored）；飞书应用已发布；S1/S2/S3 三项验证通过；T-001 仓库骨架；T-002 配置与健康检查；T-003 本地依赖 compose；T-004 迁移与初始 schema |
 | 阻塞 | 无。App ID/Secret 需重置后写入本地 `.env` |
-| 下一步 | T-004 迁移框架 + 初始 schema（SPEC §7.3） |
+| 下一步 | T-005 S3/MinIO 适配器（上传/下载/预签名） |
 
 ---
 
@@ -64,7 +64,7 @@
 | T-001 | 仓库骨架：pnpm、TS strict、eslint、vitest、GitHub Actions | — | `pnpm verify` 全绿；CI 通过 | 仓库 + CI | 1d | 完成 |
 | T-002 | 配置加载（Zod）+ `/health` + 优雅停机 | T-001 | 缺 env 启动失败并指出字段；SIGTERM 10s 内退出 | 服务骨架 | 1d | 完成 |
 | T-003 | docker-compose：PG(paradedb)、Redis、MinIO、docreader | T-001 | `docker compose up -d` 后四个服务 healthy | compose 文件 | 1d | 完成 |
-| T-004 | 迁移框架 + 初始 schema（见 SPEC §7.3） | T-003 | 空库迁移成功；重复执行幂等 | migrations | 1.5d | 待办 |
+| T-004 | 迁移框架 + 初始 schema（见 SPEC §7.3） | T-003 | 空库迁移成功；重复执行幂等 | migrations | 1.5d | 完成 |
 | T-005 | S3/MinIO 适配器：上传/下载/预签名 | T-003 | 上传后 curl 预签名 URL 可下载；TTL 生效 | storage 模块 | 1d | 待办 |
 | T-006 | 飞书长连接：收消息、去重、回显 | T-002 | 飞书发消息，2s 内收到回显；重复事件不重复处理 | channel 模块 | 1.5d | 待办 |
 | T-007 | docreader gRPC client：解析 1 个 PDF | T-003 | 输入 PDF，输出非空 Markdown | parser 模块 | 1d | 待办 |

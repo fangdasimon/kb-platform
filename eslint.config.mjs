@@ -12,6 +12,7 @@ export default tseslint.config(
       '.agents/**',
       'docs/**',
       'spikes/**',
+      'scripts/**',
       'eslint.config.mjs',
     ],
   },

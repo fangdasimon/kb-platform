@@ -39,3 +39,56 @@ jobs:
 
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level high
+
+  db:
+    name: db
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kb
+      PGSSLMODE: disable
+    services:
+      postgres:
+        image: paradedb/paradedb:v0.25.11-pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kb"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dbmate
+        run: |
+          curl -fsSL -o /tmp/dbmate https://github.com/amacneil/dbmate/releases/download/v2.38.2/dbmate-linux-amd64
+          sudo install -m 0755 /tmp/dbmate /usr/local/bin/dbmate
+          dbmate --version
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate twice
+        run: |
+          pnpm migrate
+          pnpm migrate
+          pnpm migrate:status
+
+      - name: Assert schema
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select extname from pg_extension where extname in ('vector', 'pg_search') order by 1" | grep -qx vector
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select extname from pg_extension where extname in ('vector', 'pg_search') order by 1" | grep -qx pg_search
+          test "$(psql "$DATABASE_URL" -tAc 'select count(*) from schema_migrations')" = "2"
+          test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname in ('idx_documents_acl_group_ids', 'idx_chunks_acl_group_ids', 'idx_embeddings_acl_group_ids', 'idx_embeddings_bm25', 'idx_embeddings_embedding_hnsw_1024')")" = "5"

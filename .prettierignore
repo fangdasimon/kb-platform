@@ -5,4 +5,6 @@ pnpm-lock.yaml
 docs
 spikes
 .agents
+db
+prisma
 *.md
