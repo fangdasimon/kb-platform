@@ -1,0 +1,51 @@
+{
+  "document": "deploy/demo/employee-handbook.md",
+  "parentCount": 4,
+  "childCount": 4,
+  "parents": [
+    {
+      "contextHeader": "# 员工手册（演示）",
+      "contentLength": 10,
+      "contentDigest": "032f9d1480980ae9858371a0210f003f5e6f00be4235a11a677b5c62c17dad6b",
+      "children": [
+        {
+          "contentLength": 10,
+          "contentDigest": "032f9d1480980ae9858371a0210f003f5e6f00be4235a11a677b5c62c17dad6b"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 员工手册（演示）\n## 年假",
+      "contentLength": 125,
+      "contentDigest": "2fdff8ebf82781d77e8d6c46f1f5a9de4e5b6be603edb5e03dde8e6c65f9a270",
+      "children": [
+        {
+          "contentLength": 125,
+          "contentDigest": "2fdff8ebf82781d77e8d6c46f1f5a9de4e5b6be603edb5e03dde8e6c65f9a270"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 员工手册（演示）\n## 申请流程",
+      "contentLength": 73,
+      "contentDigest": "b52e043e7e979e77b7f681ea65a8f3a8ecb179aedd1a7223b984b3ae1275b4b4",
+      "children": [
+        {
+          "contentLength": 73,
+          "contentDigest": "b52e043e7e979e77b7f681ea65a8f3a8ecb179aedd1a7223b984b3ae1275b4b4"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 员工手册（演示）\n## 病假",
+      "contentLength": 51,
+      "contentDigest": "6093608fa9df0bd61ba9229a13e7095e250c374e345a10cbaa90da87c9777928",
+      "children": [
+        {
+          "contentLength": 51,
+          "contentDigest": "6093608fa9df0bd61ba9229a13e7095e250c374e345a10cbaa90da87c9777928"
+        }
+      ]
+    }
+  ]
+}

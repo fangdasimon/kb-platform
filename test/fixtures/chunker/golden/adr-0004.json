@@ -1,0 +1,99 @@
+{
+  "document": "docs/adr/0004-pg-paradedb-dual-index.md",
+  "parentCount": 8,
+  "childCount": 9,
+  "parents": [
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库",
+      "contentLength": 45,
+      "contentDigest": "cdd2eeb198356ece925bb24eacb42039d4ada7956d8e9b87041756da6c9eafbd",
+      "children": [
+        {
+          "contentLength": 45,
+          "contentDigest": "cdd2eeb198356ece925bb24eacb42039d4ada7956d8e9b87041756da6c9eafbd"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库\n## 状态",
+      "contentLength": 15,
+      "contentDigest": "af49ae9a10d17a6912e9ec714c50f5cbf1bd230c69b194c545134c664dd369ef",
+      "children": [
+        {
+          "contentLength": 15,
+          "contentDigest": "af49ae9a10d17a6912e9ec714c50f5cbf1bd230c69b194c545134c664dd369ef"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库\n## 日期",
+      "contentLength": 17,
+      "contentDigest": "c72065d51ef33bb370524473bfc0d4f9843a4f16892dae6eb03ff02a2d84eb63",
+      "children": [
+        {
+          "contentLength": 17,
+          "contentDigest": "c72065d51ef33bb370524473bfc0d4f9843a4f16892dae6eb03ff02a2d84eb63"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库\n## 背景",
+      "contentLength": 212,
+      "contentDigest": "b339dd6185b786daacb607922b10c9349a80efb42928b9a7dd6de210b25a9459",
+      "children": [
+        {
+          "contentLength": 212,
+          "contentDigest": "b339dd6185b786daacb607922b10c9349a80efb42928b9a7dd6de210b25a9459"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库\n## 决策",
+      "contentLength": 131,
+      "contentDigest": "07739e6b1c131311a3871d3b77c8b9f187598ef431ea0e3222c5684ba0a93f0f",
+      "children": [
+        {
+          "contentLength": 131,
+          "contentDigest": "07739e6b1c131311a3871d3b77c8b9f187598ef431ea0e3222c5684ba0a93f0f"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库\n## 备选方案",
+      "contentLength": 461,
+      "contentDigest": "1418f50da6577d17ac10688d3fa893a75d4528b386c917013bc043ca9714e31c",
+      "children": [
+        {
+          "contentLength": 374,
+          "contentDigest": "ae583c18da3a9384f2cf97e50fb631e769b950f8403170a623f00e5a55266bc8"
+        },
+        {
+          "contentLength": 113,
+          "contentDigest": "ae95fae7eff32ee2b7e8fda0d91a16b4837f8a74eed3d97da7d89f8206710a69"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库\n## 后果",
+      "contentLength": 289,
+      "contentDigest": "7db783d39a7af605dd8acb0401ebf0d7c0a6961a7ff5ca0d891c4caec6f7d51e",
+      "children": [
+        {
+          "contentLength": 289,
+          "contentDigest": "7db783d39a7af605dd8acb0401ebf0d7c0a6961a7ff5ca0d891c4caec6f7d51e"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# ADR-004: PostgreSQL + ParadeDB 双索引，不引入专用向量库\n## 参考",
+      "contentLength": 64,
+      "contentDigest": "5d8a4a9ac80ae5f0146cd6dc4ee53c6be2b5e32961f35bd9a738292166ef86c7",
+      "children": [
+        {
+          "contentLength": 64,
+          "contentDigest": "5d8a4a9ac80ae5f0146cd6dc4ee53c6be2b5e32961f35bd9a738292166ef86c7"
+        }
+      ]
+    }
+  ]
+}

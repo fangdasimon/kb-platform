@@ -1,0 +1,104 @@
+{
+  "document": "docs/REVIEW.md",
+  "parentCount": 7,
+  "childCount": 12,
+  "parents": [
+    {
+      "contextHeader": "# 任务复审（Reviewer）",
+      "contentLength": 120,
+      "contentDigest": "b0b4964d5099af6924a958e47334c8b152346768f7fc2348f550e0b3fffdbae0",
+      "children": [
+        {
+          "contentLength": 120,
+          "contentDigest": "b0b4964d5099af6924a958e47334c8b152346768f7fc2348f550e0b3fffdbae0"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 任务复审（Reviewer）\n## 1. 独立性",
+      "contentLength": 300,
+      "contentDigest": "265eb5b562dfbd55d18bd629e836e022c5e82c32f235a43965b03a4589f34ac0",
+      "children": [
+        {
+          "contentLength": 300,
+          "contentDigest": "265eb5b562dfbd55d18bd629e836e022c5e82c32f235a43965b03a4589f34ac0"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 任务复审（Reviewer）\n## 2. 输入（派单时提供）",
+      "contentLength": 221,
+      "contentDigest": "f0b22647e3972d6f7595bd5fe7ccc02c830f932d000373834ff5a90ae5d73048",
+      "children": [
+        {
+          "contentLength": 221,
+          "contentDigest": "f0b22647e3972d6f7595bd5fe7ccc02c830f932d000373834ff5a90ae5d73048"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 任务复审（Reviewer）\n## 3. 复审步骤",
+      "contentLength": 1002,
+      "contentDigest": "7c0d95dc8468f8468b46931aaeb876fdcbb95f3c6d14e99135208818d864c4e5",
+      "children": [
+        {
+          "contentLength": 324,
+          "contentDigest": "82773c9c2378220b7e8102cc42bf5698276e3148ec03bd2f8895470d54639be9"
+        },
+        {
+          "contentLength": 366,
+          "contentDigest": "e00a2d9cb1ff9ba99bf150d4eb40e57e27ce235a276fc3be3c4556545adcdcc7"
+        },
+        {
+          "contentLength": 334,
+          "contentDigest": "35669deff5a073287934be25a5b8008f0cf9c80b849386c332fd9929b80e0df8"
+        },
+        {
+          "contentLength": 165,
+          "contentDigest": "57c1ea5e16f2de2f9258712c8d2d00ade3a55e6b9aa93c71104baef864496bde"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 任务复审（Reviewer）\n## 4. 结论格式",
+      "contentLength": 635,
+      "contentDigest": "d01ef953ece2be1e8173790bd8e89d732e8584005fb087dd171fd8c3775addec",
+      "children": [
+        {
+          "contentLength": 264,
+          "contentDigest": "d6d2ab3b530f0eb38adff673d72fde7f6b013b42aa282f80efe8af4306b74f8b"
+        },
+        {
+          "contentLength": 236,
+          "contentDigest": "fab274ab7b53fd1823287266aad2fd7444dffcf732a3862c01afa61804cbf988"
+        },
+        {
+          "contentLength": 248,
+          "contentDigest": "7ec07faf31cbabafcac739c3a53e085220b327e808d1d8cf6cfeef994bfa6d44"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 任务复审（Reviewer）\n## 5. 返工与合并",
+      "contentLength": 273,
+      "contentDigest": "00a61bb8ec683425152f8cc8e2877d128eccbe6d8e64ffae1b07d69e04b3755f",
+      "children": [
+        {
+          "contentLength": 273,
+          "contentDigest": "00a61bb8ec683425152f8cc8e2877d128eccbe6d8e64ffae1b07d69e04b3755f"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 任务复审（Reviewer）\n## 6. 阶段复审",
+      "contentLength": 101,
+      "contentDigest": "020a5b47e4b894853d2dfa569c056262586456f259b060b8ed269b189c37ac3f",
+      "children": [
+        {
+          "contentLength": 101,
+          "contentDigest": "020a5b47e4b894853d2dfa569c056262586456f259b060b8ed269b189c37ac3f"
+        }
+      ]
+    }
+  ]
+}
