@@ -54,8 +54,7 @@ function truncate(text: string): string {
     return text;
   }
 
-  const sourcesMarker = '\n\n参考资料：\n';
-  const sourcesIndex = text.indexOf(sourcesMarker);
+  const sourcesIndex = text.indexOf('\n\n参考资料');
   if (sourcesIndex === -1) {
     return `${text.slice(0, MAX_REPLY_LENGTH)}…`;
   }

@@ -143,6 +143,27 @@ describe('QaService', () => {
     expect(answer.answer).not.toContain('<ref');
   });
 
+  it('attaches retrieval sources when the model omits citations', async () => {
+    const chat: ChatProvider = {
+      stream: () =>
+        (async function* () {
+          await Promise.resolve();
+          yield '年假 5 天。';
+        })(),
+    };
+    const { service } = createService({ chat });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(answer.answer).toBe('年假 5 天。\n\n参考资料（检索命中）：\n1. 《员工手册》');
+    expect(answer.references).toHaveLength(1);
+  });
+
   it('returns the fixed no-answer reply without calling the model', async () => {
     const { service, saveExchange, search } = createService({ results: [] });
 
