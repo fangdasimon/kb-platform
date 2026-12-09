@@ -6,6 +6,10 @@ const BASE_ENV = {
   NODE_ENV: 'test',
   DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
   DOCREADER_ADDR: '127.0.0.1:50051',
+  MODEL_BASE_URL: 'http://127.0.0.1:8100/v1',
+  MODEL_API_KEY: 'test-model-key',
+  EMBEDDING_MODEL: 'test-embedding',
+  EMBEDDING_DIM: '1024',
   S3_ENDPOINT: 'http://127.0.0.1:9000',
   S3_REGION: 'us-east-1',
   S3_BUCKET: 'kb-files',
@@ -31,6 +35,10 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...BASE_ENV, S3_BUCKET: '' })).toThrowError(/S3_BUCKET/);
   });
 
+  it('names the missing MODEL_API_KEY field', () => {
+    expect(() => validateEnv({ ...BASE_ENV, MODEL_API_KEY: '' })).toThrowError(/MODEL_API_KEY/);
+  });
+
   it('names the missing DOCREADER_ADDR field', () => {
     expect(() => validateEnv({ ...BASE_ENV, DOCREADER_ADDR: '' })).toThrowError(/DOCREADER_ADDR/);
   });
@@ -52,6 +60,7 @@ describe('validateEnv', () => {
       LOG_FULL_CONTENT: false,
       S3_FORCE_PATH_STYLE: true,
       FEISHU_ENABLED: false,
+      EMBEDDING_DIM: 1024,
     });
   });
 

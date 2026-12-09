@@ -19,6 +19,10 @@ export const envSchema = z.object({
         return false;
       }
     }, 'DOCREADER_ADDR must be host:port'),
+  MODEL_BASE_URL: z.url(),
+  MODEL_API_KEY: z.string().min(1),
+  EMBEDDING_MODEL: z.string().min(1),
+  EMBEDDING_DIM: z.coerce.number().int().positive(),
   S3_ENDPOINT: z.url(),
   S3_REGION: z.string().min(1),
   S3_BUCKET: z.string().min(1),

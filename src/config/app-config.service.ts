@@ -27,6 +27,22 @@ export class AppConfigService {
     return this.config.get('DOCREADER_ADDR', { infer: true });
   }
 
+  get modelBaseUrl(): Env['MODEL_BASE_URL'] {
+    return this.config.get('MODEL_BASE_URL', { infer: true });
+  }
+
+  get modelApiKey(): Env['MODEL_API_KEY'] {
+    return this.config.get('MODEL_API_KEY', { infer: true });
+  }
+
+  get embeddingModel(): Env['EMBEDDING_MODEL'] {
+    return this.config.get('EMBEDDING_MODEL', { infer: true });
+  }
+
+  get embeddingDim(): Env['EMBEDDING_DIM'] {
+    return this.config.get('EMBEDDING_DIM', { infer: true });
+  }
+
   get s3Endpoint(): Env['S3_ENDPOINT'] {
     return this.config.get('S3_ENDPOINT', { infer: true });
   }

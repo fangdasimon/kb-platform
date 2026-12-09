@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { AppConfigService } from '../../config/app-config.service';
+import { RetrievalService } from './retrieval.service';
+
+const config = { embeddingDim: 3 } as unknown as AppConfigService;
+
+function createService(embedding: number[] = [1, 0, 0]) {
+  const embed = vi.fn().mockResolvedValue(embedding);
+  const indexEmbedding = vi.fn().mockResolvedValue(undefined);
+  const searchByVector = vi.fn().mockResolvedValue([]);
+
+  const service = new RetrievalService({ embed }, { indexEmbedding, searchByVector }, config);
+
+  return { service, embed, indexEmbedding, searchByVector };
+}
+
+describe('RetrievalService', () => {
+  it('embeds and indexes a chunk', async () => {
+    const { service, embed, indexEmbedding } = createService();
+
+    await service.indexChunk({
+      chunkId: 'chunk-1',
+      kbId: 'kb-1',
+      content: 'annual leave',
+      aclGroupIds: [],
+      classification: 1,
+    });
+
+    expect(embed).toHaveBeenCalledWith('annual leave');
+    expect(indexEmbedding).toHaveBeenCalledWith({
+      chunkId: 'chunk-1',
+      kbId: 'kb-1',
+      content: 'annual leave',
+      aclGroupIds: [],
+      classification: 1,
+      embedding: [1, 0, 0],
+      dimension: 3,
+    });
+  });
+
+  it('clamps the search limit to ten', async () => {
+    const { service, searchByVector } = createService();
+
+    await service.search('annual', 99);
+
+    expect(searchByVector).toHaveBeenCalledWith([1, 0, 0], 3, 10);
+  });
+
+  it('rejects an empty query', async () => {
+    const { service, embed } = createService();
+
+    await expect(service.search('   ')).rejects.toThrowError(/query is empty/);
+    expect(embed).not.toHaveBeenCalled();
+  });
+
+  it('rejects an embedding with the wrong dimension', async () => {
+    const { service, indexEmbedding } = createService([1, 0]);
+
+    await expect(
+      service.indexChunk({
+        chunkId: 'chunk-1',
+        kbId: 'kb-1',
+        content: 'annual leave',
+        aclGroupIds: [],
+        classification: 1,
+      }),
+    ).rejects.toThrowError(/dimension/);
+    expect(indexEmbedding).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-integer search limit', async () => {
+    const { service } = createService();
+
+    await expect(service.search('annual', 1.5)).rejects.toThrowError(/limit/);
+  });
+});
