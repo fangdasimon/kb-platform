@@ -1,4 +1,4 @@
-import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { Queue, RedisOptions } from 'bullmq';
 
 import { AppConfigService } from '../../config/app-config.service';
@@ -7,6 +7,7 @@ import { parseRedisUrl } from './redis-connection';
 
 @Injectable()
 export class IngestQueueService implements OnModuleDestroy {
+  private readonly logger = new Logger(IngestQueueService.name);
   private queue?: Queue<IngestJobData>;
 
   constructor(private readonly config: AppConfigService) {}
@@ -16,13 +17,24 @@ export class IngestQueueService implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.queue?.close();
+    if (!this.queue) {
+      return;
+    }
+    // A Redis outage must not turn SIGTERM into a failed shutdown.
+    try {
+      await this.queue.close();
+    } catch (error) {
+      this.logger.warn(
+        `queue close failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /** Lazy so the API can boot without Redis (health checks, local tests). */
   private getQueue(): Queue<IngestJobData> {
-    // Uploads fail fast when Redis is unavailable instead of hanging forever;
-    // the worker keeps BullMQ's default (maxRetriesPerRequest: null).
+    // Once the connection is established, uploads fail fast instead of hanging
+    // forever when Redis goes away. Cold-start connection retries still follow
+    // BullMQ's defaults; the worker keeps maxRetriesPerRequest: null.
     const connection: RedisOptions = {
       ...parseRedisUrl(this.config.redisUrl),
       enableOfflineQueue: false,
