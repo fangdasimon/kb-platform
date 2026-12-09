@@ -20,6 +20,7 @@ export default defineConfig({
       PORT: '3000',
       LOG_FULL_CONTENT: 'false',
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+      REDIS_URL: 'redis://127.0.0.1:6379/0',
       S3_ENDPOINT: 'http://127.0.0.1:9000',
       S3_REGION: 'us-east-1',
       S3_BUCKET: 'kb-files',

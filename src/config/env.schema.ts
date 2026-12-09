@@ -8,6 +8,9 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   DATABASE_URL: z.url(),
+  REDIS_URL: z
+    .url()
+    .refine((value) => /^rediss?:\/\//.test(value), 'REDIS_URL must use redis:// or rediss://'),
   DOCREADER_ADDR: z
     .string()
     .min(1)

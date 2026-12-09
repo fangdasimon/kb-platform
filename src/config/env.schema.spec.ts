@@ -5,6 +5,7 @@ import { validateEnv } from './env.schema';
 const BASE_ENV = {
   NODE_ENV: 'test',
   DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+  REDIS_URL: 'redis://localhost:6379/0',
   DOCREADER_ADDR: '127.0.0.1:50051',
   MODEL_BASE_URL: 'http://127.0.0.1:8100/v1',
   MODEL_API_KEY: 'test-model-key',
@@ -95,6 +96,12 @@ describe('validateEnv', () => {
   it('rejects an invalid DATABASE_URL', () => {
     expect(() => validateEnv({ ...BASE_ENV, DATABASE_URL: 'not-a-url' })).toThrowError(
       /DATABASE_URL/,
+    );
+  });
+
+  it('rejects a non-redis REDIS_URL', () => {
+    expect(() => validateEnv({ ...BASE_ENV, REDIS_URL: 'http://localhost:6379' })).toThrowError(
+      /REDIS_URL/,
     );
   });
 });

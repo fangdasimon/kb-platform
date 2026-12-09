@@ -23,6 +23,10 @@ export class AppConfigService {
     return this.config.get('DATABASE_URL', { infer: true });
   }
 
+  get redisUrl(): Env['REDIS_URL'] {
+    return this.config.get('REDIS_URL', { infer: true });
+  }
+
   get docreaderAddr(): Env['DOCREADER_ADDR'] {
     return this.config.get('DOCREADER_ADDR', { infer: true });
   }
