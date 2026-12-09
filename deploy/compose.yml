@@ -1,9 +1,25 @@
-# Local development dependencies for kb-platform.
-# Usage: docker compose -f deploy/compose.yml up -d
+# Local stack for kb-platform: dependencies, migrations, demo seed and API.
+# Usage: docker compose -f deploy/compose.yml up -d --build
 # All host ports bind to 127.0.0.1. Credentials are local-development defaults;
 # pass shell env vars or `--env-file .env` to override them.
 
 name: kb-platform
+
+x-api: &api
+  image: kb-platform-api:local
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  env_file:
+    - ../.env
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-kb}
+    S3_ENDPOINT: http://minio:9000
+    DOCREADER_ADDR: docreader:50051
+    MODEL_BASE_URL: ${MODEL_BASE_URL_DOCKER:-http://host.docker.internal:8100/v1}
+  extra_hosts:
+    - host.docker.internal:host-gateway
 
 services:
   postgres:
@@ -80,6 +96,69 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
+    restart: unless-stopped
+    networks:
+      - kb
+
+  migrate:
+    image: amacneil/dbmate:2.38.2
+    working_dir: /db
+    command:
+      - --no-dump-schema
+      - --migration-lock
+      - --migrations-dir
+      - /db/migrations
+      - --url
+      - postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-kb}?sslmode=disable
+      - up
+    volumes:
+      - ../db/migrations:/db/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - kb
+
+  seed:
+    <<: *api
+    command: ['node', 'scripts/seed-demo.cjs']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - kb
+
+  api:
+    <<: *api
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      docreader:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     restart: unless-stopped
     networks:
       - kb

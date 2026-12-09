@@ -6,7 +6,7 @@
 
 - ✅ 规格、计划、运维手册、8 条 ADR、50 条评测用例已完成
 - ✅ 三项方案级验证（docreader gRPC / 飞书长连接 / PG 双索引）已通过
-- ✅ T-001~T-010 完成；⏳ T-011 本机部署 + 冒烟
+- ✅ T-001~T-010 完成；⏳ T-011 本机部署 + 冒烟（待复审）
 
 ## 仓库职责
 
@@ -14,19 +14,25 @@
 - `~/project/github/learn-kb/kb-platform-starter` 是**种子快照**，只用于开下一个项目；不参与日常开发，也不双向同步。
 - 发现值得复用的通用改进时，改一次种子即可，不做持续同步。
 
-## 从这里开始
+## 本地部署
 
 ```bash
 cp .env.example .env   # 填真实值；.env 已在 .gitignore
+docker compose -f deploy/compose.yml up -d --build
+# PostgreSQL/ParadeDB、Redis、MinIO、docreader、迁移、demo 种子、api 一次起好
+pnpm smoke             # 注入一条飞书文本事件，断言带引用的回答和落库
+docker compose -f deploy/compose.yml logs -f api
 ```
 
-## 本地依赖与迁移
+停止：`docker compose -f deploy/compose.yml down`（加 `-v` 会清空本地数据卷）。
+
+只起依赖、在本机跑应用时：
 
 ```bash
-docker compose -f deploy/compose.yml up -d   # PostgreSQL/ParadeDB、Redis、MinIO、docreader
+docker compose -f deploy/compose.yml up -d postgres redis minio docreader
 brew install dbmate                          # 一次性；CI 用固定版本
 pnpm migrate                                 # 应用 db/migrations 下的纯 SQL 迁移
-pnpm migrate:status                          # 查看已应用/待执行
+pnpm dev
 ```
 
 迁移用 dbmate，Prisma 只负责 Client 生成与 CRUD；不要使用 `prisma migrate dev`（见 `docs/adr/0008`）。
@@ -35,9 +41,9 @@ pnpm migrate:status                          # 查看已应用/待执行
 
 1. `AGENTS.md` — 技术栈、命令、边界、工作协议
 2. `docs/SPEC.md` — 产品规格（权限矩阵、数据边界、AI 行为）
-3. `docs/PLAN.md` — 48 个任务、状态、阶段 SOP
+3. `docs/PLAN.md` — 任务、状态、阶段 SOP
 
-每个任务完成后贴自测证据，状态改「待验收」；没有证据不算完成。
+每个任务完成后贴自测证据，状态改「待复审」；没有证据不算完成。
 
 ## 目录
 

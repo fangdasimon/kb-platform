@@ -33,6 +33,7 @@
     "test:ingest": "vitest run --config vitest.ingest.config.mts",
     "test:retrieval": "vitest run --config vitest.retrieval.config.mts",
     "test:qa": "vitest run --config vitest.qa.config.mts",
+    "smoke": "pnpm build && node scripts/smoke.cjs",
     "migrate": "node scripts/dbmate.mjs up",
     "migrate:status": "node scripts/dbmate.mjs status",
     "migrate:new": "node scripts/dbmate.mjs new",

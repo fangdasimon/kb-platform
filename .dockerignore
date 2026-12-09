@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+dist
+coverage
+docs
+spikes
+test
+.agents
+.zcode
+.github
+deploy/Dockerfile
+deploy/compose.yml
+*.log
