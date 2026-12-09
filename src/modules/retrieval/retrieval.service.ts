@@ -6,6 +6,7 @@ import {
   type EmbeddingProvider,
 } from '../../infrastructure/model/embedding-provider.port';
 import {
+  type KeywordSearchResult,
   RETRIEVAL_REPOSITORY,
   type RetrievalRepository,
   type VectorSearchResult,
@@ -49,6 +50,26 @@ export class RetrievalService {
       ...input,
       embedding,
       dimension: this.config.embeddingDim,
+    });
+  }
+
+  async searchKeyword(query: string, kbId: string, limit = 3): Promise<KeywordSearchResult[]> {
+    if (query.trim().length === 0) {
+      throw new Error('query is empty');
+    }
+    if (kbId.trim().length === 0) {
+      throw new Error('kbId is required');
+    }
+    if (!Number.isInteger(limit)) {
+      throw new Error('limit must be an integer');
+    }
+
+    const safeLimit = Math.min(Math.max(limit, 1), 10);
+    return this.repository.searchByKeyword({
+      query: query.trim(),
+      kbId,
+      dimension: this.config.embeddingDim,
+      limit: safeLimit,
     });
   }
 

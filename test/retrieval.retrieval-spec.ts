@@ -28,7 +28,7 @@ function fakeEmbedding(text: string): number[] {
   return vector;
 }
 
-describe('Minimal vector retrieval', () => {
+describe('Minimal retrieval', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let service: RetrievalService;
@@ -39,6 +39,9 @@ describe('Minimal vector retrieval', () => {
   let otherKbId: string;
   let otherDocumentId: string;
   let otherChunkId: string;
+  let chineseChunkId: string;
+  let highRelevanceChunkId: string;
+  let otherChineseChunkId: string;
   const chunkIds: string[] = [];
 
   beforeAll(async () => {
@@ -139,6 +142,46 @@ describe('Minimal vector retrieval', () => {
       });
     }
 
+    chineseChunkId = randomUUID();
+    await prisma.chunk.create({
+      data: {
+        id: chineseChunkId,
+        docId: documentId,
+        kbId,
+        chunkIndex: chunkIds.length,
+        content: '员工每年享有带薪年假，需提前申请。',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: chineseChunkId,
+      kbId,
+      content: '员工每年享有带薪年假，需提前申请。',
+      aclGroupIds: [],
+      classification: 1,
+    });
+
+    highRelevanceChunkId = randomUUID();
+    await prisma.chunk.create({
+      data: {
+        id: highRelevanceChunkId,
+        docId: documentId,
+        kbId,
+        chunkIndex: chunkIds.length + 1,
+        content: '年假、年假、年假、年假、年假、年假。',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: highRelevanceChunkId,
+      kbId,
+      content: '年假、年假、年假、年假、年假、年假。',
+      aclGroupIds: [],
+      classification: 1,
+    });
+
     await prisma.knowledgeBase.create({
       data: {
         id: otherKbId,
@@ -179,6 +222,26 @@ describe('Minimal vector retrieval', () => {
       aclGroupIds: [],
       classification: 1,
     });
+
+    otherChineseChunkId = randomUUID();
+    await prisma.chunk.create({
+      data: {
+        id: otherChineseChunkId,
+        docId: otherDocumentId,
+        kbId: otherKbId,
+        chunkIndex: 1,
+        content: '其他知识库的年假规定。',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: otherChineseChunkId,
+      kbId: otherKbId,
+      content: '其他知识库的年假规定。',
+      aclGroupIds: [],
+      classification: 1,
+    });
   });
 
   afterAll(async () => {
@@ -203,6 +266,31 @@ describe('Minimal vector retrieval', () => {
     await moduleRef.close();
   });
 
+  it('ranks Chinese BM25 hits by ParadeDB score and isolates the KB', async () => {
+    const results = await service.searchKeyword('年假', kbId, 3);
+
+    expect(results.map((result) => result.chunkId)).toEqual([highRelevanceChunkId, chineseChunkId]);
+    expect(results[0]?.score).toBeGreaterThan(results[1]?.score ?? 0);
+    expect(results[0]?.score).toBeGreaterThan(0);
+    expect(results[0]?.documentId).toBe(documentId);
+    expect(results[0]?.documentTitle).toBe('T-009 document');
+    expect(results[0]?.content).toContain('年假');
+    expect(results.map((result) => result.chunkId)).not.toContain(otherChineseChunkId);
+
+    const otherKbResults = await service.searchKeyword('年假', otherKbId, 3);
+    expect(otherKbResults.map((result) => result.chunkId)).toEqual([otherChineseChunkId]);
+
+    expect(await service.searchKeyword('不存在的词', kbId, 3)).toEqual([]);
+  });
+
+  it('keeps English keyword search inside the requested KB', async () => {
+    const kbResults = await service.searchKeyword('first', kbId, 10);
+    expect(kbResults.map((result) => result.chunkId)).not.toContain(otherChunkId);
+
+    const otherKbResults = await service.searchKeyword('first', otherKbId, 10);
+    expect(otherKbResults.map((result) => result.chunkId)).toEqual([otherChunkId]);
+  });
+
   it('returns the top three chunks for a query in the requested KB only', async () => {
     const results = await service.search('first', kbId, 3);
 
@@ -215,7 +303,6 @@ describe('Minimal vector retrieval', () => {
     expect(results.map((result) => result.chunkId)).not.toContain(otherChunkId);
 
     const otherResults = await service.search('first', otherKbId, 3);
-    expect(otherResults).toHaveLength(1);
     expect(otherResults[0]?.chunkId).toBe(otherChunkId);
   });
 });

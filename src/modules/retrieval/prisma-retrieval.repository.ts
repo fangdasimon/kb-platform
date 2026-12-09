@@ -4,10 +4,20 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
 import type {
   IndexEmbeddingInput,
+  KeywordSearchInput,
+  KeywordSearchResult,
   RetrievalRepository,
   VectorSearchInput,
   VectorSearchResult,
 } from './retrieval.repository';
+
+interface KeywordRow {
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  content: string;
+  score: number | string;
+}
 
 interface VectorRow {
   chunkId: string;
@@ -44,6 +54,33 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
         acl_group_ids = EXCLUDED.acl_group_ids,
         classification = EXCLUDED.classification
     `;
+  }
+
+  async searchByKeyword(input: KeywordSearchInput): Promise<KeywordSearchResult[]> {
+    const rows = await this.prisma.$queryRaw<KeywordRow[]>`
+      SELECT
+        e.chunk_id AS "chunkId",
+        c.doc_id AS "documentId",
+        d.title AS "documentTitle",
+        e.content,
+        paradedb.score(e.id) AS score
+      FROM embeddings e
+      JOIN chunks c ON c.id = e.chunk_id
+      JOIN documents d ON d.id = c.doc_id
+      WHERE e.kb_id = ${input.kbId}::uuid
+        AND e.dimension = ${input.dimension}
+        AND e.id @@@ paradedb.match('content', ${input.query})
+      ORDER BY score DESC
+      LIMIT ${input.limit}
+    `;
+
+    return rows.map((row) => ({
+      chunkId: row.chunkId,
+      documentId: row.documentId,
+      documentTitle: row.documentTitle,
+      content: row.content,
+      score: Number(row.score),
+    }));
   }
 
   async searchByVector(input: VectorSearchInput): Promise<VectorSearchResult[]> {

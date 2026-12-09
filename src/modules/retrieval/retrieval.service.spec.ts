@@ -9,14 +9,15 @@ function createService(embedding: number[] = [1, 0, 0]) {
   const embed = vi.fn().mockResolvedValue(embedding);
   const indexEmbedding = vi.fn().mockResolvedValue(undefined);
   const searchByVector = vi.fn().mockResolvedValue([]);
+  const searchByKeyword = vi.fn().mockResolvedValue([]);
 
   const service = new RetrievalService(
     { embed, embedBatch: vi.fn().mockResolvedValue([embedding]) },
-    { indexEmbedding, searchByVector },
+    { indexEmbedding, searchByVector, searchByKeyword },
     config,
   );
 
-  return { service, embed, indexEmbedding, searchByVector };
+  return { service, embed, indexEmbedding, searchByVector, searchByKeyword };
 }
 
 describe('RetrievalService', () => {
@@ -89,5 +90,25 @@ describe('RetrievalService', () => {
     const { service } = createService();
 
     await expect(service.search('annual', 'kb-1', 1.5)).rejects.toThrowError(/limit/);
+  });
+
+  it('delegates keyword search with a clamped limit', async () => {
+    const { service, searchByKeyword } = createService();
+
+    await service.searchKeyword(' 年假 ', 'kb-1', 99);
+
+    expect(searchByKeyword).toHaveBeenCalledWith({
+      query: '年假',
+      kbId: 'kb-1',
+      dimension: 3,
+      limit: 10,
+    });
+  });
+
+  it('rejects an empty keyword query', async () => {
+    const { service, searchByKeyword } = createService();
+
+    await expect(service.searchKeyword('   ', 'kb-1')).rejects.toThrowError(/query is empty/);
+    expect(searchByKeyword).not.toHaveBeenCalled();
   });
 });
