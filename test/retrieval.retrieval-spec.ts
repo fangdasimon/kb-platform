@@ -44,6 +44,7 @@ describe('Minimal vector retrieval', () => {
   beforeAll(async () => {
     const provider: EmbeddingProvider = {
       embed: (text: string) => Promise.resolve(fakeEmbedding(text)),
+      embedBatch: (texts: string[]) => Promise.resolve(texts.map(fakeEmbedding)),
     };
 
     moduleRef = await Test.createTestingModule({
