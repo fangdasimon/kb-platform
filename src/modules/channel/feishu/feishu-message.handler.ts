@@ -6,10 +6,9 @@ import { FEISHU_MESSENGER, type FeishuMessenger } from './feishu.port';
 
 const UNSUPPORTED_MESSAGE = '目前只支持文本消息';
 const UNKNOWN_EMPLOYEE_MESSAGE = '未找到你的员工信息，请联系管理员完成组织架构同步。';
-const PENDING_MESSAGE = '正在查找公司制度并生成回答…';
+const PENDING_MESSAGE = '已收到，正在查询公司制度…';
 const FAILED_MESSAGE = '抱歉，处理失败，请稍后重试。';
 const MAX_REPLY_LENGTH = 1800;
-const STREAM_UPDATE_INTERVAL_MS = 800;
 
 interface FeishuEventBody {
   header?: { event_id?: string };
@@ -64,14 +63,6 @@ function truncate(text: string): string {
   return `${text.slice(0, bodyLimit)}…${sources}`;
 }
 
-function stripCitationTags(text: string): string {
-  return text
-    .replace(/<ref\s+id="c\d+"\s*\/>/g, '')
-    .replace(/<ref\b[^>]*\/>/g, '')
-    .replace(/<ref\b[^>]*$/g, '')
-    .trimEnd();
-}
-
 @Injectable()
 export class FeishuMessageHandler {
   private readonly logger = new Logger(FeishuMessageHandler.name);
@@ -123,72 +114,32 @@ export class FeishuMessageHandler {
       return;
     }
 
-    let messageId: string;
     try {
-      messageId = await this.messenger.sendText(chatId, PENDING_MESSAGE);
+      await this.messenger.sendText(chatId, PENDING_MESSAGE);
     } catch (error) {
-      this.logger.error(`Feishu pending message failed for ${eventId}: ${errorMessage(error)}`);
-      return;
+      this.logger.warn(`Feishu acknowledgement failed for ${eventId}: ${errorMessage(error)}`);
     }
 
     const startedAt = Date.now();
-    let rawAnswer = '';
-    let lastUpdateAt = 0;
 
     try {
-      const answer = await this.qa.answer(
-        {
-          unionId,
-          channel: 'feishu',
-          conversationKey: `chat:${chatId}`,
-          question: text,
-        },
-        async (token) => {
-          rawAnswer += token;
-          if (Date.now() - lastUpdateAt < STREAM_UPDATE_INTERVAL_MS) {
-            return;
-          }
+      const answer = await this.qa.answer({
+        unionId,
+        channel: 'feishu',
+        conversationKey: `chat:${chatId}`,
+        question: text,
+      });
 
-          lastUpdateAt = Date.now();
-          const partial = stripCitationTags(rawAnswer);
-          if (partial.length > 0) {
-            await this.tryUpdate(messageId, truncate(partial), eventId);
-          }
-        },
-      );
-
-      await this.deliverText(chatId, messageId, answer.answer, eventId);
+      await this.sendSafely(chatId, truncate(answer.answer), eventId);
       this.logger.log(`Answered Feishu event ${eventId} in ${Date.now() - startedAt}ms`);
     } catch (error) {
       if (error instanceof UnknownEmployeeError) {
-        await this.deliverText(chatId, messageId, UNKNOWN_EMPLOYEE_MESSAGE, eventId);
+        await this.sendSafely(chatId, UNKNOWN_EMPLOYEE_MESSAGE, eventId);
         return;
       }
 
       this.logger.error(`Failed to answer Feishu event ${eventId}: ${errorMessage(error)}`);
-      await this.deliverText(chatId, messageId, FAILED_MESSAGE, eventId);
-    }
-  }
-
-  private async deliverText(
-    chatId: string,
-    messageId: string,
-    text: string,
-    eventId: string,
-  ): Promise<void> {
-    const updated = await this.tryUpdate(messageId, truncate(text), eventId);
-    if (!updated) {
-      await this.sendSafely(chatId, truncate(text), eventId);
-    }
-  }
-
-  private async tryUpdate(messageId: string, text: string, eventId: string): Promise<boolean> {
-    try {
-      await this.messenger.updateText(messageId, text);
-      return true;
-    } catch (error) {
-      this.logger.warn(`Feishu message update failed for ${eventId}: ${errorMessage(error)}`);
-      return false;
+      await this.sendSafely(chatId, FAILED_MESSAGE, eventId);
     }
   }
 

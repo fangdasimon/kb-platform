@@ -20,12 +20,8 @@ async function main() {
   const sent = [];
   const messenger = {
     sendText: (chatId, text) => {
-      sent.push({ type: 'send', text });
+      sent.push({ chatId, text });
       return Promise.resolve(`smoke-${sent.length}`);
-    },
-    updateText: (messageId, text) => {
-      sent.push({ type: 'update', messageId, text });
-      return Promise.resolve();
     },
   };
 
@@ -55,8 +51,11 @@ async function main() {
       },
     });
 
-    const final = [...sent].reverse().find((item) => item.type === 'update')?.text;
-    assert.ok(final, 'no reply was produced; is the demo user seeded?');
+    assert.equal(sent.length, 2, 'expected an acknowledgement and one final answer');
+    const [ack, finalMessage] = sent;
+    assert.match(ack?.text ?? '', /已收到/, 'missing immediate acknowledgement');
+    const final = finalMessage?.text;
+    assert.ok(final, 'no final answer was produced; is the demo user seeded?');
     assert.match(final, /参考资料|制度中没有/, `unexpected reply: ${final}`);
     assert.match(final, /年假/, `reply does not answer the question: ${final}`);
 
