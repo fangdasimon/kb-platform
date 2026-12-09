@@ -52,6 +52,39 @@ describe('splitText', () => {
     ]);
   });
 
+  it('does not split a token that follows a leading whitespace unit', () => {
+    const text = `${'x'.repeat(9)}\n\n ${'a'.repeat(10)}`;
+
+    const chunks = splitText(text, { chunkSize: 10, overlap: 0 });
+
+    expect(chunks).toEqual([`${'x'.repeat(9)}\n`, 'a'.repeat(10)]);
+  });
+
+  it('tries single newlines before sentence punctuation', () => {
+    const text = `aaa\n${'b'.repeat(15)}。ccc`;
+
+    const chunks = splitText(text, { chunkSize: 20, overlap: 0 });
+
+    expect(chunks[0]).toBe('aaa\n');
+  });
+
+  it('keeps overlap inside a trailing unit that exceeds the overlap budget', () => {
+    const firstParagraph = '这是第一段的一句话。'.repeat(33);
+    const secondParagraph = '第二段内容。'.repeat(34);
+    const chunks = splitText(`${firstParagraph}\n\n${secondParagraph}`, {
+      chunkSize: 512,
+      overlap: 80,
+    });
+
+    expect(chunks).toHaveLength(2);
+    const second = chunks[1] ?? '';
+    expect(second.length).toBeGreaterThan(secondParagraph.length);
+    expect(second.endsWith(secondParagraph)).toBe(true);
+    const overlap = second.slice(0, second.length - secondParagraph.length);
+    expect(firstParagraph.endsWith(overlap.trimEnd())).toBe(true);
+    expect(second.length).toBeLessThanOrEqual(512);
+  });
+
   it('returns no chunks for empty or whitespace-only input', () => {
     expect(splitText('')).toEqual([]);
     expect(splitText('   \n\n ')).toEqual([]);

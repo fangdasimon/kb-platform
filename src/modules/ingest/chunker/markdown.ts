@@ -6,7 +6,8 @@ export interface MarkdownHeading {
 }
 
 export function parseMarkdownHeading(line: string): MarkdownHeading | null {
-  const match = MARKDOWN_HEADING_PATTERN.exec(line);
+  const normalized = stripCarriageReturn(line);
+  const match = MARKDOWN_HEADING_PATTERN.exec(normalized);
   if (!match) {
     return null;
   }
@@ -20,6 +21,10 @@ export function parseMarkdownHeading(line: string): MarkdownHeading | null {
   return { level: hashes.length, text: text.trim() };
 }
 
+function stripCarriageReturn(line: string): string {
+  return line.endsWith('\r') ? line.slice(0, -1) : line;
+}
+
 /**
  * Tracks whether the current line sits inside a fenced code block so that
  * heading-looking lines in code are never treated as document structure.
@@ -30,7 +35,8 @@ export class MarkdownFence {
   private marker: { char: '`' | '~'; length: number } | null = null;
 
   consume(line: string): boolean {
-    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const normalized = line.endsWith('\r') ? line.slice(0, -1) : line;
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(normalized);
     if (!match) {
       return this.marker !== null;
     }

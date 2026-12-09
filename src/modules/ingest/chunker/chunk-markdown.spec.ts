@@ -122,6 +122,27 @@ describe('chunkMarkdown', () => {
     expect(chunks[0]?.content).toContain('## not a heading');
   });
 
+  it('recognizes CRLF headings and fences', () => {
+    const markdown = [
+      '# 员工手册',
+      '## 年假',
+      '````md',
+      '```',
+      '## not a heading',
+      '````',
+      '## 病假',
+    ].join('\r\n');
+
+    const chunks = chunkMarkdown(markdown);
+
+    expect(chunks.map((chunk) => chunk.contextHeader)).toEqual([
+      '# 员工手册',
+      '# 员工手册\n## 年假',
+      '# 员工手册\n## 病假',
+    ]);
+    expect(chunks[1]?.content).toContain('## not a heading');
+  });
+
   it('recognizes headings indented by up to three spaces', () => {
     const markdown = ['  # 员工手册', '  ## 年假', '内容', '  ## 病假', '内容'].join('\n');
 

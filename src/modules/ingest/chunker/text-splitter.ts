@@ -111,7 +111,7 @@ function hardSplit(text: string, chunkSize: number): string[] {
 }
 
 function findWhitespaceBreak(text: string, start: number, end: number): number {
-  for (let index = end - 1; index > start; index -= 1) {
+  for (let index = end - 1; index >= start; index -= 1) {
     if (/\s/.test(text[index] ?? '')) {
       return index + 1;
     }
@@ -147,7 +147,12 @@ function mergeUnits(units: readonly string[], chunkSize: number, overlap: number
   return chunks;
 }
 
-/** Keeps the trailing whole units that fit inside the overlap budget. */
+/**
+ * Prefers trailing whole units that fit inside the overlap budget so a
+ * boundary never cuts a word or sentence. When the last unit alone exceeds
+ * the budget, falls back to a suffix of that unit trimmed to the first
+ * sentence/word boundary, or no overlap when no boundary exists.
+ */
 function tailOverlap(units: readonly string[], overlap: number): string[] {
   if (overlap <= 0) {
     return [];
@@ -163,5 +168,25 @@ function tailOverlap(units: readonly string[], overlap: number): string[] {
     tail.unshift(unit);
     length += unit.length;
   }
-  return tail;
+  if (tail.length > 0) {
+    return tail;
+  }
+
+  const lastUnit = units[units.length - 1];
+  if (lastUnit === undefined) {
+    return [];
+  }
+
+  const window = lastUnit.slice(-overlap);
+  const boundary = findSemanticBoundary(window);
+  return boundary > 0 ? [window.slice(boundary)] : [];
+}
+
+function findSemanticBoundary(text: string): number {
+  for (let index = 0; index < text.length - 1; index += 1) {
+    if (/[\s。！？；，、,.!?;]/.test(text[index] ?? '')) {
+      return index + 1;
+    }
+  }
+  return 0;
 }
