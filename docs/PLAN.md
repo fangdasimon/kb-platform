@@ -13,7 +13,7 @@
 | 阶段 | **P1 收尾完成，待用户验收** |
 | 已完成 | P0：T-001~T-011、PR #12 飞书状态+最终答案、PR #13 收尾。P1：T-012 chunker、T-013 递归分隔、T-014 父子分块、T-015 golden tests、T-016 BullMQ、T-017 批量 embedding、T-018 BM25、T-019 状态机、T-020 MD5/限额、T-021 上传 API/CLI；PR #24 P1 收尾 |
 | 阻塞 | 无（`MODEL_API_KEY` 已轮换并验证） |
-| 下一步 | P1 用户验收；验收后写 `docs/handoffs/P1.md`，再进入 P2 / T-022 |
+| 下一步 | P1 用户验收；验收后按 `docs/handoffs/P1.md` 启动 P2 / T-022 |
 
 ---
 
