@@ -266,7 +266,7 @@ employee_departments(employee_id, dept_id, is_primary)
 acl_groups(id, type, ref_id, name)                 -- 手工组
 acl_group_members(group_id, subject_type, subject_id)
 knowledge_bases(id, name, owner_dept_id, default_permission, classification, created_by)
-documents(id, kb_id, title, source_uri, classification, acl_group_ids[], derived_from[], status)
+documents(id, kb_id, title, source_uri, classification, acl_group_ids[], derived_from[], status, progress, error_code, error_message, content_md5, size_bytes, page_count)
 chunks(id, doc_id, kb_id, parent_id, chunk_index, content, acl_group_ids[], classification)
 embeddings(id, chunk_id, kb_id, dimension, embedding halfvec, content, acl_group_ids[], classification)
 conversations(id, user_id, channel, created_at)

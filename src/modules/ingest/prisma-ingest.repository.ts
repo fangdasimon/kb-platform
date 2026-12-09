@@ -29,6 +29,7 @@ export class PrismaIngestRepository implements IngestRepository {
           aclGroupIds: input.document.aclGroupIds,
           derivedFrom: [],
           status: 'completed',
+          progress: 100,
         },
       });
 
