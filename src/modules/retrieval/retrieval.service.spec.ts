@@ -10,7 +10,11 @@ function createService(embedding: number[] = [1, 0, 0]) {
   const indexEmbedding = vi.fn().mockResolvedValue(undefined);
   const searchByVector = vi.fn().mockResolvedValue([]);
 
-  const service = new RetrievalService({ embed }, { indexEmbedding, searchByVector }, config);
+  const service = new RetrievalService(
+    { embed, embedBatch: vi.fn().mockResolvedValue([embedding]) },
+    { indexEmbedding, searchByVector },
+    config,
+  );
 
   return { service, embed, indexEmbedding, searchByVector };
 }
