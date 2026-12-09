@@ -6,6 +6,7 @@ import {
   type DocumentStatus,
   type DocumentStatusRepository,
   type DocumentStatusView,
+  type DocumentTransitionPatch,
 } from './document-status.repository';
 
 const MAX_ERROR_MESSAGE_LENGTH = 500;
@@ -77,11 +78,7 @@ export class DocumentStatusService {
     documentId: string,
     from: readonly DocumentStatus[],
     to: DocumentStatus,
-    patch: {
-      progress?: number;
-      errorCode?: string | null;
-      errorMessage?: string | null;
-    },
+    patch: DocumentTransitionPatch,
   ): Promise<void> {
     const changed = await this.repository.transition(documentId, from, to, patch);
     if (!changed) {
