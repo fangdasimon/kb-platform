@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 11,
-  "childCount": 22,
+  "childCount": 26,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -46,24 +46,40 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 1178,
-      "contentDigest": "ded30ce29bcef41b1a5d64dd5e70e9fa4aaa8b078220e3d1bc5f22e515f0e276",
+      "contentLength": 1928,
+      "contentDigest": "da855a2eff84617a680ac00854762b78be2c7686e09453034de536cde0517448",
       "children": [
         {
-          "contentLength": 350,
-          "contentDigest": "86c1013e2db26558a2dccf12b6a58a6001d5c284f11782f8c52523e6d0570304"
+          "contentLength": 245,
+          "contentDigest": "f412c53e3c7d1d408b69af64ea513f49c73e4112939e4637c3bc33800cb0ddc9"
         },
         {
-          "contentLength": 298,
-          "contentDigest": "48d02fc086dee1d16751e7ae3e2115bbdc88785920ca913ce51f074380929366"
+          "contentLength": 350,
+          "contentDigest": "c5bc23fa8eca99cbcf317eda94ab52f4541a36c8c4978da86f527c18e2902af2"
+        },
+        {
+          "contentLength": 301,
+          "contentDigest": "050bbcb9a2942389b1cd8347c12b2b2c07a2929a8d4ffce463ad1e5c7a1cf1b9"
         },
         {
           "contentLength": 370,
           "contentDigest": "39697db6a282526f07118c0c99f787a64add6443436761b0c13771fc28f88f30"
         },
         {
-          "contentLength": 338,
-          "contentDigest": "c552d4bd2176eeed97dbd26f7990257f5183ad862305ed447fd025a3993acc03"
+          "contentLength": 334,
+          "contentDigest": "a7903ce45e4fdae5017c89b2060fcd6b589ed792100d239190ef2b9f722b36f7"
+        },
+        {
+          "contentLength": 245,
+          "contentDigest": "8bcbec2f484e2dfbf2ce40be0132e2e8cbaac819287c5f067e95cc1b9aa5d56a"
+        },
+        {
+          "contentLength": 367,
+          "contentDigest": "bdfe202c25f2b6acde28492cd6edb7defd1b180150eb8ab2260bf42157db399a"
+        },
+        {
+          "contentLength": 101,
+          "contentDigest": "c97015cd36ea489f3bb384cb0f76c69bc37deb26bdb6e536399cd0d02829a8c1"
         }
       ]
     },

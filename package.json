@@ -35,6 +35,7 @@
     "test:qa": "vitest run --config vitest.qa.config.mts",
     "test:queue": "vitest run --config vitest.queue.config.mts",
     "smoke": "pnpm build && node scripts/smoke.cjs",
+    "kb:upload": "node scripts/kb-upload.cjs",
     "migrate": "node scripts/dbmate.mjs up",
     "migrate:status": "node scripts/dbmate.mjs status",
     "migrate:new": "node scripts/dbmate.mjs new",

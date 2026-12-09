@@ -50,11 +50,16 @@ docker compose -f deploy/compose.yml up -d --build
 # 3. 冒烟：注入一条飞书文本事件，走真实检索/模型/DB，断言带引用并落库
 pnpm smoke
 
-# 4. 日志
+# 4. 批量导入（CLI 调本地 API，worker 异步解析/分块/嵌入）
+pnpm kb:upload --kb "$QA_KB_ID" --dir ./docs
+# 单文件：pnpm kb:upload --kb "$QA_KB_ID" --file ./制度.pdf
+
+# 5. 日志
 docker compose -f deploy/compose.yml logs -f api
+docker compose -f deploy/compose.yml logs -f worker
 docker compose -f deploy/compose.yml logs seed
 
-# 5. 停止（-v 会清空本地数据卷）
+# 6. 停止（-v 会清空本地数据卷）
 docker compose -f deploy/compose.yml down
 ```
 
@@ -70,6 +75,11 @@ docker compose -f deploy/compose.yml down
 - 改 `FEISHU_ENABLED` 后重建 api（配置在启动时加载）：
   `docker compose -f deploy/compose.yml up -d --force-recreate api`
 - P0 的 `QA_KB_ID` 必须指向全员 demo 库；ACL/密级过滤在 P3 落地前不得指向真实业务库。
+- 入库由 `worker` 服务消费 BullMQ：状态按 pending → parsing → chunking → embedding → completed/failed 变化，`GET /documents/:id` 可查进度与 error_code。
+- T-020 之前导入的文档没有 `content_md5`，不参与去重；重新导入或单独回填后才生效。
+- 上传 HTTP 契约：`POST /documents` 使用 `application/octet-stream`，带 `x-kb-id` / `x-file-name`（URL 编码）/ `x-file-type` / `x-classification` 头，返回 `{documentId, taskId}`；`GET /documents/:id` 返回 `{status, progress, errorCode, errorMessage}`。错误统一 `{error:{code,message,document_id}}`。
+- P3 前上传/状态接口没有鉴权，只允许本地或可信网络调用；不要暴露到公网。
+- `failed` 文档不会自动重试到成功：同 MD5 再传会返回 409，需先删除该文档或由管理员重新入队。
 
 ---
 

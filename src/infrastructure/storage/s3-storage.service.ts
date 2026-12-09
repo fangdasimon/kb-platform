@@ -7,7 +7,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
 import type { ObjectStorage } from './object-storage.port';
@@ -41,10 +41,11 @@ function isAlreadyExistsError(error: unknown): boolean {
 }
 
 @Injectable()
-export class S3StorageService implements ObjectStorage, OnModuleInit {
+export class S3StorageService implements ObjectStorage {
   private readonly logger = new Logger(S3StorageService.name);
   private readonly client: S3Client;
   private readonly bucket: string;
+  private ensurePromise?: Promise<void>;
 
   constructor(config: AppConfigService) {
     this.bucket = config.s3Bucket;
@@ -57,10 +58,6 @@ export class S3StorageService implements ObjectStorage, OnModuleInit {
         secretAccessKey: config.s3SecretAccessKey,
       },
     });
-  }
-
-  async onModuleInit(): Promise<void> {
-    await this.ensureBucket();
   }
 
   async ensureBucket(): Promise<void> {
@@ -82,6 +79,7 @@ export class S3StorageService implements ObjectStorage, OnModuleInit {
   }
 
   async upload(key: string, body: Uint8Array, contentType?: string): Promise<void> {
+    await this.ensureReady();
     this.assertKey(key);
     await this.client.send(
       new PutObjectCommand({
@@ -94,6 +92,7 @@ export class S3StorageService implements ObjectStorage, OnModuleInit {
   }
 
   async download(key: string): Promise<Buffer> {
+    await this.ensureReady();
     this.assertKey(key);
     const response = await this.client.send(
       new GetObjectCommand({ Bucket: this.bucket, Key: key }),
@@ -107,6 +106,7 @@ export class S3StorageService implements ObjectStorage, OnModuleInit {
   }
 
   async presignGet(key: string, expiresInSeconds = DEFAULT_PRESIGN_TTL_SECONDS): Promise<string> {
+    await this.ensureReady();
     this.assertKey(key);
     if (
       !Number.isInteger(expiresInSeconds) ||
@@ -122,8 +122,19 @@ export class S3StorageService implements ObjectStorage, OnModuleInit {
   }
 
   async delete(key: string): Promise<void> {
+    await this.ensureReady();
     this.assertKey(key);
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  private async ensureReady(): Promise<void> {
+    this.ensurePromise ??= this.ensureBucket();
+    try {
+      await this.ensurePromise;
+    } catch (error) {
+      this.ensurePromise = undefined;
+      throw error;
+    }
   }
 
   private assertKey(key: string): void {

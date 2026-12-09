@@ -16,6 +16,7 @@ import {
   assertPageLimit,
   computeContentMd5,
   DocumentValidationError,
+  isDuplicateViolation,
   parsePageCount,
 } from './document-validation';
 import { INGEST_REPOSITORY, type IngestRepository, type NewChunkRow } from './ingest.repository';
@@ -159,26 +160,4 @@ export class IngestService {
       storageKey,
     };
   }
-}
-
-function isDuplicateViolation(error: unknown): boolean {
-  if (
-    typeof error !== 'object' ||
-    error === null ||
-    !('code' in error) ||
-    (error as { code?: unknown }).code !== 'P2002'
-  ) {
-    return false;
-  }
-
-  const target = (error as { meta?: { target?: unknown } }).meta?.target;
-  if (target === undefined) {
-    return true;
-  }
-  const text = Array.isArray(target)
-    ? target.map((part) => (typeof part === 'string' ? part : '')).join(',')
-    : typeof target === 'string'
-      ? target
-      : '';
-  return text.includes('content_md5') || text.includes('uq_documents_kb_md5');
 }

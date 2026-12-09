@@ -164,6 +164,24 @@ services:
     networks:
       - kb
 
+  worker:
+    <<: *api
+    command: ['node', 'dist/worker.js']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      docreader:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - kb
+
 networks:
   kb:
     name: kb-platform-local

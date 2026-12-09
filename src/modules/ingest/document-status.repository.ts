@@ -19,6 +19,8 @@ export const DOCUMENT_ERROR_CODES = [
   'TOO_LARGE',
   'TOO_MANY_PAGES',
   'DUPLICATE',
+  'KB_NOT_FOUND',
+  'STORAGE_FAILED',
   'UNKNOWN',
 ] as const;
 

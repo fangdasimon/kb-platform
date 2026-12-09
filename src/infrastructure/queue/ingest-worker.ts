@@ -1,9 +1,20 @@
 import { Logger } from '@nestjs/common';
-import { type ConnectionOptions, Worker } from 'bullmq';
+import { type ConnectionOptions, UnrecoverableError, Worker } from 'bullmq';
 
 import { INGEST_QUEUE_NAME, type IngestJobData } from './ingest-queue';
 
+export const INGEST_JOB_PROCESSOR = Symbol('INGEST_JOB_PROCESSOR');
 export const DEFAULT_INGEST_JOB_TIMEOUT_MS = 120_000;
+
+/** Errors that must not be retried (limits, validation, missing documents). */
+export class PermanentJobError extends UnrecoverableError {
+  constructor(
+    message: string,
+    public readonly code?: string,
+  ) {
+    super(message);
+  }
+}
 
 export interface IngestJobContext extends IngestJobData {
   attempt: number;
