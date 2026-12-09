@@ -117,8 +117,7 @@ export class FeishuMessageHandler {
     try {
       await this.messenger.sendText(chatId, PENDING_MESSAGE);
     } catch (error) {
-      this.logger.error(`Feishu pending message failed for ${eventId}: ${errorMessage(error)}`);
-      return;
+      this.logger.warn(`Feishu acknowledgement failed for ${eventId}: ${errorMessage(error)}`);
     }
 
     const startedAt = Date.now();

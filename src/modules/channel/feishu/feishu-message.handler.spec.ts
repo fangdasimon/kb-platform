@@ -72,6 +72,7 @@ describe('FeishuMessageHandler', () => {
     });
     expect(sendText).toHaveBeenNthCalledWith(1, 'oc_1', expect.stringContaining('已收到'));
     expect(sendText).toHaveBeenNthCalledWith(2, 'oc_1', FINAL_ANSWER);
+    expect(sendText).toHaveBeenCalledTimes(2);
   });
 
   it('processes a duplicate event only once', async () => {
@@ -140,13 +141,14 @@ describe('FeishuMessageHandler', () => {
     expect(sendText).toHaveBeenLastCalledWith('oc_1', expect.stringContaining('处理失败'));
   });
 
-  it('does not answer when the acknowledgement cannot be delivered', async () => {
+  it('still sends the final answer when the acknowledgement fails', async () => {
     const { handler, sendText, answer } = createHandler();
-    sendText.mockRejectedValue(new Error('network down'));
+    sendText.mockRejectedValueOnce(new Error('network down')).mockResolvedValue('om_reply_2');
 
     await expect(handler.handle(createMessageEvent())).resolves.toBeUndefined();
-    expect(sendText).toHaveBeenCalledTimes(1);
-    expect(answer).not.toHaveBeenCalled();
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(sendText).toHaveBeenCalledTimes(2);
+    expect(sendText).toHaveBeenLastCalledWith('oc_1', FINAL_ANSWER);
   });
 
   it('keeps the sources block when truncating a long answer', async () => {
