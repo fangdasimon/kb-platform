@@ -1,0 +1,39 @@
+import swc from 'unplugin-swc';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [
+    swc.vite({
+      module: { type: 'es6' },
+      jsc: {
+        target: 'es2022',
+        parser: { syntax: 'typescript', decorators: true },
+        transform: { legacyDecorator: true, decoratorMetadata: true },
+      },
+    }),
+  ],
+  test: {
+    environment: 'node',
+    include: ['test/**/*.ingest-spec.ts'],
+    env: {
+      NODE_ENV: 'test',
+      PORT: '3000',
+      LOG_FULL_CONTENT: 'false',
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+      DOCREADER_ADDR: '127.0.0.1:50051',
+      S3_ENDPOINT: 'http://127.0.0.1:9000',
+      S3_REGION: 'us-east-1',
+      S3_BUCKET: 'kb-files',
+      S3_ACCESS_KEY_ID: 'minioadmin',
+      S3_SECRET_ACCESS_KEY: 'minioadmin',
+      S3_FORCE_PATH_STYLE: 'true',
+      FEISHU_APP_ID: 'cli_test',
+      FEISHU_APP_SECRET: 'test-secret',
+      FEISHU_BOT_MODE: 'websocket',
+      FEISHU_ENABLED: 'false',
+    },
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
+    clearMocks: true,
+  },
+});

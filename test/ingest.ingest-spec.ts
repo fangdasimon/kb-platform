@@ -1,0 +1,130 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { Test, type TestingModule } from '@nestjs/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { AppConfigModule } from '../src/config/app-config.module';
+import { PrismaModule } from '../src/infrastructure/db/prisma.module';
+import { PrismaService } from '../src/infrastructure/db/prisma.service';
+import { DocreaderModule } from '../src/infrastructure/parser/docreader.module';
+import {
+  OBJECT_STORAGE,
+  type ObjectStorage,
+} from '../src/infrastructure/storage/object-storage.port';
+import { StorageModule } from '../src/infrastructure/storage/storage.module';
+import { IngestModule } from '../src/modules/ingest/ingest.module';
+import { IngestService } from '../src/modules/ingest/ingest.service';
+
+describe('Minimal ingest', () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  let storage: ObjectStorage;
+  let service: IngestService;
+  let departmentId: string;
+  let employeeId: string;
+  let kbId: string;
+  let documentId: string | undefined;
+  let storageKey: string | undefined;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [AppConfigModule, PrismaModule, StorageModule, DocreaderModule, IngestModule],
+    }).compile();
+    await moduleRef.init();
+
+    prisma = moduleRef.get(PrismaService);
+    storage = moduleRef.get<ObjectStorage>(OBJECT_STORAGE);
+    service = moduleRef.get(IngestService);
+
+    departmentId = randomUUID();
+    employeeId = randomUUID();
+    kbId = randomUUID();
+
+    await prisma.department.create({
+      data: {
+        id: departmentId,
+        parentId: null,
+        path: `/test/${departmentId}`,
+        name: 'T-008 Department',
+        source: 'test',
+        syncedAt: new Date(),
+      },
+    });
+    await prisma.employee.create({
+      data: {
+        id: employeeId,
+        unionId: `union-${employeeId}`,
+        name: 'T-008 User',
+        status: 'active',
+        employeeNo: `no-${employeeId}`,
+        email: null,
+        title: null,
+        source: 'test',
+        syncedAt: new Date(),
+      },
+    });
+    await prisma.knowledgeBase.create({
+      data: {
+        id: kbId,
+        name: `T-008 KB ${kbId}`,
+        ownerDeptId: departmentId,
+        defaultPermission: 'read',
+        classification: 1,
+        createdBy: employeeId,
+      },
+    });
+  });
+
+  afterAll(async () => {
+    if (documentId) {
+      await prisma.document.delete({ where: { id: documentId } }).catch(() => undefined);
+    }
+    if (storageKey) {
+      await storage.delete(storageKey).catch(() => undefined);
+    }
+    if (kbId) {
+      await prisma.knowledgeBase.delete({ where: { id: kbId } }).catch(() => undefined);
+    }
+    if (employeeId) {
+      await prisma.employee.delete({ where: { id: employeeId } }).catch(() => undefined);
+    }
+    if (departmentId) {
+      await prisma.department.delete({ where: { id: departmentId } }).catch(() => undefined);
+    }
+    await moduleRef.close();
+  });
+
+  it('persists one document with chunks and marks it completed', async () => {
+    const buffer = await readFile(join(process.cwd(), 'test/fixtures/sample.pdf'));
+
+    const result = await service.ingest({
+      kbId,
+      title: 'T-008 sample',
+      fileName: 'sample.pdf',
+      fileType: 'pdf',
+      buffer,
+      classification: 1,
+      aclGroupIds: [],
+    });
+    documentId = result.documentId;
+    storageKey = result.storageKey;
+
+    expect(result.chunkCount).toBeGreaterThan(0);
+
+    const document = await prisma.document.findUnique({ where: { id: result.documentId } });
+    expect(document?.status).toBe('completed');
+    expect(document?.sourceUri).toBe(result.storageKey);
+
+    const chunks = await prisma.chunk.findMany({
+      where: { docId: result.documentId },
+      orderBy: { chunkIndex: 'asc' },
+    });
+    expect(chunks).toHaveLength(result.chunkCount);
+    expect(chunks.every((chunk) => chunk.content.length <= 512)).toBe(true);
+
+    const stored = await storage.download(result.storageKey);
+    expect(stored.equals(buffer)).toBe(true);
+  });
+});
