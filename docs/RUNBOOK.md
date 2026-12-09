@@ -38,6 +38,41 @@
 
 ---
 
+## 2.1 本地 P0 部署
+
+```bash
+# 1. 配置（QA_KB_ID / DEMO_UNION_ID 用 .env.example 的 demo 值即可）
+cp .env.example .env
+
+# 2. 一条命令起依赖 + 迁移 + demo 种子 + api
+docker compose -f deploy/compose.yml up -d --build
+
+# 3. 冒烟：注入一条飞书文本事件，走真实检索/模型/DB，断言带引用并落库
+pnpm smoke
+
+# 4. 日志
+docker compose -f deploy/compose.yml logs -f api
+docker compose -f deploy/compose.yml logs seed
+
+# 5. 停止（-v 会清空本地数据卷）
+docker compose -f deploy/compose.yml down
+```
+
+说明：
+
+- 容器内通过 `http://host.docker.internal:8100/v1` 访问本机模型网关；网关不在本机时用 `MODEL_BASE_URL_DOCKER` 覆盖。
+- `seed` 只在 demo 库里写一篇《员工手册（演示）》并生成 embedding；`api` 等 `seed` 成功后才启动。
+- `pnpm smoke` 使用 `FEISHU_ENABLED=false` 的进程内 Nest 上下文和录制 messenger，不向真实飞书发消息；真实飞书联调把 `.env` 的 `FEISHU_ENABLED=true`、`DEMO_UNION_ID` 改成发送者 union_id。
+- 改 `DEMO_UNION_ID` 后重新跑 seed（API 每次从数据库查员工，不需要重启）：
+  `docker compose -f deploy/compose.yml run --rm seed`
+- 改 `QA_KB_ID` 后先重新 seed 建新 demo KB，再重建 api：
+  `docker compose -f deploy/compose.yml run --rm seed && docker compose -f deploy/compose.yml up -d --force-recreate api`
+- 改 `FEISHU_ENABLED` 后重建 api（配置在启动时加载）：
+  `docker compose -f deploy/compose.yml up -d --force-recreate api`
+- P0 的 `QA_KB_ID` 必须指向全员 demo 库；ACL/密级过滤在 P3 落地前不得指向真实业务库。
+
+---
+
 ## 3. 发布
 
 ```bash
@@ -45,13 +80,13 @@
 git rev-parse --short HEAD
 
 # 2. 拉取镜像
-docker compose -f deploy/compose.yml pull api worker
+docker compose -f deploy/compose.yml pull api
 
 # 3. 迁移（见 §4）
-docker compose -f deploy/compose.yml run --rm api pnpm migrate
+docker compose -f deploy/compose.yml run --rm migrate
 
-# 4. 发布（只重启应用，不动数据库）
-docker compose -f deploy/compose.yml up -d --no-deps api worker
+# 4. 发布（只重启应用，不动数据库；worker 在 P1 加入）
+docker compose -f deploy/compose.yml up -d --no-deps api
 
 # 5. 验证
 curl -fsS http://localhost:3000/health
@@ -85,9 +120,9 @@ curl -fsS http://localhost:3000/health
 ## 5. 回滚
 
 ```bash
-# 用上一个镜像 tag 重启应用
+# 用上一个镜像 tag 重启应用（worker 在 P1 加入）
 docker compose -f deploy/compose.yml up -d --no-deps \
-  api worker   # 需先把 compose 中的 tag 改为上一个版本
+  api   # 需先把 compose 中的 tag 改为上一个版本
 ```
 
 - 镜像回滚目标：**5 分钟内**完成。

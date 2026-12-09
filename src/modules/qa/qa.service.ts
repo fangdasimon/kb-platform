@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
@@ -40,6 +40,8 @@ export type TokenListener = (token: string) => void | Promise<void>;
 
 @Injectable()
 export class QaService {
+  private readonly logger = new Logger(QaService.name);
+
   constructor(
     @Inject(QA_REPOSITORY) private readonly repository: QaRepository,
     private readonly retrieval: RetrievalService,
@@ -88,6 +90,9 @@ export class QaService {
       rendered = renderAnswer(raw, results);
       if (rendered.answer.length === 0) {
         throw new Error('chat returned an empty answer');
+      }
+      if (!/<ref\b/.test(raw) && !rendered.answer.includes('制度中没有规定')) {
+        this.logger.warn('Model answer had no citation tags; attaching all retrieved sources');
       }
     }
 
@@ -140,9 +145,22 @@ function renderAnswer(raw: string, results: VectorSearchResult[]): QaAnswer {
     .replace(/<\/?ref\b[^>]*>/g, '')
     .trim();
 
+  const cited = references.length > 0;
+  if (!cited && answer.length > 0 && !answer.includes('制度中没有规定')) {
+    references.push(
+      ...results.map((result) => ({
+        chunkId: result.chunkId,
+        documentId: result.documentId,
+        title: result.documentTitle,
+        similarity: result.similarity,
+      })),
+    );
+  }
+
   if (references.length > 0) {
     const sources = references.map((reference, index) => `${index + 1}. 《${reference.title}》`);
-    answer = `${answer}\n\n参考资料：\n${sources.join('\n')}`;
+    const label = cited ? '参考资料' : '参考资料（检索命中）';
+    answer = `${answer}\n\n${label}：\n${sources.join('\n')}`;
   }
 
   return { answer, references };
