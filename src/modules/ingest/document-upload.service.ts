@@ -14,7 +14,6 @@ import {
   isDuplicateViolation,
 } from './document-validation';
 import { INGEST_REPOSITORY, type IngestRepository } from './ingest.repository';
-import type { IngestInput } from './ingest.service';
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
@@ -22,6 +21,16 @@ const CONTENT_TYPES: Record<string, string> = {
   txt: 'text/plain',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
+
+export interface UploadDocumentInput {
+  kbId: string;
+  title?: string;
+  fileName: string;
+  fileType: string;
+  buffer: Buffer;
+  classification: number;
+  aclGroupIds?: string[];
+}
 
 export interface UploadResult {
   documentId: string;
@@ -36,7 +45,7 @@ export class DocumentUploadService {
     private readonly queue: IngestQueueService,
   ) {}
 
-  async upload(input: IngestInput): Promise<UploadResult> {
+  async upload(input: UploadDocumentInput): Promise<UploadResult> {
     if (!input.kbId) {
       throw new Error('kbId is required');
     }

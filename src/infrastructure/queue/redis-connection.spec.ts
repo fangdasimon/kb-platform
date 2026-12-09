@@ -24,6 +24,10 @@ describe('parseRedisUrl', () => {
     });
   });
 
+  it('strips IPv6 brackets from the host', () => {
+    expect(parseRedisUrl('redis://[::1]:6379/0')).toMatchObject({ host: '::1', port: 6379, db: 0 });
+  });
+
   it('rejects non-redis protocols', () => {
     expect(() => parseRedisUrl('http://localhost:6379/0')).toThrowError(/redis/);
   });

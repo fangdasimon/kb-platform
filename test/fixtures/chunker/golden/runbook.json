@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 11,
-  "childCount": 26,
+  "childCount": 27,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -156,20 +156,24 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 8. 故障处理",
-      "contentLength": 1026,
-      "contentDigest": "7f64f0f730103d6596ccc5d1142c0b97049ce076f854e66c9b608d2334898c20",
+      "contentLength": 1083,
+      "contentDigest": "6c5f569826cce52a31dacf7efa72d371b34804605fcc87ba64e29eec0049269f",
       "children": [
         {
           "contentLength": 359,
           "contentDigest": "1ab1ba94b559f9b0c8a016651c864f83d7b9bed5a71214938d3160084336a0a8"
         },
         {
-          "contentLength": 358,
-          "contentDigest": "0721e365bf2d97c5a5e9b67be230909991eb536ab745c8ef6aeb29c6a3478006"
+          "contentLength": 380,
+          "contentDigest": "e70fe31507aabb1d99451686c8c45af82e6ffdcaad0d8b0491bb7b825a4a0a20"
         },
         {
-          "contentLength": 340,
-          "contentDigest": "54b4025af5a782cae58eb4f2b59165051f17d3f0b41f1881d2c0bdf72a8a9a1a"
+          "contentLength": 295,
+          "contentDigest": "fc7143d152f76d63e1e73a1d8dde4f110fad236e35197b0ef907bb255e61b2eb"
+        },
+        {
+          "contentLength": 164,
+          "contentDigest": "331de6fdd6f8645b5b946305ef1a8c3630c6ff90e66e6682dd174bcd3212bae1"
         }
       ]
     },

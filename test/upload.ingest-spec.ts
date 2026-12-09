@@ -32,8 +32,10 @@ describe('Upload pipeline', () => {
   let departmentId: string;
   let employeeId: string;
   let kbId: string;
+  let otherKbId: string;
   let documentId: string | undefined;
-  let storageKey: string | undefined;
+  const extraDocumentIds: string[] = [];
+  const storageKeys: string[] = [];
 
   beforeAll(async () => {
     const embedBatch = vi
@@ -70,6 +72,7 @@ describe('Upload pipeline', () => {
     departmentId = randomUUID();
     employeeId = randomUUID();
     kbId = randomUUID();
+    otherKbId = randomUUID();
 
     await prisma.department.create({
       data: {
@@ -104,17 +107,31 @@ describe('Upload pipeline', () => {
         createdBy: employeeId,
       },
     });
+    await prisma.knowledgeBase.create({
+      data: {
+        id: otherKbId,
+        name: `T-021 Other KB ${otherKbId}`,
+        ownerDeptId: departmentId,
+        defaultPermission: 'read',
+        classification: 1,
+        createdBy: employeeId,
+      },
+    });
   });
 
   afterAll(async () => {
-    if (documentId) {
-      await prisma.document.delete({ where: { id: documentId } }).catch(() => undefined);
+    for (const id of [documentId, ...extraDocumentIds]) {
+      if (id) {
+        await prisma.document.delete({ where: { id } }).catch(() => undefined);
+      }
     }
-    if (storageKey) {
-      await storage.delete(storageKey).catch(() => undefined);
+    for (const key of storageKeys) {
+      await storage.delete(key).catch(() => undefined);
     }
-    if (kbId) {
-      await prisma.knowledgeBase.delete({ where: { id: kbId } }).catch(() => undefined);
+    for (const id of [kbId, otherKbId]) {
+      if (id) {
+        await prisma.knowledgeBase.delete({ where: { id } }).catch(() => undefined);
+      }
     }
     if (employeeId) {
       await prisma.employee.delete({ where: { id: employeeId } }).catch(() => undefined);
@@ -140,7 +157,7 @@ describe('Upload pipeline', () => {
     documentId = upload.documentId;
 
     const pending = await prisma.document.findUniqueOrThrow({ where: { id: documentId } });
-    storageKey = pending.sourceUri;
+    storageKeys.push(pending.sourceUri);
     expect(pending.status).toBe('pending');
     expect(pending.progress).toBe(0);
     expect(pending.contentMd5).toMatch(/^[0-9a-f]{32}$/);
@@ -153,9 +170,15 @@ describe('Upload pipeline', () => {
     expect(completed.pageCount).toBe(1);
 
     const chunks = await prisma.chunk.findMany({ where: { docId: documentId } });
+    const parents = chunks.filter((chunk) => chunk.parentId === null);
     const children = chunks.filter((chunk) => chunk.parentId !== null);
     expect(chunks.length).toBeGreaterThan(0);
     expect(children.length).toBeGreaterThan(0);
+    for (const child of children) {
+      const parent = parents.find((candidate) => candidate.id === child.parentId);
+      expect(parent?.parentId).toBeNull();
+      expect(parent?.content).toContain(child.content);
+    }
 
     const embeddings = await prisma.embedding.findMany({
       where: { chunkId: { in: children.map((chunk) => chunk.id) } },
@@ -173,5 +196,57 @@ describe('Upload pipeline', () => {
         aclGroupIds: [],
       }),
     ).rejects.toMatchObject({ code: 'DUPLICATE', documentId });
+
+    const otherKbUpload = await uploadService.upload({
+      kbId: otherKbId,
+      title: 'T-021 same bytes other KB',
+      fileName: 'sample.pdf',
+      fileType: 'pdf',
+      buffer,
+      classification: 1,
+      aclGroupIds: [],
+    });
+    extraDocumentIds.push(otherKbUpload.documentId);
+    const otherPending = await prisma.document.findUniqueOrThrow({
+      where: { id: otherKbUpload.documentId },
+    });
+    storageKeys.push(otherPending.sourceUri);
+    expect(otherPending.status).toBe('pending');
+
+    const longMarkdown = [
+      '# 长文档',
+      ...Array.from(
+        { length: 40 },
+        (_, index) => `## 第 ${index} 节\n\n第${index}条：员工每年享有带薪年假，需提前申请。`,
+      ),
+    ].join('\n\n');
+    const longUpload = await uploadService.upload({
+      kbId: otherKbId,
+      title: 'T-021 long document',
+      fileName: 'long.md',
+      fileType: 'md',
+      buffer: Buffer.from(longMarkdown),
+      classification: 1,
+      aclGroupIds: [],
+    });
+    extraDocumentIds.push(longUpload.documentId);
+    const longPending = await prisma.document.findUniqueOrThrow({
+      where: { id: longUpload.documentId },
+    });
+    storageKeys.push(longPending.sourceUri);
+
+    await processor.process({
+      documentId: longUpload.documentId,
+      taskId: longUpload.taskId,
+      attempt: 1,
+    });
+    const longChunks = await prisma.chunk.findMany({ where: { docId: longUpload.documentId } });
+    const longParents = longChunks.filter((chunk) => chunk.parentId === null);
+    expect(longParents.length).toBeGreaterThan(1);
+    for (const child of longChunks.filter((chunk) => chunk.parentId !== null)) {
+      const parent = longParents.find((candidate) => candidate.id === child.parentId);
+      expect(parent?.parentId).toBeNull();
+      expect(parent?.content).toContain(child.content);
+    }
   });
 });

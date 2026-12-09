@@ -70,7 +70,7 @@ describe('DocumentUploadService', () => {
 
   it('rejects a duplicate before uploading', async () => {
     const { service, upload, enqueueDocument, findByKbAndMd5 } = createService();
-    findByKbAndMd5.mockResolvedValue({ id: 'existing', title: 'x', sourceUri: 'x' });
+    findByKbAndMd5.mockResolvedValue({ id: 'existing' });
 
     await expect(service.upload(input)).rejects.toMatchObject({
       code: 'DUPLICATE',
@@ -78,6 +78,16 @@ describe('DocumentUploadService', () => {
     });
     expect(upload).not.toHaveBeenCalled();
     expect(enqueueDocument).not.toHaveBeenCalled();
+  });
+
+  it('rejects an oversized buffer before touching storage', async () => {
+    const { service, upload, knowledgeBaseExists } = createService();
+
+    await expect(
+      service.upload({ ...input, buffer: Buffer.alloc(50 * 1024 * 1024 + 1) }),
+    ).rejects.toMatchObject({ code: 'TOO_LARGE' });
+    expect(upload).not.toHaveBeenCalled();
+    expect(knowledgeBaseExists).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown knowledge base before uploading', async () => {
@@ -103,11 +113,7 @@ describe('DocumentUploadService', () => {
       code: 'P2002',
       meta: { target: ['kb_id', 'content_md5'] },
     });
-    findByKbAndMd5.mockResolvedValueOnce(null).mockResolvedValueOnce({
-      id: 'raced',
-      title: 'x',
-      sourceUri: 'x',
-    });
+    findByKbAndMd5.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'raced' });
 
     await expect(service.upload(input)).rejects.toMatchObject({
       code: 'DUPLICATE',
