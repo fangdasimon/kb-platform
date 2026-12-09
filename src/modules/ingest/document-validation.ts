@@ -1,0 +1,52 @@
+import { createHash } from 'node:crypto';
+
+import type { DocumentErrorCode } from './document-status.repository';
+
+export const MAX_DOCUMENT_SIZE_BYTES = 50 * 1024 * 1024;
+export const MAX_DOCUMENT_PAGES = 300;
+
+export class DocumentValidationError extends Error {
+  constructor(
+    public readonly code: DocumentErrorCode,
+    message: string,
+    public readonly documentId?: string,
+  ) {
+    super(message);
+    this.name = 'DocumentValidationError';
+  }
+}
+
+export function computeContentMd5(buffer: Buffer): string {
+  return createHash('md5').update(buffer).digest('hex');
+}
+
+export function assertDocumentSize(sizeBytes: number): void {
+  if (!Number.isInteger(sizeBytes) || sizeBytes < 0) {
+    throw new Error('sizeBytes must be a non-negative integer');
+  }
+  if (sizeBytes > MAX_DOCUMENT_SIZE_BYTES) {
+    throw new DocumentValidationError(
+      'TOO_LARGE',
+      `document size ${sizeBytes} exceeds the ${MAX_DOCUMENT_SIZE_BYTES} byte limit`,
+    );
+  }
+}
+
+export function parsePageCount(metadata: Record<string, string>): number | null {
+  const raw = metadata.page_count;
+  if (!raw) {
+    return null;
+  }
+
+  const pageCount = Number(raw);
+  return Number.isInteger(pageCount) && pageCount > 0 ? pageCount : null;
+}
+
+export function assertPageLimit(pageCount: number | null): void {
+  if (pageCount !== null && pageCount > MAX_DOCUMENT_PAGES) {
+    throw new DocumentValidationError(
+      'TOO_MANY_PAGES',
+      `document has ${pageCount} pages, exceeding the ${MAX_DOCUMENT_PAGES} page limit`,
+    );
+  }
+}

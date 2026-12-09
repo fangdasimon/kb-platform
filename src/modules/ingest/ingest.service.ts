@@ -11,6 +11,13 @@ import {
   type ObjectStorage,
 } from '../../infrastructure/storage/object-storage.port';
 import { chunkMarkdownParentChild } from './chunker/parent-child-chunker';
+import {
+  assertDocumentSize,
+  assertPageLimit,
+  computeContentMd5,
+  DocumentValidationError,
+  parsePageCount,
+} from './document-validation';
 import { INGEST_REPOSITORY, type IngestRepository, type NewChunkRow } from './ingest.repository';
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -68,6 +75,17 @@ export class IngestService {
       throw new Error('classification must be an integer between 0 and 2');
     }
 
+    assertDocumentSize(input.buffer.length);
+    const contentMd5 = computeContentMd5(input.buffer);
+    const existing = await this.repository.findByKbAndMd5(input.kbId, contentMd5);
+    if (existing) {
+      throw new DocumentValidationError(
+        'DUPLICATE',
+        `document already exists in this knowledge base: ${existing.id}`,
+        existing.id,
+      );
+    }
+
     const documentId = randomUUID();
     const storageKey = `documents/${documentId}/${sanitizeFileName(input.fileName)}`;
     const aclGroupIds = input.aclGroupIds ?? [];
@@ -86,6 +104,9 @@ export class IngestService {
       throw new Error('Parsed document is empty');
     }
 
+    const pageCount = parsePageCount(parsed.metadata);
+    assertPageLimit(pageCount);
+
     const parents = chunkMarkdownParentChild(parsed.markdown);
     const chunks: NewChunkRow[] = [];
     for (const parent of parents) {
@@ -100,17 +121,34 @@ export class IngestService {
       throw new Error('Parsed document produced no chunks');
     }
 
-    await this.repository.createDocumentWithChunks({
-      document: {
-        id: documentId,
-        kbId: input.kbId,
-        title: input.title?.trim() || input.fileName,
-        sourceUri: storageKey,
-        classification: input.classification,
-        aclGroupIds,
-      },
-      chunks,
-    });
+    try {
+      await this.repository.createDocumentWithChunks({
+        document: {
+          id: documentId,
+          kbId: input.kbId,
+          title: input.title?.trim() || input.fileName,
+          sourceUri: storageKey,
+          classification: input.classification,
+          aclGroupIds,
+          contentMd5,
+          sizeBytes: BigInt(input.buffer.length),
+          pageCount,
+        },
+        chunks,
+      });
+    } catch (error) {
+      // The partial unique index is the last line of defence against two
+      // concurrent uploads of the same bytes.
+      if (isUniqueViolation(error)) {
+        const duplicate = await this.repository.findByKbAndMd5(input.kbId, contentMd5);
+        throw new DocumentValidationError(
+          'DUPLICATE',
+          `document already exists in this knowledge base: ${duplicate?.id ?? 'unknown'}`,
+          duplicate?.id,
+        );
+      }
+      throw error;
+    }
 
     return {
       documentId,
@@ -118,4 +156,13 @@ export class IngestService {
       storageKey,
     };
   }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
 }

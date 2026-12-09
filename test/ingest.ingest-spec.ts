@@ -15,6 +15,7 @@ import {
 } from '../src/infrastructure/storage/object-storage.port';
 import { StorageModule } from '../src/infrastructure/storage/storage.module';
 import { chunkMarkdownParentChild } from '../src/modules/ingest/chunker/parent-child-chunker';
+import { DocumentValidationError } from '../src/modules/ingest/document-validation';
 import { IngestModule } from '../src/modules/ingest/ingest.module';
 import {
   INGEST_REPOSITORY,
@@ -125,7 +126,11 @@ describe('Minimal ingest', () => {
 
     const document = await prisma.document.findUnique({ where: { id: result.documentId } });
     expect(document?.status).toBe('completed');
+    expect(document?.progress).toBe(100);
     expect(document?.sourceUri).toBe(result.storageKey);
+    expect(document?.contentMd5).toMatch(/^[0-9a-f]{32}$/);
+    expect(document?.sizeBytes).toBe(BigInt(buffer.length));
+    expect(document?.pageCount).toBe(1);
 
     const chunks = await prisma.chunk.findMany({
       where: { docId: result.documentId },
@@ -149,6 +154,32 @@ describe('Minimal ingest', () => {
 
     const stored = await storage.download(result.storageKey);
     expect(stored.equals(buffer)).toBe(true);
+
+    await expect(
+      service.ingest({
+        kbId,
+        title: 'T-008 duplicate',
+        fileName: 'sample.pdf',
+        fileType: 'pdf',
+        buffer,
+        classification: 1,
+        aclGroupIds: [],
+      }),
+    ).rejects.toMatchObject({ code: 'DUPLICATE', documentId: result.documentId });
+    await expect(
+      service.ingest({
+        kbId,
+        title: 'T-008 duplicate',
+        fileName: 'sample.pdf',
+        fileType: 'pdf',
+        buffer,
+        classification: 1,
+        aclGroupIds: [],
+      }),
+    ).rejects.toBeInstanceOf(DocumentValidationError);
+    expect(await prisma.document.count({ where: { kbId, contentMd5: document?.contentMd5 } })).toBe(
+      1,
+    );
   });
 
   it('persists multiple parents and links every child to the right parent', async () => {
@@ -180,6 +211,9 @@ describe('Minimal ingest', () => {
         sourceUri: `test/${id}`,
         classification: 1,
         aclGroupIds: [],
+        contentMd5: id.replace(/-/g, '').padEnd(32, '0').slice(0, 32),
+        sizeBytes: 0n,
+        pageCount: null,
       },
       chunks: rows,
     });

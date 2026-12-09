@@ -7,6 +7,15 @@ export interface NewIngestDocument {
   sourceUri: string;
   classification: number;
   aclGroupIds: string[];
+  contentMd5: string;
+  sizeBytes: bigint;
+  pageCount: number | null;
+}
+
+export interface ExistingIngestDocument {
+  id: string;
+  title: string;
+  sourceUri: string;
 }
 
 export interface NewChunkRow {
@@ -22,4 +31,5 @@ export interface CreateDocumentWithChunksInput {
 
 export interface IngestRepository {
   createDocumentWithChunks(input: CreateDocumentWithChunksInput): Promise<void>;
+  findByKbAndMd5(kbId: string, contentMd5: string): Promise<ExistingIngestDocument | null>;
 }
