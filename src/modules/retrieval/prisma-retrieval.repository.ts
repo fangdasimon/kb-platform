@@ -68,6 +68,7 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       JOIN chunks c ON c.id = e.chunk_id
       JOIN documents d ON d.id = c.doc_id
       WHERE e.kb_id = ${input.kbId}::uuid
+        AND e.dimension = ${input.dimension}
         AND e.id @@@ paradedb.match('content', ${input.query})
       ORDER BY score DESC
       LIMIT ${input.limit}

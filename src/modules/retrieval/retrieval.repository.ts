@@ -28,6 +28,7 @@ export interface VectorSearchInput {
 export interface KeywordSearchInput {
   query: string;
   kbId: string;
+  dimension: number;
   limit: number;
 }
 

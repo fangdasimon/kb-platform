@@ -65,7 +65,12 @@ export class RetrievalService {
     }
 
     const safeLimit = Math.min(Math.max(limit, 1), 10);
-    return this.repository.searchByKeyword({ query: query.trim(), kbId, limit: safeLimit });
+    return this.repository.searchByKeyword({
+      query: query.trim(),
+      kbId,
+      dimension: this.config.embeddingDim,
+      limit: safeLimit,
+    });
   }
 
   async search(query: string, kbId: string, limit = 3): Promise<VectorSearchResult[]> {

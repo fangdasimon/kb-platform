@@ -97,7 +97,12 @@ describe('RetrievalService', () => {
 
     await service.searchKeyword(' 年假 ', 'kb-1', 99);
 
-    expect(searchByKeyword).toHaveBeenCalledWith({ query: '年假', kbId: 'kb-1', limit: 10 });
+    expect(searchByKeyword).toHaveBeenCalledWith({
+      query: '年假',
+      kbId: 'kb-1',
+      dimension: 3,
+      limit: 10,
+    });
   });
 
   it('rejects an empty keyword query', async () => {
