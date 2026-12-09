@@ -216,7 +216,11 @@ describe('Minimal ingest', () => {
     otherDocumentId = otherKbResult.documentId;
     otherStorageKey = otherKbResult.storageKey;
     expect(otherKbResult.chunkCount).toBeGreaterThan(0);
-    expect(await prisma.document.count({ where: { contentMd5: document?.contentMd5 } })).toBe(2);
+    expect(
+      await prisma.document.count({
+        where: { contentMd5: document?.contentMd5, kbId: { in: [kbId, otherKbId] } },
+      }),
+    ).toBe(2);
   });
 
   it('persists multiple parents and links every child to the right parent', async () => {

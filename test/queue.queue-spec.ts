@@ -12,6 +12,7 @@ import {
   createIngestWorker,
   type IngestJobContext,
   type IngestJobProcessor,
+  PermanentJobError,
 } from '../src/infrastructure/queue/ingest-worker';
 import { parseRedisUrl } from '../src/infrastructure/queue/redis-connection';
 
@@ -51,6 +52,35 @@ describe('ingest queue', () => {
       expect(logs.every((line) => line.includes(`task_id=${taskId}`))).toBe(true);
       expect(logs.some((line) => line.includes('failed'))).toBe(true);
       expect(failedJob?.failedReason).toContain('processor boom');
+    } finally {
+      await worker.close();
+      await queue.obliterate({ force: true });
+      await queue.close();
+    }
+  });
+
+  it('does not retry a permanent job error', async () => {
+    const queueName = `ingest-test-${randomUUID()}`;
+    const queue = createIngestQueue(connection, queueName);
+    const process = vi.fn<(context: IngestJobContext) => Promise<void>>();
+    process.mockRejectedValue(new PermanentJobError('page limit', 'TOO_MANY_PAGES'));
+    const worker = createIngestWorker({
+      connection,
+      queueName,
+      processor: { process },
+      timeoutMs: 5_000,
+      logger: { log: () => undefined, error: () => undefined },
+    });
+
+    try {
+      const { taskId } = await enqueueIngestJob(queue, randomUUID(), { backoffMs: 10 });
+      const job = await queue.getJob(taskId);
+      await waitForState(job as Job, 'failed');
+      const failedJob = await queue.getJob(taskId);
+
+      expect(process).toHaveBeenCalledTimes(1);
+      expect(failedJob?.attemptsMade).toBe(1);
+      expect(failedJob?.failedReason).toContain('page limit');
     } finally {
       await worker.close();
       await queue.obliterate({ force: true });
