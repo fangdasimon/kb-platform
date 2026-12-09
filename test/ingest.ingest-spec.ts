@@ -121,8 +121,20 @@ describe('Minimal ingest', () => {
       where: { docId: result.documentId },
       orderBy: { chunkIndex: 'asc' },
     });
-    expect(chunks).toHaveLength(result.chunkCount);
-    expect(chunks.every((chunk) => chunk.content.length <= 512)).toBe(true);
+    const parents = chunks.filter((chunk) => chunk.parentId === null);
+    const children = chunks.filter((chunk) => chunk.parentId !== null);
+    expect(children).toHaveLength(result.chunkCount);
+    expect(children.length).toBeGreaterThan(0);
+    expect(parents.length).toBeGreaterThan(0);
+    expect(children.every((chunk) => chunk.content.length <= 384)).toBe(true);
+    expect(parents.every((chunk) => chunk.content.length <= 4096)).toBe(true);
+
+    const chunksById = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+    for (const child of children) {
+      const parent = chunksById.get(child.parentId ?? '');
+      expect(parent).toBeDefined();
+      expect(parent?.content).toContain(child.content);
+    }
 
     const stored = await storage.download(result.storageKey);
     expect(stored.equals(buffer)).toBe(true);

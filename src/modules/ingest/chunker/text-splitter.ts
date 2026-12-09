@@ -26,7 +26,7 @@ export function splitText(text: string, options: SplitTextOptions = {}): string[
     throw new Error('overlap must be an integer between 0 and chunkSize - 1');
   }
 
-  const input = text.trim();
+  const input = text.replace(/\r\n/g, '\n').trim();
   if (input.length === 0) {
     return [];
   }
