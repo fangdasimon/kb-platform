@@ -23,6 +23,10 @@ export class AppConfigService {
     return this.config.get('DATABASE_URL', { infer: true });
   }
 
+  get docreaderAddr(): Env['DOCREADER_ADDR'] {
+    return this.config.get('DOCREADER_ADDR', { infer: true });
+  }
+
   get s3Endpoint(): Env['S3_ENDPOINT'] {
     return this.config.get('S3_ENDPOINT', { infer: true });
   }

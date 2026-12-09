@@ -5,6 +5,7 @@ import { validateEnv } from './env.schema';
 const BASE_ENV = {
   NODE_ENV: 'test',
   DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+  DOCREADER_ADDR: '127.0.0.1:50051',
   S3_ENDPOINT: 'http://127.0.0.1:9000',
   S3_REGION: 'us-east-1',
   S3_BUCKET: 'kb-files',
@@ -28,6 +29,16 @@ describe('validateEnv', () => {
 
   it('names the missing S3_BUCKET field', () => {
     expect(() => validateEnv({ ...BASE_ENV, S3_BUCKET: '' })).toThrowError(/S3_BUCKET/);
+  });
+
+  it('names the missing DOCREADER_ADDR field', () => {
+    expect(() => validateEnv({ ...BASE_ENV, DOCREADER_ADDR: '' })).toThrowError(/DOCREADER_ADDR/);
+  });
+
+  it('rejects a malformed DOCREADER_ADDR', () => {
+    expect(() => validateEnv({ ...BASE_ENV, DOCREADER_ADDR: 'localhost' })).toThrowError(
+      /DOCREADER_ADDR/,
+    );
   });
 
   it('names the missing FEISHU_APP_ID field', () => {
