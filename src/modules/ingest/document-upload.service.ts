@@ -55,6 +55,10 @@ export class DocumentUploadService {
     }
 
     assertDocumentSize(input.buffer.length);
+    if (!(await this.repository.knowledgeBaseExists(input.kbId))) {
+      throw new DocumentValidationError('KB_NOT_FOUND', `knowledge base not found: ${input.kbId}`);
+    }
+
     const contentMd5 = computeContentMd5(input.buffer);
     const existing = await this.repository.findByKbAndMd5(input.kbId, contentMd5);
     if (existing) {

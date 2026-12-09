@@ -77,6 +77,9 @@ docker compose -f deploy/compose.yml down
 - P0 的 `QA_KB_ID` 必须指向全员 demo 库；ACL/密级过滤在 P3 落地前不得指向真实业务库。
 - 入库由 `worker` 服务消费 BullMQ：状态按 pending → parsing → chunking → embedding → completed/failed 变化，`GET /documents/:id` 可查进度与 error_code。
 - T-020 之前导入的文档没有 `content_md5`，不参与去重；重新导入或单独回填后才生效。
+- 上传 HTTP 契约：`POST /documents` 使用 `application/octet-stream`，带 `x-kb-id` / `x-file-name`（URL 编码）/ `x-file-type` / `x-classification` 头，返回 `{documentId, taskId}`；`GET /documents/:id` 返回 `{status, progress, errorCode, errorMessage}`。错误统一 `{error:{code,message,document_id}}`。
+- P3 前上传/状态接口没有鉴权，只允许本地或可信网络调用；不要暴露到公网。
+- `failed` 文档不会自动重试到成功：同 MD5 再传会返回 409，需先删除该文档或由管理员重新入队。
 
 ---
 

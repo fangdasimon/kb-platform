@@ -50,10 +50,11 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
       throw new PermanentJobError(`document ${documentId} cannot start processing`);
     }
 
-    let stage: DocumentErrorCode = 'PARSE_FAILED';
+    let stage: DocumentErrorCode = 'STORAGE_FAILED';
 
     try {
       const buffer = await this.storage.download(document.sourceUri);
+      stage = 'PARSE_FAILED';
       const fileName = document.sourceUri.split('/').pop() ?? 'document';
       const parsed = await this.parser.parse({
         buffer,

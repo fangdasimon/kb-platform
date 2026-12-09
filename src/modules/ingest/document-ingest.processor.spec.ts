@@ -129,6 +129,7 @@ describe('DocumentIngestProcessor', () => {
     });
 
     await expect(processor.process(context)).rejects.toThrowError(/docreader down/);
+    await expect(processor.process(context)).rejects.not.toBeInstanceOf(PermanentJobError);
     expect(markFailed).toHaveBeenCalledWith('doc-1', 'PARSE_FAILED', 'docreader down');
   });
 

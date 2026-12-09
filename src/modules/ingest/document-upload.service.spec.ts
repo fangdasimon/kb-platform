@@ -11,11 +11,13 @@ function createService() {
   const storage = { upload, delete: removeObject } as unknown as ObjectStorage;
 
   const findByKbAndMd5 = vi.fn().mockResolvedValue(null);
+  const knowledgeBaseExists = vi.fn().mockResolvedValue(true);
   const createPendingDocument = vi.fn<(input: PendingDocumentInput) => Promise<void>>();
   createPendingDocument.mockResolvedValue(undefined);
   const deleteDocument = vi.fn().mockResolvedValue(undefined);
   const repository = {
     findByKbAndMd5,
+    knowledgeBaseExists,
     createPendingDocument,
     deleteDocument,
   } as unknown as IngestRepository;
@@ -29,6 +31,7 @@ function createService() {
     upload,
     removeObject,
     findByKbAndMd5,
+    knowledgeBaseExists,
     createPendingDocument,
     deleteDocument,
     enqueueDocument,
@@ -75,6 +78,14 @@ describe('DocumentUploadService', () => {
     });
     expect(upload).not.toHaveBeenCalled();
     expect(enqueueDocument).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown knowledge base before uploading', async () => {
+    const { service, upload, knowledgeBaseExists } = createService();
+    knowledgeBaseExists.mockResolvedValue(false);
+
+    await expect(service.upload(input)).rejects.toMatchObject({ code: 'KB_NOT_FOUND' });
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it('removes the object and pending row when enqueueing fails', async () => {

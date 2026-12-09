@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Injectable } from '@nestjs/common';
 
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
 import type {
   CreateDocumentWithChunksInput,
@@ -21,6 +22,10 @@ export class PrismaIngestRepository implements IngestRepository {
       where: { kbId, contentMd5 },
       select: { id: true, title: true, sourceUri: true },
     });
+  }
+
+  async knowledgeBaseExists(kbId: string): Promise<boolean> {
+    return (await this.prisma.knowledgeBase.count({ where: { id: kbId } })) === 1;
   }
 
   async createDocumentWithChunks(input: CreateDocumentWithChunksInput): Promise<void> {
@@ -111,22 +116,7 @@ export class PrismaIngestRepository implements IngestRepository {
   }
 
   private async insertChunks(
-    tx: {
-      chunk: {
-        createMany: (args: {
-          data: Array<{
-            id: string;
-            docId: string;
-            kbId: string;
-            parentId: string | null;
-            chunkIndex: number;
-            content: string;
-            aclGroupIds: string[];
-            classification: number;
-          }>;
-        }) => Promise<unknown>;
-      };
-    },
+    tx: Prisma.TransactionClient,
     documentId: string,
     kbId: string,
     aclGroupIds: string[],

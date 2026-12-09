@@ -6,20 +6,25 @@ import {
   Controller,
   Get,
   Headers,
+  HttpException,
   NotFoundException,
   Param,
   PayloadTooLargeException,
   Post,
   Req,
+  RequestTimeoutException,
   UnprocessableEntityException,
+  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 
 import { DocumentStatusService } from './document-status.service';
 import { DocumentUploadService } from './document-upload.service';
-import { MAX_DOCUMENT_SIZE_BYTES } from './document-validation';
-import { DocumentValidationError } from './document-validation';
+import { DocumentValidationError, MAX_DOCUMENT_SIZE_BYTES } from './document-validation';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SUPPORTED_FILE_TYPES = new Set(['pdf', 'md', 'txt', 'docx']);
+const BODY_TIMEOUT_MS = 30_000;
+const OCTET_STREAM = 'application/octet-stream';
 
 @Controller('documents')
 export class IngestController {
@@ -33,32 +38,48 @@ export class IngestController {
     @Req() request: IncomingMessage,
     @Headers() headers: Record<string, string | undefined>,
   ): Promise<{ documentId: string; taskId: string }> {
-    const kbId = requiredHeader(headers, 'x-kb-id');
-    if (!UUID_PATTERN.test(kbId)) {
-      throw new BadRequestException({
-        error: { code: 'INVALID_KB_ID', message: 'x-kb-id must be a UUID' },
-      });
+    const contentType = (headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase();
+    if (contentType !== OCTET_STREAM) {
+      throw new UnsupportedMediaTypeException(
+        envelope('UNSUPPORTED_MEDIA_TYPE', 'Content-Type must be application/octet-stream'),
+      );
     }
 
-    const fileName = decodeURIComponent(requiredHeader(headers, 'x-file-name'));
-    const fileType = headers['x-file-type'] ?? fileName.split('.').pop()?.toLowerCase() ?? '';
-    if (!fileType) {
-      throw new BadRequestException({
-        error: {
-          code: 'INVALID_FILE_TYPE',
-          message: 'x-file-type or a file extension is required',
-        },
-      });
+    const kbId = requiredHeader(headers, 'x-kb-id');
+    if (!UUID_PATTERN.test(kbId)) {
+      throw new BadRequestException(envelope('INVALID_KB_ID', 'x-kb-id must be a UUID'));
+    }
+
+    const fileName = decodeHeader(headers, 'x-file-name');
+    const fileType = (headers['x-file-type'] ?? extensionOf(fileName)).toLowerCase();
+    if (!SUPPORTED_FILE_TYPES.has(fileType)) {
+      throw new BadRequestException(
+        envelope('UNSUPPORTED_FILE_TYPE', `unsupported file type: ${fileType || '(empty)'}`),
+      );
     }
 
     const classification = Number(headers['x-classification'] ?? '1');
+    if (!Number.isInteger(classification) || classification < 0 || classification > 2) {
+      throw new BadRequestException(
+        envelope('INVALID_CLASSIFICATION', 'x-classification must be 0, 1 or 2'),
+      );
+    }
     const aclGroupIds = parseAclGroupIds(headers['x-acl-group-ids']);
-    const buffer = await readBody(request);
+
+    const contentLength = Number(headers['content-length'] ?? '0');
+    if (Number.isFinite(contentLength) && contentLength > MAX_DOCUMENT_SIZE_BYTES) {
+      throw tooLarge();
+    }
 
     try {
+      const buffer = await readBody(request);
+      if (buffer.length === 0) {
+        throw new BadRequestException(envelope('EMPTY_BODY', 'request body is empty'));
+      }
+
       return await this.uploadService.upload({
         kbId,
-        title: headers['x-title'] ? decodeURIComponent(headers['x-title']) : undefined,
+        title: headers['x-title'] ? decodeHeader(headers, 'x-title') : undefined,
         fileName,
         fileType,
         buffer,
@@ -66,28 +87,49 @@ export class IngestController {
         aclGroupIds,
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw mapUploadError(error);
     }
   }
 
   @Get(':id')
   async status(@Param('id') documentId: string) {
+    if (!UUID_PATTERN.test(documentId)) {
+      throw new BadRequestException(envelope('INVALID_DOCUMENT_ID', 'document id must be a UUID'));
+    }
     const status = await this.statusService.getStatus(documentId);
     if (!status) {
-      throw new NotFoundException({ error: { code: 'NOT_FOUND', message: 'document not found' } });
+      throw new NotFoundException(envelope('NOT_FOUND', 'document not found'));
     }
     return status;
   }
 }
 
+function envelope(code: string, message: string, documentId?: string) {
+  return { error: { code, message, document_id: documentId } };
+}
+
 function requiredHeader(headers: Record<string, string | undefined>, name: string): string {
   const value = headers[name];
   if (!value) {
-    throw new BadRequestException({
-      error: { code: 'MISSING_HEADER', message: `${name} is required` },
-    });
+    throw new BadRequestException(envelope('MISSING_HEADER', `${name} is required`));
   }
   return value;
+}
+
+function decodeHeader(headers: Record<string, string | undefined>, name: string): string {
+  const value = requiredHeader(headers, name);
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new BadRequestException(envelope('INVALID_HEADER', `${name} must be URL-encoded`));
+  }
+}
+
+function extensionOf(fileName: string): string {
+  return fileName.split('.').pop()?.toLowerCase() ?? '';
 }
 
 function parseAclGroupIds(raw: string | undefined): string[] {
@@ -98,40 +140,77 @@ function parseAclGroupIds(raw: string | undefined): string[] {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new BadRequestException({
-      error: { code: 'INVALID_ACL', message: 'x-acl-group-ids must be a JSON array' },
-    });
+    throw new BadRequestException(envelope('INVALID_ACL', 'x-acl-group-ids must be a JSON array'));
   }
-  if (!Array.isArray(parsed) || !parsed.every((value) => typeof value === 'string')) {
-    throw new BadRequestException({
-      error: { code: 'INVALID_ACL', message: 'x-acl-group-ids must be a JSON array of UUIDs' },
-    });
+  if (
+    !Array.isArray(parsed) ||
+    !parsed.every((value) => typeof value === 'string' && UUID_PATTERN.test(value))
+  ) {
+    throw new BadRequestException(
+      envelope('INVALID_ACL', 'x-acl-group-ids must be a JSON array of UUIDs'),
+    );
   }
-  return parsed;
+  return parsed as string[];
 }
 
 function readBody(request: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
+    let settled = false;
 
-    request.on('data', (chunk: Buffer) => {
+    const finish = (error?: HttpException, buffer?: Buffer) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      request.removeListener('data', onData);
+      request.removeListener('end', onEnd);
+      request.removeListener('aborted', onAborted);
+      request.removeListener('error', onError);
+      if (error) {
+        reject(error);
+      } else {
+        resolve(buffer ?? Buffer.alloc(0));
+      }
+    };
+
+    const onData = (chunk: Buffer) => {
       total += chunk.length;
       if (total > MAX_DOCUMENT_SIZE_BYTES) {
-        reject(
-          new DocumentValidationError(
-            'TOO_LARGE',
-            `document exceeds the ${MAX_DOCUMENT_SIZE_BYTES} byte limit`,
-          ),
-        );
-        request.destroy();
+        // Stop buffering and drain the rest so Nest can still write a 413.
+        request.resume();
+        finish(tooLarge());
         return;
       }
       chunks.push(chunk);
-    });
-    request.on('end', () => resolve(Buffer.concat(chunks)));
-    request.on('error', reject);
+    };
+    const onEnd = () => finish(undefined, Buffer.concat(chunks));
+    const onAborted = () =>
+      finish(new BadRequestException(envelope('REQUEST_ABORTED', 'request was aborted')));
+    const onError = () =>
+      finish(new BadRequestException(envelope('REQUEST_ERROR', 'request body could not be read')));
+    const timer = setTimeout(
+      () =>
+        finish(
+          new RequestTimeoutException(envelope('REQUEST_TIMEOUT', 'request body read timed out')),
+        ),
+      BODY_TIMEOUT_MS,
+    );
+    timer.unref?.();
+
+    request.on('data', onData);
+    request.on('end', onEnd);
+    request.on('aborted', onAborted);
+    request.on('error', onError);
   });
+}
+
+function tooLarge(): PayloadTooLargeException {
+  return new PayloadTooLargeException(
+    envelope('TOO_LARGE', `document exceeds the ${MAX_DOCUMENT_SIZE_BYTES} byte limit`),
+  );
 }
 
 function mapUploadError(error: unknown): unknown {
@@ -139,17 +218,18 @@ function mapUploadError(error: unknown): unknown {
     return error;
   }
 
-  const envelope = {
-    error: { code: error.code, message: error.message, document_id: error.documentId },
-  };
+  const body = envelope(error.code, error.message, error.documentId);
   if (error.code === 'DUPLICATE') {
-    return new ConflictException(envelope);
+    return new ConflictException(body);
   }
   if (error.code === 'TOO_LARGE') {
-    return new PayloadTooLargeException(envelope);
+    return new PayloadTooLargeException(body);
   }
   if (error.code === 'TOO_MANY_PAGES') {
-    return new UnprocessableEntityException(envelope);
+    return new UnprocessableEntityException(body);
+  }
+  if (error.code === 'KB_NOT_FOUND') {
+    return new NotFoundException(body);
   }
   return error;
 }

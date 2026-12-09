@@ -63,4 +63,5 @@ export interface IngestRepository {
     chunks: NewChunkRow[],
   ): Promise<void>;
   findByKbAndMd5(kbId: string, contentMd5: string): Promise<ExistingIngestDocument | null>;
+  knowledgeBaseExists(kbId: string): Promise<boolean>;
 }
