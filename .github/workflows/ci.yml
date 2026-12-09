@@ -93,6 +93,9 @@ jobs:
           test "$(psql "$DATABASE_URL" -tAc 'select count(*) from schema_migrations')" = "2"
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname in ('idx_documents_acl_group_ids', 'idx_chunks_acl_group_ids', 'idx_embeddings_acl_group_ids', 'idx_embeddings_bm25', 'idx_embeddings_embedding_hnsw_1024')")" = "5"
 
+      - name: Retrieval integration
+        run: pnpm test:retrieval
+
   storage:
     name: storage
     runs-on: ubuntu-latest

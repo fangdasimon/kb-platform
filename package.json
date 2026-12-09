@@ -31,6 +31,7 @@
     "test:storage": "vitest run --config vitest.storage.config.mts",
     "test:docreader": "vitest run --config vitest.docreader.config.mts",
     "test:ingest": "vitest run --config vitest.ingest.config.mts",
+    "test:retrieval": "vitest run --config vitest.retrieval.config.mts",
     "migrate": "node scripts/dbmate.mjs up",
     "migrate:status": "node scripts/dbmate.mjs status",
     "migrate:new": "node scripts/dbmate.mjs new",
