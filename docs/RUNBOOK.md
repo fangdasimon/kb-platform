@@ -216,7 +216,7 @@ docker compose -f deploy/compose.yml exec postgres pg_isready
 
 ### 8.6 队列积压
 
-1. 看是 parse 还是 embed 队列。
+1. 看 `ingest` 队列积压（P1 单队列；P2 再拆 parse/embed）。
 2. 扩容 worker；检查模型并发配额。
 3. 暂停低优先级任务（如重建索引），保在线问答。
 

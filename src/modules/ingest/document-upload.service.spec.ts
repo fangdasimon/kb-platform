@@ -70,7 +70,7 @@ describe('DocumentUploadService', () => {
 
   it('rejects a duplicate before uploading', async () => {
     const { service, upload, enqueueDocument, findByKbAndMd5 } = createService();
-    findByKbAndMd5.mockResolvedValue({ id: 'existing', title: 'x', sourceUri: 'x' });
+    findByKbAndMd5.mockResolvedValue({ id: 'existing' });
 
     await expect(service.upload(input)).rejects.toMatchObject({
       code: 'DUPLICATE',
@@ -113,11 +113,7 @@ describe('DocumentUploadService', () => {
       code: 'P2002',
       meta: { target: ['kb_id', 'content_md5'] },
     });
-    findByKbAndMd5.mockResolvedValueOnce(null).mockResolvedValueOnce({
-      id: 'raced',
-      title: 'x',
-      sourceUri: 'x',
-    });
+    findByKbAndMd5.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'raced' });
 
     await expect(service.upload(input)).rejects.toMatchObject({
       code: 'DUPLICATE',
