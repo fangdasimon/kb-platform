@@ -1,11 +1,17 @@
 import { dominantHeadingLevel, profileDocument } from './document-profile';
 import { HeadingHierarchy } from './heading-hierarchy';
 import { MarkdownFence, parseMarkdownHeading } from './markdown';
+import { DEFAULT_CHUNK_SIZE, splitText } from './text-splitter';
 
 export interface MarkdownChunk {
   content: string;
   contextHeader: string;
   index: number;
+}
+
+export interface ChunkMarkdownOptions {
+  chunkSize?: number;
+  overlap?: number;
 }
 
 interface HeadingBoundary {
@@ -15,23 +21,29 @@ interface HeadingBoundary {
 
 /**
  * Splits Markdown at the document's dominant heading level and prefixes each
- * section with its active heading path. A leading preamble before the first
- * heading becomes its own chunk with an empty context header.
+ * section with its active heading path. Oversized sections are split further
+ * by the text splitter; every sub-chunk keeps the section breadcrumb. A
+ * leading preamble before the first heading becomes its own chunk with an
+ * empty context header.
  */
-export function chunkMarkdown(markdown: string): MarkdownChunk[] {
-  if (markdown.length === 0) {
+export function chunkMarkdown(
+  markdown: string,
+  options: ChunkMarkdownOptions = {},
+): MarkdownChunk[] {
+  if (markdown.trim().length === 0) {
     return [];
   }
 
+  const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
   const profile = profileDocument(markdown);
   const primaryLevel = dominantHeadingLevel(profile);
   if (primaryLevel === 0) {
-    return [buildChunk(markdown, '')];
+    return toChunks(splitText(markdown, options), '');
   }
 
   const boundaries = findHeadingBoundaries(markdown, primaryLevel);
   if (boundaries.length <= 1) {
-    return [buildChunk(markdown, leadingBreadcrumb(markdown))];
+    return toChunks(splitText(markdown, options), leadingBreadcrumb(markdown));
   }
 
   const hierarchy = new HeadingHierarchy();
@@ -53,10 +65,18 @@ export function chunkMarkdown(markdown: string): MarkdownChunk[] {
       continue;
     }
 
-    chunks.push(buildChunk(content, hierarchy.breadcrumbWithHashes(), chunks.length));
+    const contextHeader = hierarchy.breadcrumbWithHashes();
+    const sectionChunks = content.length <= chunkSize ? [content] : splitText(content, options);
+    for (const sectionChunk of sectionChunks) {
+      chunks.push(buildChunk(sectionChunk, contextHeader, chunks.length));
+    }
   }
 
   return chunks;
+}
+
+function toChunks(contents: readonly string[], contextHeader: string): MarkdownChunk[] {
+  return contents.map((content, index) => buildChunk(content, contextHeader, index));
 }
 
 function buildChunk(content: string, contextHeader: string, index = 0): MarkdownChunk {

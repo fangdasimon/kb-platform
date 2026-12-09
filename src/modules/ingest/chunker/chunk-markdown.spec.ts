@@ -106,4 +106,43 @@ describe('chunkMarkdown', () => {
   it('returns no chunks for empty input', () => {
     expect(chunkMarkdown('')).toEqual([]);
   });
+
+  it('returns no chunks for whitespace-only input', () => {
+    expect(chunkMarkdown('   \n\n  ')).toEqual([]);
+  });
+
+  it('does not close a four-backtick fence on a three-backtick line', () => {
+    const markdown = ['# A', '````md', '```', '## not a heading', '````', '## B', '内容'].join(
+      '\n',
+    );
+
+    const chunks = chunkMarkdown(markdown);
+
+    expect(chunks.map((chunk) => chunk.contextHeader)).toEqual(['# A', '# A\n## B']);
+    expect(chunks[0]?.content).toContain('## not a heading');
+  });
+
+  it('recognizes headings indented by up to three spaces', () => {
+    const markdown = ['  # 员工手册', '  ## 年假', '内容', '  ## 病假', '内容'].join('\n');
+
+    const chunks = chunkMarkdown(markdown);
+
+    expect(chunks.map((chunk) => chunk.contextHeader)).toEqual([
+      '# 员工手册',
+      '# 员工手册\n## 年假',
+      '# 员工手册\n## 病假',
+    ]);
+  });
+
+  it('splits oversized sections and keeps the section breadcrumb', () => {
+    const paragraph = '员工每年享有带薪年假。'.repeat(5);
+    const markdown = ['# 员工手册', paragraph, paragraph].join('\n');
+
+    const chunks = chunkMarkdown(markdown, { chunkSize: 40, overlap: 10 });
+
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((chunk) => chunk.content.length <= 40)).toBe(true);
+    expect(chunks.every((chunk) => chunk.contextHeader === '# 员工手册')).toBe(true);
+    expect(chunks[0]?.content.startsWith('# 员工手册')).toBe(true);
+  });
 });

@@ -48,6 +48,16 @@ describe('profileDocument', () => {
       hasTables: false,
     });
   });
+
+  it('computes code ratio and blank paragraph breaks', () => {
+    const markdown = 'text\n```\ncode\n```\n\n\nend';
+
+    const profile = profileDocument(markdown);
+
+    expect(profile.totalChars).toBe(markdown.length);
+    expect(profile.codeRatio).toBeCloseTo(4 / markdown.length);
+    expect(profile.blankParagraphBreaks).toBe(1);
+  });
 });
 
 describe('dominantHeadingLevel', () => {
