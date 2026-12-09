@@ -21,8 +21,13 @@ export const envSchema = z.object({
     }, 'DOCREADER_ADDR must be host:port'),
   MODEL_BASE_URL: z.url(),
   MODEL_API_KEY: z.string().min(1),
+  CHAT_MODEL: z.string().min(1),
   EMBEDDING_MODEL: z.string().min(1),
-  EMBEDDING_DIM: z.coerce.number().int().positive(),
+  EMBEDDING_DIM: z.coerce
+    .number()
+    .int()
+    .refine((value) => value === 1024, 'EMBEDDING_DIM must be 1024 for the shared HNSW index'),
+  QA_KB_ID: z.uuid(),
   S3_ENDPOINT: z.url(),
   S3_REGION: z.string().min(1),
   S3_BUCKET: z.string().min(1),

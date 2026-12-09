@@ -36,6 +36,9 @@ describe('Minimal vector retrieval', () => {
   let employeeId: string;
   let kbId: string;
   let documentId: string;
+  let otherKbId: string;
+  let otherDocumentId: string;
+  let otherChunkId: string;
   const chunkIds: string[] = [];
 
   beforeAll(async () => {
@@ -58,6 +61,9 @@ describe('Minimal vector retrieval', () => {
     employeeId = randomUUID();
     kbId = randomUUID();
     documentId = randomUUID();
+    otherKbId = randomUUID();
+    otherDocumentId = randomUUID();
+    otherChunkId = randomUUID();
 
     await prisma.department.create({
       data: {
@@ -131,9 +137,56 @@ describe('Minimal vector retrieval', () => {
         classification: 1,
       });
     }
+
+    await prisma.knowledgeBase.create({
+      data: {
+        id: otherKbId,
+        name: `T-009 Other KB ${otherKbId}`,
+        ownerDeptId: departmentId,
+        defaultPermission: 'read',
+        classification: 1,
+        createdBy: employeeId,
+      },
+    });
+    await prisma.document.create({
+      data: {
+        id: otherDocumentId,
+        kbId: otherKbId,
+        title: 'T-009 other document',
+        sourceUri: 'test/t009-other-source',
+        classification: 1,
+        aclGroupIds: [],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
+    await prisma.chunk.create({
+      data: {
+        id: otherChunkId,
+        docId: otherDocumentId,
+        kbId: otherKbId,
+        chunkIndex: 0,
+        content: 'first chunk from another kb',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: otherChunkId,
+      kbId: otherKbId,
+      content: 'first chunk from another kb',
+      aclGroupIds: [],
+      classification: 1,
+    });
   });
 
   afterAll(async () => {
+    if (otherDocumentId) {
+      await prisma.document.delete({ where: { id: otherDocumentId } }).catch(() => undefined);
+    }
+    if (otherKbId) {
+      await prisma.knowledgeBase.delete({ where: { id: otherKbId } }).catch(() => undefined);
+    }
     if (documentId) {
       await prisma.document.delete({ where: { id: documentId } }).catch(() => undefined);
     }
@@ -149,12 +202,19 @@ describe('Minimal vector retrieval', () => {
     await moduleRef.close();
   });
 
-  it('returns the top three chunks for a query', async () => {
-    const results = await service.search('first', 3);
+  it('returns the top three chunks for a query in the requested KB only', async () => {
+    const results = await service.search('first', kbId, 3);
 
     expect(results).toHaveLength(3);
     expect(results[0]?.chunkId).toBe(chunkIds[0]);
+    expect(results[0]?.documentId).toBe(documentId);
+    expect(results[0]?.documentTitle).toBe('T-009 document');
     expect(results[0]?.similarity).toBeGreaterThan(0.99);
     expect(results.map((result) => result.chunkId)).toEqual(expect.arrayContaining(chunkIds));
+    expect(results.map((result) => result.chunkId)).not.toContain(otherChunkId);
+
+    const otherResults = await service.search('first', otherKbId, 3);
+    expect(otherResults).toHaveLength(1);
+    expect(otherResults[0]?.chunkId).toBe(otherChunkId);
   });
 });

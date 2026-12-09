@@ -96,6 +96,9 @@ jobs:
       - name: Retrieval integration
         run: pnpm test:retrieval
 
+      - name: Q&A integration
+        run: pnpm test:qa
+
   storage:
     name: storage
     runs-on: ubuntu-latest

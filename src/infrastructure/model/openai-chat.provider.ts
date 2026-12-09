@@ -1,0 +1,111 @@
+import { Injectable } from '@nestjs/common';
+
+import { AppConfigService } from '../../config/app-config.service';
+import type { ChatMessage, ChatProvider } from './chat-provider.port';
+
+const CHAT_TIMEOUT_MS = 60_000;
+const TEMPERATURE = 0.2;
+const MAX_TOKENS = 1024;
+
+interface ChatCompletionChunk {
+  choices?: Array<{ delta?: { content?: unknown } }>;
+}
+
+@Injectable()
+export class OpenAiChatProvider implements ChatProvider {
+  private readonly baseUrl: string;
+  private readonly apiKey: string;
+  private readonly model: string;
+
+  constructor(config: AppConfigService) {
+    this.baseUrl = config.modelBaseUrl.replace(/\/$/, '');
+    this.apiKey = config.modelApiKey;
+    this.model = config.chatModel;
+  }
+
+  async *stream(messages: ChatMessage[]): AsyncIterable<string> {
+    const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: this.model,
+        messages,
+        temperature: TEMPERATURE,
+        max_tokens: MAX_TOKENS,
+        stream: true,
+      }),
+      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new Error(`chat request failed with status ${response.status}`);
+    }
+    if (!response.body) {
+      throw new Error('chat response has no body');
+    }
+
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let completed = false;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          completed = true;
+          break;
+        }
+
+        buffer += decoder.decode(value, { stream: true });
+
+        while (true) {
+          const boundary = /\r?\n\r?\n/.exec(buffer);
+          if (!boundary) {
+            break;
+          }
+
+          const event = buffer.slice(0, boundary.index);
+          buffer = buffer.slice(boundary.index + boundary[0].length);
+
+          for (const line of event.split(/\r?\n/)) {
+            if (!line.startsWith('data:')) {
+              continue;
+            }
+
+            const data = line.slice(5).trim();
+            if (data === '[DONE]') {
+              return;
+            }
+
+            const token = parseToken(data);
+            if (token) {
+              yield token;
+            }
+          }
+        }
+      }
+    } finally {
+      if (!completed) {
+        await reader.cancel().catch(() => undefined);
+      }
+      reader.releaseLock();
+    }
+  }
+}
+
+function parseToken(data: string): string | null {
+  let chunk: ChatCompletionChunk;
+
+  try {
+    chunk = JSON.parse(data) as ChatCompletionChunk;
+  } catch {
+    throw new Error('chat stream returned malformed JSON');
+  }
+
+  const content = chunk.choices?.[0]?.delta?.content;
+  return typeof content === 'string' && content.length > 0 ? content : null;
+}

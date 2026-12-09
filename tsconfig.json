@@ -29,6 +29,7 @@
     "vitest.docreader.config.mts",
     "vitest.ingest.config.mts",
     "vitest.retrieval.config.mts",
+    "vitest.qa.config.mts",
     "prisma7.config.ts"
   ],
   "exclude": ["node_modules", "dist"]

@@ -21,6 +21,8 @@ export default defineConfig({
       DOCREADER_ADDR: '127.0.0.1:50051',
       MODEL_BASE_URL: 'http://127.0.0.1:8100/v1',
       MODEL_API_KEY: 'test-model-key',
+      CHAT_MODEL: 'test-chat',
+      QA_KB_ID: '00000000-0000-4000-8000-000000000001',
       EMBEDDING_MODEL: 'test-embedding',
       EMBEDDING_DIM: '1024',
       S3_ENDPOINT: 'http://127.0.0.1:9000',
