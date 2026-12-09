@@ -39,6 +39,7 @@ describe('Minimal vector retrieval', () => {
   let otherKbId: string;
   let otherDocumentId: string;
   let otherChunkId: string;
+  let chineseChunkId: string;
   const chunkIds: string[] = [];
 
   beforeAll(async () => {
@@ -139,6 +140,26 @@ describe('Minimal vector retrieval', () => {
       });
     }
 
+    chineseChunkId = randomUUID();
+    await prisma.chunk.create({
+      data: {
+        id: chineseChunkId,
+        docId: documentId,
+        kbId,
+        chunkIndex: chunkIds.length,
+        content: '员工每年享有带薪年假，需提前申请。',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: chineseChunkId,
+      kbId,
+      content: '员工每年享有带薪年假，需提前申请。',
+      aclGroupIds: [],
+      classification: 1,
+    });
+
     await prisma.knowledgeBase.create({
       data: {
         id: otherKbId,
@@ -201,6 +222,19 @@ describe('Minimal vector retrieval', () => {
       await prisma.department.delete({ where: { id: departmentId } }).catch(() => undefined);
     }
     await moduleRef.close();
+  });
+
+  it('finds Chinese keywords with BM25 and returns a ParadeDB score', async () => {
+    const results = await service.searchKeyword('年假', kbId, 3);
+
+    expect(results).toHaveLength(1);
+    expect(results[0]?.chunkId).toBe(chineseChunkId);
+    expect(results[0]?.documentId).toBe(documentId);
+    expect(results[0]?.documentTitle).toBe('T-009 document');
+    expect(results[0]?.content).toContain('年假');
+    expect(results[0]?.score).toBeGreaterThan(0);
+
+    expect(await service.searchKeyword('不存在的词', kbId, 3)).toEqual([]);
   });
 
   it('returns the top three chunks for a query in the requested KB only', async () => {

@@ -25,7 +25,22 @@ export interface VectorSearchInput {
   limit: number;
 }
 
+export interface KeywordSearchInput {
+  query: string;
+  kbId: string;
+  limit: number;
+}
+
+export interface KeywordSearchResult {
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  content: string;
+  score: number;
+}
+
 export interface RetrievalRepository {
   indexEmbedding(input: IndexEmbeddingInput): Promise<void>;
   searchByVector(input: VectorSearchInput): Promise<VectorSearchResult[]>;
+  searchByKeyword(input: KeywordSearchInput): Promise<KeywordSearchResult[]>;
 }
