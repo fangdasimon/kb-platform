@@ -80,54 +80,6 @@ async function main() {
   });
 
   try {
-    await prisma.department.upsert({
-      where: { id: DEPT_ID },
-      create: {
-        id: DEPT_ID,
-        parentId: null,
-        path: `/demo/${DEPT_ID}`,
-        name: '演示部门',
-        source: 'demo',
-        syncedAt: new Date(),
-      },
-      update: { name: '演示部门', syncedAt: new Date() },
-    });
-
-    const employee = await prisma.employee.upsert({
-      where: { id: EMPLOYEE_ID },
-      create: {
-        id: EMPLOYEE_ID,
-        unionId: UNION_ID,
-        name: '演示员工',
-        status: 'active',
-        employeeNo: 'DEMO-001',
-        email: null,
-        title: '员工',
-        source: 'demo',
-        syncedAt: new Date(),
-      },
-      update: {
-        unionId: UNION_ID,
-        name: '演示员工',
-        status: 'active',
-        syncedAt: new Date(),
-      },
-    });
-
-    const kbName = `演示知识库（${KB_ID.slice(-8)}）`;
-    await prisma.knowledgeBase.upsert({
-      where: { id: KB_ID },
-      create: {
-        id: KB_ID,
-        name: kbName,
-        ownerDeptId: DEPT_ID,
-        defaultPermission: 'read',
-        classification: 1,
-        createdBy: employee.id,
-      },
-      update: { name: kbName },
-    });
-
     const markdown = readFileSync(
       join(__dirname, '..', 'deploy', 'demo', 'employee-handbook.md'),
       'utf8',
@@ -137,57 +89,120 @@ async function main() {
       throw new Error('demo document produced no chunks');
     }
 
-    await prisma.document.upsert({
-      where: { id: DOCUMENT_ID },
-      create: {
-        id: DOCUMENT_ID,
-        kbId: KB_ID,
-        title: '员工手册（演示）',
-        sourceUri: 'demo/employee-handbook.md',
-        classification: 1,
-        aclGroupIds: [],
-        derivedFrom: [],
-        status: 'completed',
-      },
-      update: {
-        kbId: KB_ID,
-        title: '员工手册（演示）',
-        sourceUri: 'demo/employee-handbook.md',
-        classification: 1,
-        aclGroupIds: [],
-        status: 'completed',
-      },
-    });
-    await prisma.chunk.deleteMany({ where: { docId: DOCUMENT_ID } });
-
-    for (const [index, content] of chunks.entries()) {
-      const chunkId = randomUUID();
-      await prisma.chunk.create({
-        data: {
-          id: chunkId,
-          docId: DOCUMENT_ID,
-          kbId: KB_ID,
-          chunkIndex: index,
-          content,
-          aclGroupIds: [],
-          classification: 1,
-        },
+    // Embed before touching the database: a transient gateway failure must not
+    // leave the demo document present but with zero chunks/embeddings.
+    const preparedChunks = [];
+    for (const content of chunks) {
+      preparedChunks.push({
+        id: randomUUID(),
+        content,
+        vector: toVector(await embed(content)),
       });
-
-      const vector = toVector(await embed(content));
-      await prisma.$executeRaw`
-        INSERT INTO embeddings (chunk_id, kb_id, dimension, embedding, content, acl_group_ids, classification)
-        VALUES (
-          ${chunkId}::uuid,
-          ${KB_ID}::uuid,
-          ${DIMENSION},
-          ${vector}::halfvec,
-          ${content},
-          ${[]}::uuid[],
-          1
-        )
-      `;
     }
+
+    const employee = await prisma.$transaction(
+      async (tx) => {
+        await tx.department.upsert({
+          where: { id: DEPT_ID },
+          create: {
+            id: DEPT_ID,
+            parentId: null,
+            path: `/demo/${DEPT_ID}`,
+            name: '演示部门',
+            source: 'demo',
+            syncedAt: new Date(),
+          },
+          update: { name: '演示部门', syncedAt: new Date() },
+        });
+
+        const demoEmployee = await tx.employee.upsert({
+          where: { id: EMPLOYEE_ID },
+          create: {
+            id: EMPLOYEE_ID,
+            unionId: UNION_ID,
+            name: '演示员工',
+            status: 'active',
+            employeeNo: 'DEMO-001',
+            email: null,
+            title: '员工',
+            source: 'demo',
+            syncedAt: new Date(),
+          },
+          update: {
+            unionId: UNION_ID,
+            name: '演示员工',
+            status: 'active',
+            syncedAt: new Date(),
+          },
+        });
+
+        const kbName = `演示知识库（${KB_ID.slice(-8)}）`;
+        await tx.knowledgeBase.upsert({
+          where: { id: KB_ID },
+          create: {
+            id: KB_ID,
+            name: kbName,
+            ownerDeptId: DEPT_ID,
+            defaultPermission: 'read',
+            classification: 1,
+            createdBy: demoEmployee.id,
+          },
+          update: { name: kbName },
+        });
+
+        await tx.document.upsert({
+          where: { id: DOCUMENT_ID },
+          create: {
+            id: DOCUMENT_ID,
+            kbId: KB_ID,
+            title: '员工手册（演示）',
+            sourceUri: 'demo/employee-handbook.md',
+            classification: 1,
+            aclGroupIds: [],
+            derivedFrom: [],
+            status: 'completed',
+          },
+          update: {
+            kbId: KB_ID,
+            title: '员工手册（演示）',
+            sourceUri: 'demo/employee-handbook.md',
+            classification: 1,
+            aclGroupIds: [],
+            status: 'completed',
+          },
+        });
+        await tx.chunk.deleteMany({ where: { docId: DOCUMENT_ID } });
+
+        for (const [index, chunk] of preparedChunks.entries()) {
+          await tx.chunk.create({
+            data: {
+              id: chunk.id,
+              docId: DOCUMENT_ID,
+              kbId: KB_ID,
+              chunkIndex: index,
+              content: chunk.content,
+              aclGroupIds: [],
+              classification: 1,
+            },
+          });
+          await tx.$executeRaw`
+            INSERT INTO embeddings (chunk_id, kb_id, dimension, embedding, content, acl_group_ids, classification)
+            VALUES (
+              ${chunk.id}::uuid,
+              ${KB_ID}::uuid,
+              ${DIMENSION},
+              ${chunk.vector}::halfvec,
+              ${chunk.content},
+              ${[]}::uuid[],
+              1
+            )
+          `;
+        }
+
+        return demoEmployee;
+      },
+      { timeout: 15_000 },
+    );
 
     console.log(
       `seeded kb=${KB_ID} union=${UNION_ID} employee=${employee.id} document=${DOCUMENT_ID} chunks=${chunks.length}`,

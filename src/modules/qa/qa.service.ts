@@ -3,15 +3,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
-import type { VectorSearchResult } from '../retrieval/retrieval.repository';
 import { RetrievalService } from '../retrieval/retrieval.service';
+import { type QaAnswer, renderAnswer } from './answer-renderer';
 import { stableConversationId } from './conversation-id';
-import {
-  QA_REPOSITORY,
-  type QaReference,
-  type QaRepository,
-  type SaveExchangeInput,
-} from './qa.repository';
+import { QA_REPOSITORY, type QaRepository, type SaveExchangeInput } from './qa.repository';
 
 const MAX_QUESTION_LENGTH = 1000;
 const TOP_K = 3;
@@ -29,11 +24,6 @@ export interface QaRequest {
   channel: string;
   conversationKey: string;
   question: string;
-}
-
-export interface QaAnswer {
-  answer: string;
-  references: QaReference[];
 }
 
 export type TokenListener = (token: string) => void | Promise<void>;
@@ -111,57 +101,4 @@ export class QaService {
 
     return rendered;
   }
-}
-
-function renderAnswer(raw: string, results: VectorSearchResult[]): QaAnswer {
-  const references: QaReference[] = [];
-  const displayIndexes = new Map<number, number>();
-
-  let answer = raw.replace(/<ref\s+id="c(\d+)"\s*\/>/g, (_match, alias: string) => {
-    const index = Number(alias) - 1;
-    const result = results[index];
-    if (!result) {
-      return '';
-    }
-
-    let displayIndex = displayIndexes.get(index);
-    if (displayIndex === undefined) {
-      displayIndex = references.length + 1;
-      displayIndexes.set(index, displayIndex);
-      references.push({
-        chunkId: result.chunkId,
-        documentId: result.documentId,
-        title: result.documentTitle,
-        similarity: result.similarity,
-      });
-    }
-
-    return `[${displayIndex}]`;
-  });
-
-  answer = answer
-    .replace(/<ref\b[^>]*>[\s\S]*?<\/ref>/g, '')
-    .replace(/<ref\b[^>]*\/>/g, '')
-    .replace(/<\/?ref\b[^>]*>/g, '')
-    .trim();
-
-  const cited = references.length > 0;
-  if (!cited && answer.length > 0 && !answer.includes('制度中没有规定')) {
-    references.push(
-      ...results.map((result) => ({
-        chunkId: result.chunkId,
-        documentId: result.documentId,
-        title: result.documentTitle,
-        similarity: result.similarity,
-      })),
-    );
-  }
-
-  if (references.length > 0) {
-    const sources = references.map((reference, index) => `${index + 1}. 《${reference.title}》`);
-    const label = cited ? '参考资料' : '参考资料（检索命中）';
-    answer = `${answer}\n\n${label}：\n${sources.join('\n')}`;
-  }
-
-  return { answer, references };
 }

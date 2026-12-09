@@ -2,6 +2,12 @@ import { createHash } from 'node:crypto';
 
 const SHA1_BYTES = 20;
 
+/**
+ * The conversations table has no chat_id column in P0, so derive a stable
+ * UUID from channel + chat + employee. This keeps one conversation per
+ * Feishu chat/user across restarts without a schema change. The bytes are
+ * laid out as a UUID v5 (version/variant bits) so Postgres accepts the value.
+ */
 export function stableConversationId(key: string): string {
   const hash = createHash('sha1').update(key).digest();
   if (hash.length !== SHA1_BYTES) {

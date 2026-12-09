@@ -24,6 +24,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
   async indexEmbedding(input: IndexEmbeddingInput): Promise<void> {
     const vector = toVector(input.embedding);
 
+    // pgvector accepts a text literal for halfvec; the dimension is stored
+    // separately so one table can hold future embedding models.
     await this.prisma.$executeRaw`
       INSERT INTO embeddings (chunk_id, kb_id, dimension, embedding, content, acl_group_ids, classification)
       VALUES (
@@ -50,6 +52,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
     }
 
     const vector = toVector(input.embedding);
+    // Prisma.raw is safe here only because the service/config guarantees a
+    // positive integer; the expression must match idx_embeddings_embedding_hnsw_1024.
     const halfvec = Prisma.raw(`halfvec(${input.dimension})`);
 
     const rows = await this.prisma.$queryRaw<VectorRow[]>`

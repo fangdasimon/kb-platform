@@ -53,6 +53,8 @@ function truncate(text: string): string {
     return text;
   }
 
+  // Keep the trailing sources block intact when trimming long answers so the
+  // user still sees at least one citation.
   const sourcesIndex = text.indexOf('\n\n参考资料');
   if (sourcesIndex === -1) {
     return `${text.slice(0, MAX_REPLY_LENGTH)}…`;
@@ -117,6 +119,7 @@ export class FeishuMessageHandler {
     try {
       await this.messenger.sendText(chatId, PENDING_MESSAGE);
     } catch (error) {
+      // Best effort: a missing acknowledgement must not suppress the answer.
       this.logger.warn(`Feishu acknowledgement failed for ${eventId}: ${errorMessage(error)}`);
     }
 
