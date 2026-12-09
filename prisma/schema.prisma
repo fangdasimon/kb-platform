@@ -87,6 +87,12 @@ model Document {
   aclGroupIds    String[] @default([]) @map("acl_group_ids") @db.Uuid
   derivedFrom    String[] @default([]) @map("derived_from") @db.Uuid
   status         String   @default("pending")
+  contentMd5     String?  @map("content_md5")
+  sizeBytes      BigInt?  @map("size_bytes")
+  pageCount      Int?     @map("page_count")
+  progress       Int      @default(0) @db.SmallInt
+  errorCode      String?  @map("error_code")
+  errorMessage   String?  @map("error_message")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
