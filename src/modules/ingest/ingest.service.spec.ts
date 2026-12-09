@@ -8,6 +8,7 @@ import { IngestService } from './ingest.service';
 
 function createService(markdown = 'hello world', metadata: Record<string, string> = {}) {
   const upload = vi.fn().mockResolvedValue(undefined);
+  const remove = vi.fn().mockResolvedValue(undefined);
   const parse = vi.fn().mockResolvedValue({
     markdown,
     imageCount: 0,
@@ -16,12 +17,12 @@ function createService(markdown = 'hello world', metadata: Record<string, string
   const createDocumentWithChunks = vi.fn().mockResolvedValue(undefined);
   const findByKbAndMd5 = vi.fn().mockResolvedValue(null);
 
-  const storage = { upload } as unknown as ObjectStorage;
+  const storage = { upload, delete: remove } as unknown as ObjectStorage;
   const parser = { parse } as unknown as DocumentParser;
   const repository = { createDocumentWithChunks, findByKbAndMd5 } as unknown as IngestRepository;
   const service = new IngestService(storage, parser, repository);
 
-  return { service, upload, parse, createDocumentWithChunks, findByKbAndMd5 };
+  return { service, upload, remove, parse, createDocumentWithChunks, findByKbAndMd5 };
 }
 
 const input = {
@@ -78,16 +79,42 @@ describe('IngestService', () => {
     expect(parse).not.toHaveBeenCalled();
   });
 
-  it('rejects a document beyond the page limit after parsing', async () => {
-    const { service, createDocumentWithChunks } = createService('content', { page_count: '301' });
+  it('rejects an oversized buffer before uploading', async () => {
+    const { service, upload, parse, createDocumentWithChunks } = createService();
+
+    await expect(
+      service.ingest({ ...input, buffer: Buffer.alloc(50 * 1024 * 1024 + 1) }),
+    ).rejects.toMatchObject({ code: 'TOO_LARGE' });
+    expect(upload).not.toHaveBeenCalled();
+    expect(parse).not.toHaveBeenCalled();
+    expect(createDocumentWithChunks).not.toHaveBeenCalled();
+  });
+
+  it('accepts a buffer exactly at the 50MB limit', async () => {
+    const { service, upload } = createService();
+
+    await expect(
+      service.ingest({ ...input, buffer: Buffer.alloc(50 * 1024 * 1024) }),
+    ).resolves.toMatchObject({ chunkCount: 1 });
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a document beyond the page limit after parsing and removes the upload', async () => {
+    const { service, createDocumentWithChunks, remove } = createService('content', {
+      page_count: '301',
+    });
 
     await expect(service.ingest(input)).rejects.toMatchObject({ code: 'TOO_MANY_PAGES' });
     expect(createDocumentWithChunks).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 
   it('maps a unique-index race to a duplicate error', async () => {
     const { service, createDocumentWithChunks, findByKbAndMd5 } = createService();
-    createDocumentWithChunks.mockRejectedValue({ code: 'P2002' });
+    createDocumentWithChunks.mockRejectedValue({
+      code: 'P2002',
+      meta: { target: ['kb_id', 'content_md5'] },
+    });
     findByKbAndMd5.mockResolvedValueOnce(null).mockResolvedValueOnce({
       id: 'raced-doc',
       title: 'Raced',
@@ -99,6 +126,14 @@ describe('IngestService', () => {
       code: 'DUPLICATE',
       documentId: 'raced-doc',
     });
+  });
+
+  it('rethrows a unique violation that is not the dedupe index', async () => {
+    const { service, createDocumentWithChunks } = createService();
+    const error = { code: 'P2002', meta: { target: ['email'] } };
+    createDocumentWithChunks.mockRejectedValue(error);
+
+    await expect(service.ingest(input)).rejects.toBe(error);
   });
 
   it('rejects an empty parsed document before writing', async () => {

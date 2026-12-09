@@ -93,35 +93,36 @@ export class IngestService {
 
     await this.storage.upload(storageKey, input.buffer, contentType);
 
-    const parsed = await this.parser.parse({
-      buffer: input.buffer,
-      fileName: input.fileName,
-      fileType: input.fileType,
-      requestId: documentId,
-    });
-
-    if (parsed.markdown.trim().length === 0) {
-      throw new Error('Parsed document is empty');
-    }
-
-    const pageCount = parsePageCount(parsed.metadata);
-    assertPageLimit(pageCount);
-
-    const parents = chunkMarkdownParentChild(parsed.markdown);
     const chunks: NewChunkRow[] = [];
-    for (const parent of parents) {
-      const parentIndex = chunks.length;
-      chunks.push({ content: parent.content, parentIndex: null });
-      for (const child of parent.children) {
-        chunks.push({ content: child.content, parentIndex });
-      }
-    }
-
-    if (chunks.length === 0) {
-      throw new Error('Parsed document produced no chunks');
-    }
 
     try {
+      const parsed = await this.parser.parse({
+        buffer: input.buffer,
+        fileName: input.fileName,
+        fileType: input.fileType,
+        requestId: documentId,
+      });
+
+      if (parsed.markdown.trim().length === 0) {
+        throw new Error('Parsed document is empty');
+      }
+
+      const pageCount = parsePageCount(parsed.metadata);
+      assertPageLimit(pageCount);
+
+      const parents = chunkMarkdownParentChild(parsed.markdown);
+      for (const parent of parents) {
+        const parentIndex = chunks.length;
+        chunks.push({ content: parent.content, parentIndex: null });
+        for (const child of parent.children) {
+          chunks.push({ content: child.content, parentIndex });
+        }
+      }
+
+      if (chunks.length === 0) {
+        throw new Error('Parsed document produced no chunks');
+      }
+
       await this.repository.createDocumentWithChunks({
         document: {
           id: documentId,
@@ -137,9 +138,11 @@ export class IngestService {
         chunks,
       });
     } catch (error) {
+      await this.storage.delete(storageKey).catch(() => undefined);
+
       // The partial unique index is the last line of defence against two
       // concurrent uploads of the same bytes.
-      if (isUniqueViolation(error)) {
+      if (isDuplicateViolation(error)) {
         const duplicate = await this.repository.findByKbAndMd5(input.kbId, contentMd5);
         throw new DocumentValidationError(
           'DUPLICATE',
@@ -158,11 +161,24 @@ export class IngestService {
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === 'P2002'
-  );
+function isDuplicateViolation(error: unknown): boolean {
+  if (
+    typeof error !== 'object' ||
+    error === null ||
+    !('code' in error) ||
+    (error as { code?: unknown }).code !== 'P2002'
+  ) {
+    return false;
+  }
+
+  const target = (error as { meta?: { target?: unknown } }).meta?.target;
+  if (target === undefined) {
+    return true;
+  }
+  const text = Array.isArray(target)
+    ? target.map((part) => (typeof part === 'string' ? part : '')).join(',')
+    : typeof target === 'string'
+      ? target
+      : '';
+  return text.includes('content_md5') || text.includes('uq_documents_kb_md5');
 }

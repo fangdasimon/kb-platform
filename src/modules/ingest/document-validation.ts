@@ -32,6 +32,10 @@ export function assertDocumentSize(sizeBytes: number): void {
   }
 }
 
+/**
+ * Reads the page count docreader exposes for paged formats. Formats without
+ * page metadata (e.g. md/docx in v0.9.1) return null and skip the page limit.
+ */
 export function parsePageCount(metadata: Record<string, string>): number | null {
   const raw = metadata.page_count;
   if (!raw) {

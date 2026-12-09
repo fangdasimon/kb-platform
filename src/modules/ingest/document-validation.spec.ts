@@ -11,18 +11,21 @@ import {
 } from './document-validation';
 
 describe('document validation', () => {
+  it('pins the SPEC O7 limits', () => {
+    expect(MAX_DOCUMENT_SIZE_BYTES).toBe(50 * 1024 * 1024);
+    expect(MAX_DOCUMENT_PAGES).toBe(300);
+  });
+
   it('computes a stable md5 hex digest', () => {
     expect(computeContentMd5(Buffer.from('hello'))).toBe('5d41402abc4b2a76b9719d911017c592');
   });
 
   it('accepts documents up to 50MB and rejects larger ones', () => {
-    expect(() => assertDocumentSize(MAX_DOCUMENT_SIZE_BYTES)).not.toThrow();
-    expect(() => assertDocumentSize(MAX_DOCUMENT_SIZE_BYTES + 1)).toThrowError(
-      DocumentValidationError,
-    );
+    expect(() => assertDocumentSize(50 * 1024 * 1024)).not.toThrow();
+    expect(() => assertDocumentSize(50 * 1024 * 1024 + 1)).toThrowError(DocumentValidationError);
 
     try {
-      assertDocumentSize(MAX_DOCUMENT_SIZE_BYTES + 1);
+      assertDocumentSize(50 * 1024 * 1024 + 1);
     } catch (error) {
       expect((error as DocumentValidationError).code).toBe('TOO_LARGE');
     }
@@ -36,12 +39,12 @@ describe('document validation', () => {
   });
 
   it('accepts up to 300 pages and rejects more', () => {
-    expect(() => assertPageLimit(MAX_DOCUMENT_PAGES)).not.toThrow();
+    expect(() => assertPageLimit(300)).not.toThrow();
     expect(() => assertPageLimit(null)).not.toThrow();
-    expect(() => assertPageLimit(MAX_DOCUMENT_PAGES + 1)).toThrowError(DocumentValidationError);
+    expect(() => assertPageLimit(301)).toThrowError(DocumentValidationError);
 
     try {
-      assertPageLimit(MAX_DOCUMENT_PAGES + 1);
+      assertPageLimit(301);
     } catch (error) {
       expect((error as DocumentValidationError).code).toBe('TOO_MANY_PAGES');
     }
