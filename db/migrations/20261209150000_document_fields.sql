@@ -8,6 +8,9 @@ ALTER TABLE documents
     ADD COLUMN IF NOT EXISTS error_code text,
     ADD COLUMN IF NOT EXISTS error_message text;
 
+-- Documents completed before this migration should not report 0%.
+UPDATE documents SET progress = 100 WHERE status = 'completed';
+
 ALTER TABLE documents DROP CONSTRAINT IF EXISTS ck_documents_progress;
 ALTER TABLE documents
     ADD CONSTRAINT ck_documents_progress CHECK (progress BETWEEN 0 AND 100);
