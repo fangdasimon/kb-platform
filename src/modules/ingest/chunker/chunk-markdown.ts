@@ -9,6 +9,11 @@ export interface MarkdownChunk {
   index: number;
 }
 
+export interface MarkdownSection {
+  content: string;
+  contextHeader: string;
+}
+
 export interface ChunkMarkdownOptions {
   chunkSize?: number;
   overlap?: number;
@@ -30,24 +35,43 @@ export function chunkMarkdown(
   markdown: string,
   options: ChunkMarkdownOptions = {},
 ): MarkdownChunk[] {
-  if (markdown.trim().length === 0) {
+  const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
+  const chunks: MarkdownChunk[] = [];
+
+  for (const section of splitMarkdownSections(markdown)) {
+    const contents =
+      section.content.length <= chunkSize ? [section.content] : splitText(section.content, options);
+    for (const content of contents) {
+      chunks.push(buildChunk(content, section.contextHeader, chunks.length));
+    }
+  }
+
+  return chunks;
+}
+
+/**
+ * Returns heading-aware sections without applying the chunk size budget.
+ * Parent/child chunking uses the sections as its semantic boundary.
+ */
+export function splitMarkdownSections(markdown: string): MarkdownSection[] {
+  const normalized = markdown.replace(/\r\n/g, '\n');
+  if (normalized.trim().length === 0) {
     return [];
   }
 
-  const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
-  const profile = profileDocument(markdown);
+  const profile = profileDocument(normalized);
   const primaryLevel = dominantHeadingLevel(profile);
   if (primaryLevel === 0) {
-    return toChunks(splitText(markdown, options), '');
+    return [{ content: normalized.trim(), contextHeader: '' }];
   }
 
-  const boundaries = findHeadingBoundaries(markdown, primaryLevel);
+  const boundaries = findHeadingBoundaries(normalized, primaryLevel);
   if (boundaries.length <= 1) {
-    return toChunks(splitText(markdown, options), leadingBreadcrumb(markdown));
+    return [{ content: normalized.trim(), contextHeader: leadingBreadcrumb(normalized) }];
   }
 
   const hierarchy = new HeadingHierarchy();
-  const chunks: MarkdownChunk[] = [];
+  const sections: MarkdownSection[] = [];
 
   for (let index = 0; index < boundaries.length; index += 1) {
     const boundary = boundaries[index];
@@ -59,24 +83,16 @@ export function chunkMarkdown(
       hierarchy.observe(boundary.line);
     }
 
-    const end = boundaries[index + 1]?.offset ?? markdown.length;
-    const content = markdown.slice(boundary.offset, end).trim();
+    const end = boundaries[index + 1]?.offset ?? normalized.length;
+    const content = normalized.slice(boundary.offset, end).trim();
     if (content.length === 0) {
       continue;
     }
 
-    const contextHeader = hierarchy.breadcrumbWithHashes();
-    const sectionChunks = content.length <= chunkSize ? [content] : splitText(content, options);
-    for (const sectionChunk of sectionChunks) {
-      chunks.push(buildChunk(sectionChunk, contextHeader, chunks.length));
-    }
+    sections.push({ content, contextHeader: hierarchy.breadcrumbWithHashes() });
   }
 
-  return chunks;
-}
-
-function toChunks(contents: readonly string[], contextHeader: string): MarkdownChunk[] {
-  return contents.map((content, index) => buildChunk(content, contextHeader, index));
+  return sections;
 }
 
 function buildChunk(content: string, contextHeader: string, index = 0): MarkdownChunk {

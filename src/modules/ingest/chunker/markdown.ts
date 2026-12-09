@@ -35,7 +35,7 @@ export class MarkdownFence {
   private marker: { char: '`' | '~'; length: number } | null = null;
 
   consume(line: string): boolean {
-    const normalized = line.endsWith('\r') ? line.slice(0, -1) : line;
+    const normalized = stripCarriageReturn(line);
     const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(normalized);
     if (!match) {
       return this.marker !== null;

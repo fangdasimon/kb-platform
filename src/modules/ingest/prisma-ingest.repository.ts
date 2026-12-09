@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../infrastructure/db/prisma.service';
@@ -8,6 +10,14 @@ export class PrismaIngestRepository implements IngestRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async createDocumentWithChunks(input: CreateDocumentWithChunksInput): Promise<void> {
+    const rows = input.chunks.map((chunk) => ({ ...chunk, id: randomUUID() }));
+    const parentIds = new Map<number, string>();
+    for (const [index, row] of rows.entries()) {
+      if (row.parentIndex === null) {
+        parentIds.set(index, row.id);
+      }
+    }
+
     await this.prisma.$transaction(async (tx) => {
       await tx.document.create({
         data: {
@@ -23,14 +33,48 @@ export class PrismaIngestRepository implements IngestRepository {
       });
 
       await tx.chunk.createMany({
-        data: input.chunkContents.map((content, chunkIndex) => ({
-          docId: input.document.id,
-          kbId: input.document.kbId,
-          chunkIndex,
-          content,
-          aclGroupIds: input.document.aclGroupIds,
-          classification: input.document.classification,
-        })),
+        data: rows.flatMap((row, index) =>
+          row.parentIndex === null
+            ? [
+                {
+                  id: row.id,
+                  docId: input.document.id,
+                  kbId: input.document.kbId,
+                  parentId: null,
+                  chunkIndex: index,
+                  content: row.content,
+                  aclGroupIds: input.document.aclGroupIds,
+                  classification: input.document.classification,
+                },
+              ]
+            : [],
+        ),
+      });
+
+      await tx.chunk.createMany({
+        data: rows.flatMap((row, index) => {
+          if (row.parentIndex === null) {
+            return [];
+          }
+
+          const parentId = parentIds.get(row.parentIndex);
+          if (!parentId) {
+            throw new Error(`chunk row ${index} references a missing parent`);
+          }
+
+          return [
+            {
+              id: row.id,
+              docId: input.document.id,
+              kbId: input.document.kbId,
+              parentId,
+              chunkIndex: index,
+              content: row.content,
+              aclGroupIds: input.document.aclGroupIds,
+              classification: input.document.classification,
+            },
+          ];
+        }),
       });
     });
   }

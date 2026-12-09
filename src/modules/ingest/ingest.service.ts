@@ -10,8 +10,8 @@ import {
   OBJECT_STORAGE,
   type ObjectStorage,
 } from '../../infrastructure/storage/object-storage.port';
-import { chunkText } from './fixed-chunker';
-import { INGEST_REPOSITORY, type IngestRepository } from './ingest.repository';
+import { chunkMarkdownParentChild } from './chunker/parent-child-chunker';
+import { INGEST_REPOSITORY, type IngestRepository, type NewChunkRow } from './ingest.repository';
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
@@ -86,8 +86,17 @@ export class IngestService {
       throw new Error('Parsed document is empty');
     }
 
-    const chunkContents = chunkText(parsed.markdown);
-    if (chunkContents.length === 0) {
+    const parents = chunkMarkdownParentChild(parsed.markdown);
+    const chunks: NewChunkRow[] = [];
+    for (const parent of parents) {
+      const parentIndex = chunks.length;
+      chunks.push({ content: parent.content, parentIndex: null });
+      for (const child of parent.children) {
+        chunks.push({ content: child.content, parentIndex });
+      }
+    }
+
+    if (chunks.length === 0) {
       throw new Error('Parsed document produced no chunks');
     }
 
@@ -100,12 +109,12 @@ export class IngestService {
         classification: input.classification,
         aclGroupIds,
       },
-      chunkContents,
+      chunks,
     });
 
     return {
       documentId,
-      chunkCount: chunkContents.length,
+      chunkCount: chunks.filter((chunk) => chunk.parentIndex !== null).length,
       storageKey,
     };
   }

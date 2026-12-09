@@ -68,6 +68,25 @@ describe('splitText', () => {
     expect(chunks[0]).toBe('aaa\n');
   });
 
+  it('prefers double newlines over single newlines', () => {
+    const first = `${'a'.repeat(30)}\n${'b'.repeat(30)}`;
+    const second = `${'c'.repeat(30)}\n${'d'.repeat(30)}`;
+
+    const chunks = splitText(`${first}\n\n${second}`, { chunkSize: 100, overlap: 0 });
+
+    expect(chunks).toEqual([`${first}\n\n`, second]);
+  });
+
+  it('treats CRLF paragraph breaks the same as LF', () => {
+    const first = '第一段内容。'.repeat(40);
+    const second = '第二段内容。'.repeat(40);
+
+    const lf = splitText(`${first}\n\n${second}`, { chunkSize: 512, overlap: 80 });
+    const crlf = splitText(`${first}\r\n\r\n${second}`, { chunkSize: 512, overlap: 80 });
+
+    expect(crlf).toEqual(lf);
+  });
+
   it('keeps overlap inside a trailing unit that exceeds the overlap budget', () => {
     const firstParagraph = '这是第一段的一句话。'.repeat(33);
     const secondParagraph = '第二段内容。'.repeat(34);

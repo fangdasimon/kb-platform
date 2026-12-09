@@ -46,7 +46,11 @@ describe('IngestService', () => {
     expect(createDocumentWithChunks).toHaveBeenCalledTimes(1);
     const persisted = createDocumentWithChunks.mock.calls[0]?.[0] as
       CreateDocumentWithChunksInput | undefined;
-    expect(persisted?.chunkContents.map((chunk) => chunk.length)).toEqual([512, 88]);
+    expect(persisted?.chunks).toEqual([
+      { content: 'a'.repeat(600), parentIndex: null },
+      { content: 'a'.repeat(384), parentIndex: 0 },
+      { content: 'a'.repeat(216), parentIndex: 0 },
+    ]);
     expect(result.chunkCount).toBe(2);
     expect(result.documentId).toMatch(/^[0-9a-f-]{36}$/);
   });

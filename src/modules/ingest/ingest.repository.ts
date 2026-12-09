@@ -9,9 +9,15 @@ export interface NewIngestDocument {
   aclGroupIds: string[];
 }
 
+export interface NewChunkRow {
+  content: string;
+  /** Index of this row's parent in the same array, or null for parent rows. */
+  parentIndex: number | null;
+}
+
 export interface CreateDocumentWithChunksInput {
   document: NewIngestDocument;
-  chunkContents: string[];
+  chunks: NewChunkRow[];
 }
 
 export interface IngestRepository {
