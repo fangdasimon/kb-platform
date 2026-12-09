@@ -205,7 +205,7 @@ docker compose -f deploy/compose.yml exec postgres pg_isready
 ### 8.4 docreader 不可用
 
 1. `docker compose ps docreader` / `logs`。
-2. 重启；仍失败则暂停解析队列（`QUEUE_PAUSE=parse`），保留已入库文档可用。
+2. 重启 worker；仍失败则暂停消费（`docker compose -f deploy/compose.yml stop worker`），已入库文档保持可用。
 3. 恢复后重跑失败任务。
 
 ### 8.5 飞书长连接断开

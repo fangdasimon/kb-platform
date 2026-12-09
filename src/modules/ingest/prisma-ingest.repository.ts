@@ -19,7 +19,7 @@ export class PrismaIngestRepository implements IngestRepository {
   async findByKbAndMd5(kbId: string, contentMd5: string): Promise<ExistingIngestDocument | null> {
     return this.prisma.document.findFirst({
       where: { kbId, contentMd5 },
-      select: { id: true, title: true, sourceUri: true },
+      select: { id: true },
     });
   }
 

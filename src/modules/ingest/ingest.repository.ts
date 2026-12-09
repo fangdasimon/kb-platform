@@ -2,8 +2,6 @@ export const INGEST_REPOSITORY = Symbol('INGEST_REPOSITORY');
 
 export interface ExistingIngestDocument {
   id: string;
-  title: string;
-  sourceUri: string;
 }
 
 export interface NewChunkRow {
