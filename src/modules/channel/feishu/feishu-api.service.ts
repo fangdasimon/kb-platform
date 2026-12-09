@@ -42,13 +42,30 @@ export class FeishuApiService implements FeishuMessenger, OnModuleInit {
     }
   }
 
-  async sendText(chatId: string, text: string): Promise<void> {
-    await this.client.im.message.create({
+  async sendText(chatId: string, text: string): Promise<string> {
+    const response = await this.client.im.message.create({
       params: { receive_id_type: 'chat_id' },
       data: {
         receive_id: chatId,
         content: JSON.stringify({ text }),
         msg_type: 'text',
+      },
+    });
+
+    const messageId = response.data?.message_id;
+    if (!messageId) {
+      throw new Error('Feishu send did not return a message id');
+    }
+
+    return messageId;
+  }
+
+  async updateText(messageId: string, text: string): Promise<void> {
+    await this.client.im.message.update({
+      path: { message_id: messageId },
+      data: {
+        msg_type: 'text',
+        content: JSON.stringify({ text }),
       },
     });
   }

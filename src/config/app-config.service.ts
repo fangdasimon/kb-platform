@@ -35,12 +35,20 @@ export class AppConfigService {
     return this.config.get('MODEL_API_KEY', { infer: true });
   }
 
+  get chatModel(): Env['CHAT_MODEL'] {
+    return this.config.get('CHAT_MODEL', { infer: true });
+  }
+
   get embeddingModel(): Env['EMBEDDING_MODEL'] {
     return this.config.get('EMBEDDING_MODEL', { infer: true });
   }
 
   get embeddingDim(): Env['EMBEDDING_DIM'] {
     return this.config.get('EMBEDDING_DIM', { infer: true });
+  }
+
+  get qaKbId(): Env['QA_KB_ID'] {
+    return this.config.get('QA_KB_ID', { infer: true });
   }
 
   get s3Endpoint(): Env['S3_ENDPOINT'] {

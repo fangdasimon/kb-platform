@@ -12,15 +12,20 @@ export interface IndexEmbeddingInput {
 
 export interface VectorSearchResult {
   chunkId: string;
+  documentId: string;
+  documentTitle: string;
   content: string;
   similarity: number;
 }
 
+export interface VectorSearchInput {
+  embedding: number[];
+  dimension: number;
+  kbId: string;
+  limit: number;
+}
+
 export interface RetrievalRepository {
   indexEmbedding(input: IndexEmbeddingInput): Promise<void>;
-  searchByVector(
-    embedding: number[],
-    dimension: number,
-    limit: number,
-  ): Promise<VectorSearchResult[]>;
+  searchByVector(input: VectorSearchInput): Promise<VectorSearchResult[]>;
 }

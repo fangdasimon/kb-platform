@@ -5,11 +5,14 @@ import { PrismaService } from '../../infrastructure/db/prisma.service';
 import type {
   IndexEmbeddingInput,
   RetrievalRepository,
+  VectorSearchInput,
   VectorSearchResult,
 } from './retrieval.repository';
 
 interface VectorRow {
   chunkId: string;
+  documentId: string;
+  documentTitle: string;
   content: string;
   similarity: number | string;
 }
@@ -41,27 +44,34 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
     `;
   }
 
-  async searchByVector(
-    embedding: number[],
-    dimension: number,
-    limit: number,
-  ): Promise<VectorSearchResult[]> {
-    const vector = toVector(embedding);
-    const halfvec = Prisma.raw(`halfvec(${dimension})`);
+  async searchByVector(input: VectorSearchInput): Promise<VectorSearchResult[]> {
+    if (!Number.isInteger(input.dimension) || input.dimension <= 0) {
+      throw new Error('dimension must be a positive integer');
+    }
+
+    const vector = toVector(input.embedding);
+    const halfvec = Prisma.raw(`halfvec(${input.dimension})`);
 
     const rows = await this.prisma.$queryRaw<VectorRow[]>`
       SELECT
-        chunk_id AS "chunkId",
-        content,
-        1 - (embedding::${halfvec} <=> ${vector}::${halfvec}) AS similarity
-      FROM embeddings
-      WHERE dimension = ${dimension}
-      ORDER BY embedding::${halfvec} <=> ${vector}::${halfvec}
-      LIMIT ${limit}
+        e.chunk_id AS "chunkId",
+        c.doc_id AS "documentId",
+        d.title AS "documentTitle",
+        e.content,
+        1 - (e.embedding::${halfvec} <=> ${vector}::${halfvec}) AS similarity
+      FROM embeddings e
+      JOIN chunks c ON c.id = e.chunk_id
+      JOIN documents d ON d.id = c.doc_id
+      WHERE e.dimension = ${input.dimension}
+        AND e.kb_id = ${input.kbId}::uuid
+      ORDER BY e.embedding::${halfvec} <=> ${vector}::${halfvec}
+      LIMIT ${input.limit}
     `;
 
     return rows.map((row) => ({
       chunkId: row.chunkId,
+      documentId: row.documentId,
+      documentTitle: row.documentTitle,
       content: row.content,
       similarity: Number(row.similarity),
     }));

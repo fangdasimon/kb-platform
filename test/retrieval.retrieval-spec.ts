@@ -150,10 +150,12 @@ describe('Minimal vector retrieval', () => {
   });
 
   it('returns the top three chunks for a query', async () => {
-    const results = await service.search('first', 3);
+    const results = await service.search('first', kbId, 3);
 
     expect(results).toHaveLength(3);
     expect(results[0]?.chunkId).toBe(chunkIds[0]);
+    expect(results[0]?.documentId).toBe(documentId);
+    expect(results[0]?.documentTitle).toBe('T-009 document');
     expect(results[0]?.similarity).toBeGreaterThan(0.99);
     expect(results.map((result) => result.chunkId)).toEqual(expect.arrayContaining(chunkIds));
   });

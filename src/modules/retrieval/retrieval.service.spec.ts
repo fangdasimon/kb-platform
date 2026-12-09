@@ -42,15 +42,27 @@ describe('RetrievalService', () => {
   it('clamps the search limit to ten', async () => {
     const { service, searchByVector } = createService();
 
-    await service.search('annual', 99);
+    await service.search('annual', 'kb-1', 99);
 
-    expect(searchByVector).toHaveBeenCalledWith([1, 0, 0], 3, 10);
+    expect(searchByVector).toHaveBeenCalledWith({
+      embedding: [1, 0, 0],
+      dimension: 3,
+      kbId: 'kb-1',
+      limit: 10,
+    });
   });
 
   it('rejects an empty query', async () => {
     const { service, embed } = createService();
 
-    await expect(service.search('   ')).rejects.toThrowError(/query is empty/);
+    await expect(service.search('   ', 'kb-1')).rejects.toThrowError(/query is empty/);
+    expect(embed).not.toHaveBeenCalled();
+  });
+
+  it('rejects an empty kbId', async () => {
+    const { service, embed } = createService();
+
+    await expect(service.search('annual', ' ')).rejects.toThrowError(/kbId/);
     expect(embed).not.toHaveBeenCalled();
   });
 
@@ -72,6 +84,6 @@ describe('RetrievalService', () => {
   it('rejects a non-integer search limit', async () => {
     const { service } = createService();
 
-    await expect(service.search('annual', 1.5)).rejects.toThrowError(/limit/);
+    await expect(service.search('annual', 'kb-1', 1.5)).rejects.toThrowError(/limit/);
   });
 });

@@ -21,6 +21,8 @@
 |---|---|---|---|
 | `FEISHU_APP_ID` / `FEISHU_APP_SECRET` | 飞书应用 | 开放平台 | 泄露立即轮换 |
 | `MODEL_API_KEY` | 模型网关 | ogllmapi | 90 天 |
+| `CHAT_MODEL` / `EMBEDDING_MODEL` / `EMBEDDING_DIM` | 模型与向量维度 | 模型网关 | 升级前跑 eval |
+| `QA_KB_ID` | P0 问答限定的知识库 UUID | 部署时写入 | 随 demo 库变更 |
 | `DATABASE_URL` | PostgreSQL | 部署时生成 | 密码 90 天 |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | MinIO/对象存储 | 部署时生成 | 90 天 |
 | `JWT_SECRET` | 会话签名 | `openssl rand -hex 32` | 泄露立即轮换 |

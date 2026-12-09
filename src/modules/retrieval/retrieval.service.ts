@@ -52,9 +52,12 @@ export class RetrievalService {
     });
   }
 
-  async search(query: string, limit = 3): Promise<VectorSearchResult[]> {
+  async search(query: string, kbId: string, limit = 3): Promise<VectorSearchResult[]> {
     if (query.trim().length === 0) {
       throw new Error('query is empty');
+    }
+    if (kbId.trim().length === 0) {
+      throw new Error('kbId is required');
     }
     if (!Number.isInteger(limit)) {
       throw new Error('limit must be an integer');
@@ -64,7 +67,12 @@ export class RetrievalService {
     const embedding = await this.embedder.embed(query);
     this.assertDimension(embedding);
 
-    return this.repository.searchByVector(embedding, this.config.embeddingDim, safeLimit);
+    return this.repository.searchByVector({
+      embedding,
+      dimension: this.config.embeddingDim,
+      kbId,
+      limit: safeLimit,
+    });
   }
 
   private assertDimension(embedding: number[]): void {
