@@ -1,10 +1,10 @@
-import type { ConnectionOptions } from 'bullmq';
+import type { RedisOptions } from 'bullmq';
 
 /**
  * Parses REDIS_URL into the explicit options BullMQ/ioredis expect. Parsing
  * here keeps credentials out of logs and makes TLS/database selection testable.
  */
-export function parseRedisUrl(url: string): ConnectionOptions {
+export function parseRedisUrl(url: string): RedisOptions {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -21,7 +21,7 @@ export function parseRedisUrl(url: string): ConnectionOptions {
     throw new Error('REDIS_URL database index must be a non-negative integer');
   }
 
-  const options: ConnectionOptions = {
+  const options: RedisOptions = {
     host: parsed.hostname.replace(/^\[|\]$/g, ''),
     port: parsed.port.length > 0 ? Number(parsed.port) : 6379,
     db: Number(db),

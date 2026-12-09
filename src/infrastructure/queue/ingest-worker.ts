@@ -73,6 +73,10 @@ export function createIngestWorker(options: CreateIngestWorkerOptions): Worker<I
     { connection: options.connection, concurrency: 1 },
   );
 
+  worker.on('error', (error) => {
+    logger.error(`ingest worker error error=${errorMessage(error)}`);
+  });
+
   worker.on('failed', (job, error) => {
     if (!job) {
       return;

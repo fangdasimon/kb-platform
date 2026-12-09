@@ -66,6 +66,8 @@ export function isDuplicateViolation(error: unknown): boolean {
     return false;
   }
 
+  // Prisma 7's pg adapter omits meta.target; in that case P2002 can only come
+  // from the dedupe index on documents today, so treat it as a duplicate.
   const target = (error as { meta?: { target?: unknown } }).meta?.target;
   if (target === undefined) {
     return true;
