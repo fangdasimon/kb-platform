@@ -14,7 +14,13 @@ import {
   type ObjectStorage,
 } from '../src/infrastructure/storage/object-storage.port';
 import { StorageModule } from '../src/infrastructure/storage/storage.module';
+import { chunkMarkdownParentChild } from '../src/modules/ingest/chunker/parent-child-chunker';
 import { IngestModule } from '../src/modules/ingest/ingest.module';
+import {
+  INGEST_REPOSITORY,
+  type IngestRepository,
+  type NewChunkRow,
+} from '../src/modules/ingest/ingest.repository';
 import { IngestService } from '../src/modules/ingest/ingest.service';
 
 describe('Minimal ingest', () => {
@@ -26,6 +32,7 @@ describe('Minimal ingest', () => {
   let employeeId: string;
   let kbId: string;
   let documentId: string | undefined;
+  let multiParentDocumentId: string | undefined;
   let storageKey: string | undefined;
 
   beforeAll(async () => {
@@ -81,6 +88,9 @@ describe('Minimal ingest', () => {
     if (documentId) {
       await prisma.document.delete({ where: { id: documentId } }).catch(() => undefined);
     }
+    if (multiParentDocumentId) {
+      await prisma.document.delete({ where: { id: multiParentDocumentId } }).catch(() => undefined);
+    }
     if (storageKey) {
       await storage.delete(storageKey).catch(() => undefined);
     }
@@ -133,10 +143,58 @@ describe('Minimal ingest', () => {
     for (const child of children) {
       const parent = chunksById.get(child.parentId ?? '');
       expect(parent).toBeDefined();
+      expect(parent?.parentId).toBeNull();
       expect(parent?.content).toContain(child.content);
     }
 
     const stored = await storage.download(result.storageKey);
     expect(stored.equals(buffer)).toBe(true);
+  });
+
+  it('persists multiple parents and links every child to the right parent', async () => {
+    const repository = moduleRef.get<IngestRepository>(INGEST_REPOSITORY);
+    const paragraph = Array.from(
+      { length: 40 },
+      (_, index) => `第${index}条：员工每年享有带薪年假。`,
+    ).join('');
+    const markdown = ['# 多父块手册', ...Array.from({ length: 40 }, () => paragraph)].join('\n\n');
+    const parentChunks = chunkMarkdownParentChild(markdown);
+    expect(parentChunks.length).toBeGreaterThan(1);
+
+    const rows: NewChunkRow[] = [];
+    for (const parent of parentChunks) {
+      const parentIndex = rows.length;
+      rows.push({ content: parent.content, parentIndex: null });
+      for (const child of parent.children) {
+        rows.push({ content: child.content, parentIndex });
+      }
+    }
+
+    const id = randomUUID();
+    multiParentDocumentId = id;
+    await repository.createDocumentWithChunks({
+      document: {
+        id,
+        kbId,
+        title: '多父块测试',
+        sourceUri: `test/${id}`,
+        classification: 1,
+        aclGroupIds: [],
+      },
+      chunks: rows,
+    });
+
+    const stored = await prisma.chunk.findMany({ where: { docId: id } });
+    const parents = stored.filter((chunk) => chunk.parentId === null);
+    const children = stored.filter((chunk) => chunk.parentId !== null);
+    expect(parents).toHaveLength(parentChunks.length);
+    expect(children.length).toBeGreaterThan(parents.length);
+
+    for (const child of children) {
+      const parent = parents.find((candidate) => candidate.id === child.parentId);
+      expect(parent).toBeDefined();
+      expect(parent?.parentId).toBeNull();
+      expect(parent?.content).toContain(child.content);
+    }
   });
 });

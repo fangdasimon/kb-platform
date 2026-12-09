@@ -87,8 +87,8 @@
 |---|---|---|---|---|---|---|
 | T-012 | chunker：文档画像 + 标题层级切分 | T-008 | 带标题的 md 切出正确面包屑 | chunker 模块 | 1.5d | 完成 |
 | T-013 | chunker：递归分隔 + overlap 对齐 | T-012 | 超长段落按 `\n\n`→`\n`→`。` 递归；边界不切词 | chunker 模块 | 1d | 完成 |
-| T-014 | 父子分块（4096/384，子 overlap 76） | T-013 | 父块含完整子块；父块 ID 可回查 | chunker 模块 | 1d | 待复审 |
-| T-015 | chunker golden tests（5 份真实文档） | T-014 | 快照一致；改算法必须更新快照 | 测试 | 1d | 待办 |
+| T-014 | 父子分块（4096/384，子 overlap 76） | T-013 | 父块含完整子块；父块 ID 可回查 | chunker 模块 | 1d | 完成 |
+| T-015 | chunker golden tests（5 份真实文档） | T-014 | 快照一致；改算法必须更新快照 | 测试 | 1d | 待复审 |
 | T-016 | BullMQ 队列 + worker 骨架 + 重试/超时 | T-003 | 任务失败重试 3 次后进 failed；日志含 task_id | queue 模块 | 1d | 待办 |
 | T-017 | 批量 embedding + 写 embeddings（halfvec） | T-016 | 100 chunk 批量写入；维度校验生效 | indexer | 1.5d | 待办 |
 | T-018 | BM25 索引 + 关键词检索 SQL | T-017 | 中文查询命中；`paradedb.score` 可用 | search 模块 | 1d | 待办 |

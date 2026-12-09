@@ -1,0 +1,172 @@
+{
+  "document": "docs/RUNBOOK.md",
+  "parentCount": 11,
+  "childCount": 22,
+  "parents": [
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）",
+      "contentLength": 172,
+      "contentDigest": "c3103988a061616e0640fe7bd2ce2a0d1dd0ce56acaf2e72505442e59a6ec591",
+      "children": [
+        {
+          "contentLength": 172,
+          "contentDigest": "c3103988a061616e0640fe7bd2ce2a0d1dd0ce56acaf2e72505442e59a6ec591"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 1. 环境",
+      "contentLength": 246,
+      "contentDigest": "25cce0c9b4dafee28750dc8a83dc4d54cb1b04a9e7f15ef6dc522e64f8a5f581",
+      "children": [
+        {
+          "contentLength": 246,
+          "contentDigest": "25cce0c9b4dafee28750dc8a83dc4d54cb1b04a9e7f15ef6dc522e64f8a5f581"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 2. 密钥与配置",
+      "contentLength": 834,
+      "contentDigest": "aa8f030ac803fe0d720064bb460445e4e037016ee95133062dbd71a579c9a0ac",
+      "children": [
+        {
+          "contentLength": 352,
+          "contentDigest": "bb5577ccda036bb0a136e0aa82ac1dc670e010780c329417ee8fd08d66e43918"
+        },
+        {
+          "contentLength": 348,
+          "contentDigest": "678167df09caf0c8ab74b088a2e8918b61f0bc1af74f522cf9924427db05494c"
+        },
+        {
+          "contentLength": 242,
+          "contentDigest": "74695bf457b7cc1b585a01a8d1566e7c84017e5ed8f034ddfe940325641277fd"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
+      "contentLength": 1178,
+      "contentDigest": "ded30ce29bcef41b1a5d64dd5e70e9fa4aaa8b078220e3d1bc5f22e515f0e276",
+      "children": [
+        {
+          "contentLength": 350,
+          "contentDigest": "86c1013e2db26558a2dccf12b6a58a6001d5c284f11782f8c52523e6d0570304"
+        },
+        {
+          "contentLength": 298,
+          "contentDigest": "48d02fc086dee1d16751e7ae3e2115bbdc88785920ca913ce51f074380929366"
+        },
+        {
+          "contentLength": 370,
+          "contentDigest": "39697db6a282526f07118c0c99f787a64add6443436761b0c13771fc28f88f30"
+        },
+        {
+          "contentLength": 338,
+          "contentDigest": "c552d4bd2176eeed97dbd26f7990257f5183ad862305ed447fd025a3993acc03"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 3. 发布",
+      "contentLength": 487,
+      "contentDigest": "22f2c9360ee47d26c2bf1cb7b266fa4318ed2d74dd35d662bf25c3d3f1e03daa",
+      "children": [
+        {
+          "contentLength": 347,
+          "contentDigest": "145123b18fed5b82b092f81a0cae31387bf3d3ba6cd5ef041929da98369e9348"
+        },
+        {
+          "contentLength": 211,
+          "contentDigest": "465ca8659dd6ff3fee3110ad1401b62dcd404004289591ea5103f2be0e3eb359"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 4. 数据库迁移",
+      "contentLength": 490,
+      "contentDigest": "0ad871831cf021b45c513740dae9784e0c25aead8ca3a8e5dbec962be842b603",
+      "children": [
+        {
+          "contentLength": 371,
+          "contentDigest": "5e74149e25e167745988ea9dffbadade8908a2d827e8adc1111a7757b8fcd13b"
+        },
+        {
+          "contentLength": 192,
+          "contentDigest": "14be07a121dd01c09a1f01d1a5b4680db3c9c753ad57b4661438e490abd0ba37"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 5. 回滚",
+      "contentLength": 259,
+      "contentDigest": "a8ebeabceba2db113e8f189059dc7bcf794e0cbfcffa1ec27fbf5e8a99896f70",
+      "children": [
+        {
+          "contentLength": 259,
+          "contentDigest": "a8ebeabceba2db113e8f189059dc7bcf794e0cbfcffa1ec27fbf5e8a99896f70"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 6. 备份与恢复",
+      "contentLength": 478,
+      "contentDigest": "937a29b4404a8b2c79607f3ab9e6a92b4d1c7ed4653f5a8cb47c28c768d76f72",
+      "children": [
+        {
+          "contentLength": 214,
+          "contentDigest": "9e995016d3805f15eeb0f8565aeb8efe6fb6674ae32fce3c5220a65ee7cc7a64"
+        },
+        {
+          "contentLength": 271,
+          "contentDigest": "eadd0a1fd3274ff2279dda5d82e33b30d5bab701f1ccd4e0fcde21e99a9686ca"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 7. 告警",
+      "contentLength": 451,
+      "contentDigest": "d1e4267cc86ba084b58e1b9494309eaddce2b187ced145e2246b8c844e9d554d",
+      "children": [
+        {
+          "contentLength": 373,
+          "contentDigest": "6ecd95fbfd6afdd562601d5a90f829c2107d11b781e224845919df7d4e72916b"
+        },
+        {
+          "contentLength": 117,
+          "contentDigest": "60d4934187f3171b87455a1f925539257329b108ca262e519c311c0d4ae30405"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 8. 故障处理",
+      "contentLength": 1026,
+      "contentDigest": "7f64f0f730103d6596ccc5d1142c0b97049ce076f854e66c9b608d2334898c20",
+      "children": [
+        {
+          "contentLength": 359,
+          "contentDigest": "1ab1ba94b559f9b0c8a016651c864f83d7b9bed5a71214938d3160084336a0a8"
+        },
+        {
+          "contentLength": 358,
+          "contentDigest": "0721e365bf2d97c5a5e9b67be230909991eb536ab745c8ef6aeb29c6a3478006"
+        },
+        {
+          "contentLength": 340,
+          "contentDigest": "54b4025af5a782cae58eb4f2b59165051f17d3f0b41f1881d2c0bdf72a8a9a1a"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 运行手册（RUNBOOK）\n## 9. 演练记录",
+      "contentLength": 141,
+      "contentDigest": "3e81d70c651a2b9694194050de3f175ed2323df97245693954aef50e122f41f4",
+      "children": [
+        {
+          "contentLength": 141,
+          "contentDigest": "3e81d70c651a2b9694194050de3f175ed2323df97245693954aef50e122f41f4"
+        }
+      ]
+    }
+  ]
+}
