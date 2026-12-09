@@ -62,6 +62,12 @@ async function main() {
 
     const after = await prisma.message.count();
     assert.equal(after, before + 2, 'expected one user and one assistant message');
+    const assistant = await prisma.message.findFirst({
+      where: { role: 'assistant' },
+      orderBy: { createdAt: 'desc' },
+    });
+    const references = Array.isArray(assistant?.references) ? assistant.references : [];
+    assert.ok(references.length > 0, 'no references were persisted');
 
     console.log(
       JSON.stringify(
@@ -71,6 +77,7 @@ async function main() {
           question: QUESTION,
           reply: final.slice(0, 200),
           messagesAdded: after - before,
+          referenceCount: references.length,
         },
         null,
         2,

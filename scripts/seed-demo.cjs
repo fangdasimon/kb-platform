@@ -94,7 +94,7 @@ async function main() {
     });
 
     const employee = await prisma.employee.upsert({
-      where: { unionId: UNION_ID },
+      where: { id: EMPLOYEE_ID },
       create: {
         id: EMPLOYEE_ID,
         unionId: UNION_ID,
@@ -106,20 +106,26 @@ async function main() {
         source: 'demo',
         syncedAt: new Date(),
       },
-      update: { status: 'active', syncedAt: new Date() },
+      update: {
+        unionId: UNION_ID,
+        name: '演示员工',
+        status: 'active',
+        syncedAt: new Date(),
+      },
     });
 
+    const kbName = `演示知识库（${KB_ID.slice(-8)}）`;
     await prisma.knowledgeBase.upsert({
       where: { id: KB_ID },
       create: {
         id: KB_ID,
-        name: '演示知识库',
+        name: kbName,
         ownerDeptId: DEPT_ID,
         defaultPermission: 'read',
         classification: 1,
         createdBy: employee.id,
       },
-      update: { name: '演示知识库' },
+      update: { name: kbName },
     });
 
     const markdown = readFileSync(
@@ -143,7 +149,14 @@ async function main() {
         derivedFrom: [],
         status: 'completed',
       },
-      update: { status: 'completed', title: '员工手册（演示）' },
+      update: {
+        kbId: KB_ID,
+        title: '员工手册（演示）',
+        sourceUri: 'demo/employee-handbook.md',
+        classification: 1,
+        aclGroupIds: [],
+        status: 'completed',
+      },
     });
     await prisma.chunk.deleteMany({ where: { docId: DOCUMENT_ID } });
 

@@ -15,6 +15,7 @@ x-api: &api
   environment:
     NODE_ENV: production
     DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-kb}
+    REDIS_URL: redis://redis:6379/0
     S3_ENDPOINT: http://minio:9000
     DOCREADER_ADDR: docreader:50051
     MODEL_BASE_URL: ${MODEL_BASE_URL_DOCKER:-http://host.docker.internal:8100/v1}

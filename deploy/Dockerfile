@@ -1,5 +1,5 @@
 # Local deployment image: build once, run the API or the seed script.
-FROM node:22-bookworm-slim AS build
+FROM node:22.23.5-bookworm-slim AS build
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -13,9 +13,9 @@ RUN pnpm install --frozen-lockfile
 
 COPY tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY src ./src
-RUN pnpm build
+RUN pnpm build && pnpm prune --prod --ignore-scripts
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:22.23.5-bookworm-slim AS runtime
 
 ENV NODE_ENV=production
 ENV NODE_OPTIONS=--max-old-space-size=512
