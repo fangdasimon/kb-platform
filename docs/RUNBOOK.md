@@ -33,7 +33,7 @@
 规则：
 
 - `.env` 只存在于服务器，权限 `600`，**永不入 Git**；仓库只有 `.env.example`。
-- 轮换步骤：新值写入 `.env` → `docker compose up -d --no-deps api worker` → 验证 → 在提供方使旧值失效。
+- 轮换步骤：新值写入 `.env` → `docker compose up -d --no-deps api`（worker 在 P1 加入）→ 验证 → 在提供方使旧值失效。
 - 任何密钥出现在聊天/工单/截图中，视为已泄露，走轮换。
 
 ---
