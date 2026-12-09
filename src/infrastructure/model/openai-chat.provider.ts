@@ -52,6 +52,8 @@ export class OpenAiChatProvider implements ChatProvider {
     let buffer = '';
     let completed = false;
 
+    // SSE events are separated by a blank line; a network chunk may split an
+    // event, so keep the tail in `buffer` until the next read completes it.
     try {
       while (true) {
         const { done, value } = await reader.read();
@@ -90,6 +92,8 @@ export class OpenAiChatProvider implements ChatProvider {
       }
     } finally {
       if (!completed) {
+        // [DONE] (and errors) stop before EOF; cancel the body so the
+        // underlying HTTP connection is not left open.
         await reader.cancel().catch(() => undefined);
       }
       reader.releaseLock();

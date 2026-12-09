@@ -23,6 +23,8 @@ export const envSchema = z.object({
   MODEL_API_KEY: z.string().min(1),
   CHAT_MODEL: z.string().min(1),
   EMBEDDING_MODEL: z.string().min(1),
+  // The shared HNSW expression index is halfvec(1024); a different value
+  // would silently bypass it (ADR-004 / docs/SPEC.md §7.3).
   EMBEDDING_DIM: z.coerce
     .number()
     .int()
