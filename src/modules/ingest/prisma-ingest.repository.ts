@@ -3,11 +3,22 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../infrastructure/db/prisma.service';
-import type { CreateDocumentWithChunksInput, IngestRepository } from './ingest.repository';
+import type {
+  CreateDocumentWithChunksInput,
+  ExistingIngestDocument,
+  IngestRepository,
+} from './ingest.repository';
 
 @Injectable()
 export class PrismaIngestRepository implements IngestRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  async findByKbAndMd5(kbId: string, contentMd5: string): Promise<ExistingIngestDocument | null> {
+    return this.prisma.document.findFirst({
+      where: { kbId, contentMd5 },
+      select: { id: true, title: true, sourceUri: true },
+    });
+  }
 
   async createDocumentWithChunks(input: CreateDocumentWithChunksInput): Promise<void> {
     const rows = input.chunks.map((chunk) => ({ ...chunk, id: randomUUID() }));
@@ -28,6 +39,9 @@ export class PrismaIngestRepository implements IngestRepository {
           classification: input.document.classification,
           aclGroupIds: input.document.aclGroupIds,
           derivedFrom: [],
+          contentMd5: input.document.contentMd5,
+          sizeBytes: input.document.sizeBytes,
+          pageCount: input.document.pageCount,
           status: 'completed',
           progress: 100,
         },

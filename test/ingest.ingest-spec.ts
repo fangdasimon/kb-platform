@@ -15,6 +15,7 @@ import {
 } from '../src/infrastructure/storage/object-storage.port';
 import { StorageModule } from '../src/infrastructure/storage/storage.module';
 import { chunkMarkdownParentChild } from '../src/modules/ingest/chunker/parent-child-chunker';
+import { DocumentValidationError } from '../src/modules/ingest/document-validation';
 import { IngestModule } from '../src/modules/ingest/ingest.module';
 import {
   INGEST_REPOSITORY,
@@ -31,9 +32,12 @@ describe('Minimal ingest', () => {
   let departmentId: string;
   let employeeId: string;
   let kbId: string;
+  let otherKbId: string;
   let documentId: string | undefined;
   let multiParentDocumentId: string | undefined;
+  let otherDocumentId: string | undefined;
   let storageKey: string | undefined;
+  let otherStorageKey: string | undefined;
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -48,6 +52,7 @@ describe('Minimal ingest', () => {
     departmentId = randomUUID();
     employeeId = randomUUID();
     kbId = randomUUID();
+    otherKbId = randomUUID();
 
     await prisma.department.create({
       data: {
@@ -82,6 +87,16 @@ describe('Minimal ingest', () => {
         createdBy: employeeId,
       },
     });
+    await prisma.knowledgeBase.create({
+      data: {
+        id: otherKbId,
+        name: `T-008 Other KB ${otherKbId}`,
+        ownerDeptId: departmentId,
+        defaultPermission: 'read',
+        classification: 1,
+        createdBy: employeeId,
+      },
+    });
   });
 
   afterAll(async () => {
@@ -90,6 +105,15 @@ describe('Minimal ingest', () => {
     }
     if (multiParentDocumentId) {
       await prisma.document.delete({ where: { id: multiParentDocumentId } }).catch(() => undefined);
+    }
+    if (otherDocumentId) {
+      await prisma.document.delete({ where: { id: otherDocumentId } }).catch(() => undefined);
+    }
+    if (otherStorageKey) {
+      await storage.delete(otherStorageKey).catch(() => undefined);
+    }
+    if (otherKbId) {
+      await prisma.knowledgeBase.delete({ where: { id: otherKbId } }).catch(() => undefined);
     }
     if (storageKey) {
       await storage.delete(storageKey).catch(() => undefined);
@@ -125,7 +149,11 @@ describe('Minimal ingest', () => {
 
     const document = await prisma.document.findUnique({ where: { id: result.documentId } });
     expect(document?.status).toBe('completed');
+    expect(document?.progress).toBe(100);
     expect(document?.sourceUri).toBe(result.storageKey);
+    expect(document?.contentMd5).toMatch(/^[0-9a-f]{32}$/);
+    expect(document?.sizeBytes).toBe(BigInt(buffer.length));
+    expect(document?.pageCount).toBe(1);
 
     const chunks = await prisma.chunk.findMany({
       where: { docId: result.documentId },
@@ -149,6 +177,46 @@ describe('Minimal ingest', () => {
 
     const stored = await storage.download(result.storageKey);
     expect(stored.equals(buffer)).toBe(true);
+
+    await expect(
+      service.ingest({
+        kbId,
+        title: 'T-008 duplicate',
+        fileName: 'sample.pdf',
+        fileType: 'pdf',
+        buffer,
+        classification: 1,
+        aclGroupIds: [],
+      }),
+    ).rejects.toMatchObject({ code: 'DUPLICATE', documentId: result.documentId });
+    await expect(
+      service.ingest({
+        kbId,
+        title: 'T-008 duplicate',
+        fileName: 'sample.pdf',
+        fileType: 'pdf',
+        buffer,
+        classification: 1,
+        aclGroupIds: [],
+      }),
+    ).rejects.toBeInstanceOf(DocumentValidationError);
+    expect(await prisma.document.count({ where: { kbId, contentMd5: document?.contentMd5 } })).toBe(
+      1,
+    );
+
+    const otherKbResult = await service.ingest({
+      kbId: otherKbId,
+      title: 'T-008 other KB',
+      fileName: 'sample.pdf',
+      fileType: 'pdf',
+      buffer,
+      classification: 1,
+      aclGroupIds: [],
+    });
+    otherDocumentId = otherKbResult.documentId;
+    otherStorageKey = otherKbResult.storageKey;
+    expect(otherKbResult.chunkCount).toBeGreaterThan(0);
+    expect(await prisma.document.count({ where: { contentMd5: document?.contentMd5 } })).toBe(2);
   });
 
   it('persists multiple parents and links every child to the right parent', async () => {
@@ -180,6 +248,9 @@ describe('Minimal ingest', () => {
         sourceUri: `test/${id}`,
         classification: 1,
         aclGroupIds: [],
+        contentMd5: id.replace(/-/g, '').padEnd(32, '0').slice(0, 32),
+        sizeBytes: 0n,
+        pageCount: null,
       },
       chunks: rows,
     });
