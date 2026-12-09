@@ -18,6 +18,7 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+      REDIS_URL: 'redis://127.0.0.1:6379/0',
       DOCREADER_ADDR: '127.0.0.1:50051',
       MODEL_BASE_URL: 'http://127.0.0.1:8100/v1',
       MODEL_API_KEY: 'test-model-key',

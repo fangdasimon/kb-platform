@@ -30,6 +30,7 @@
     "vitest.ingest.config.mts",
     "vitest.retrieval.config.mts",
     "vitest.qa.config.mts",
+    "vitest.queue.config.mts",
     "prisma7.config.ts"
   ],
   "exclude": ["node_modules", "dist"]
