@@ -167,3 +167,82 @@ jobs:
       - name: Stop docreader
         if: always()
         run: docker rm -f docreader || true
+
+  ingest:
+    name: ingest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kb
+      PGSSLMODE: disable
+    services:
+      postgres:
+        image: paradedb/paradedb:v0.25.11-pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kb"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dbmate
+        run: |
+          curl -fsSL -o /tmp/dbmate https://github.com/amacneil/dbmate/releases/download/v2.38.2/dbmate-linux-amd64
+          sudo install -m 0755 /tmp/dbmate /usr/local/bin/dbmate
+          dbmate --version
+
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs minio
+          exit 1
+
+      - name: Start docreader
+        run: |
+          docker run -d --name docreader -p 50051:50051 wechatopenai/weknora-docreader:v0.9.1
+          for i in $(seq 1 60); do
+            if docker exec docreader grpc_health_probe -addr=localhost:50051 >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs docreader
+          exit 1
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate
+        run: pnpm migrate
+
+      - name: Ingest integration
+        run: pnpm test:ingest
+
+      - name: Stop containers
+        if: always()
+        run: |
+          docker rm -f minio || true
+          docker rm -f docreader || true
