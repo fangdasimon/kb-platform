@@ -35,6 +35,12 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...BASE_ENV, DOCREADER_ADDR: '' })).toThrowError(/DOCREADER_ADDR/);
   });
 
+  it('rejects a malformed DOCREADER_ADDR', () => {
+    expect(() => validateEnv({ ...BASE_ENV, DOCREADER_ADDR: 'localhost' })).toThrowError(
+      /DOCREADER_ADDR/,
+    );
+  });
+
   it('names the missing FEISHU_APP_ID field', () => {
     expect(() => validateEnv({ ...BASE_ENV, FEISHU_APP_ID: '' })).toThrowError(/FEISHU_APP_ID/);
   });

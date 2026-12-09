@@ -9,12 +9,17 @@ import type { DocumentParser, ParsedDocument, ParseDocumentInput } from './docum
 
 const PROTO_PATH = join(__dirname, 'proto', 'docreader.proto');
 const READ_TIMEOUT_MS = 60_000;
+const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 
 // Proto copied unchanged from docreader 0.9.1 (S1 spike, commit 71c32af).
 
 interface DocreaderGrpcPackage {
   docreader: {
-    DocReader: new (address: string, credentials: grpc.ChannelCredentials) => DocreaderGrpcClient;
+    DocReader: new (
+      address: string,
+      credentials: grpc.ChannelCredentials,
+      options?: grpc.ClientOptions,
+    ) => DocreaderGrpcClient;
   };
 }
 
@@ -58,6 +63,10 @@ export class DocreaderClient implements DocumentParser, OnModuleDestroy {
     this.client = new loaded.docreader.DocReader(
       config.docreaderAddr,
       grpc.credentials.createInsecure(),
+      {
+        'grpc.max_send_message_length': MAX_MESSAGE_BYTES,
+        'grpc.max_receive_message_length': MAX_MESSAGE_BYTES,
+      },
     );
   }
 

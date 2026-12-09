@@ -39,4 +39,15 @@ describe('Docreader parser', () => {
     expect(result.markdown.trim().length).toBeGreaterThan(0);
     expect(result.markdown).toContain('annual leave');
   });
+
+  it('rejects a corrupt PDF with a docreader error', async () => {
+    await expect(
+      parser.parse({
+        buffer: Buffer.from('not a pdf'),
+        fileName: 'corrupt.pdf',
+        fileType: 'pdf',
+        requestId: 't007-corrupt',
+      }),
+    ).rejects.toThrow(/docreader returned an error/);
+  });
 });
