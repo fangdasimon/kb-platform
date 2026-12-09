@@ -101,7 +101,7 @@ pnpm verify       # 全部门禁，提交前必跑
 ### 复审与合并
 
 - 每个任务完成后，编码 agent 派 **独立 reviewer subagent**（全新上下文、只读）按 `docs/REVIEW.md` 复审；reviewer 自己跑 `pnpm verify` 和任务专项命令。
-- `APPROVE` + CI 全绿 → squash merge 并改 `完成`；`CHANGES_REQUESTED` → 修改后由新 reviewer 复审（最多 3 轮，仍不过升级用户）；用户只在阶段末验收，阶段报告/复审由编码 agent 汇总。
+- `APPROVE` + CI 全绿 → squash merge、任务改 `完成`，并**直接继续下一任务（不逐任务询问）**；`CHANGES_REQUESTED` → 修改后由新 reviewer 复审（最多 3 轮，仍不过升级用户）；仅阶段末、真阻塞、边界决策才停。
 
 ## 约定
 
