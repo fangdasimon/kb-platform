@@ -59,6 +59,26 @@ describe('ingest queue', () => {
     }
   });
 
+  it('logs worker errors without crashing', async () => {
+    const queueName = `ingest-test-${randomUUID()}`;
+    const logs: string[] = [];
+    const worker = createIngestWorker({
+      connection,
+      queueName,
+      processor: { process: vi.fn().mockResolvedValue(undefined) },
+      timeoutMs: 5_000,
+      logger: { log: () => undefined, error: (message) => logs.push(message) },
+    });
+
+    try {
+      worker.emit('error', new Error('redis connection lost'));
+      expect(logs.some((line) => line.includes('ingest worker error'))).toBe(true);
+      expect(logs.some((line) => line.includes('redis connection lost'))).toBe(true);
+    } finally {
+      await worker.close();
+    }
+  });
+
   it('does not retry a permanent job error', async () => {
     const queueName = `ingest-test-${randomUUID()}`;
     const queue = createIngestQueue(connection, queueName);

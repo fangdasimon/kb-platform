@@ -7,6 +7,7 @@ import {
   type DocumentParser,
 } from '../../infrastructure/parser/document-parser.port';
 import {
+  type IngestJobContext,
   type IngestJobProcessor,
   PermanentJobError,
 } from '../../infrastructure/queue/ingest-worker';
@@ -31,13 +32,7 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
     private readonly indexer: EmbeddingIndexerService,
   ) {}
 
-  async process({
-    documentId,
-  }: {
-    documentId: string;
-    taskId: string;
-    attempt: number;
-  }): Promise<void> {
+  async process({ documentId }: IngestJobContext): Promise<void> {
     const document = await this.repository.findForProcessing(documentId);
     if (!document) {
       throw new PermanentJobError(`document ${documentId} not found`, 'UNKNOWN');
