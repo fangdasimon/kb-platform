@@ -50,11 +50,13 @@ export class OpenAiChatProvider implements ChatProvider {
     const reader = (response.body as ReadableStream<Uint8Array>).getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let completed = false;
 
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) {
+          completed = true;
           break;
         }
 
@@ -87,6 +89,9 @@ export class OpenAiChatProvider implements ChatProvider {
         }
       }
     } finally {
+      if (!completed) {
+        await reader.cancel().catch(() => undefined);
+      }
       reader.releaseLock();
     }
   }

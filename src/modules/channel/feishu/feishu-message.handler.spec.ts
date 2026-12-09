@@ -157,6 +157,20 @@ describe('FeishuMessageHandler', () => {
     expect(sendText).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the sources block when truncating a long answer', async () => {
+    const longAnswer = `年假${'啊'.repeat(2500)}\n\n参考资料：\n1. 《员工手册》`;
+    const { handler, updateText } = createHandler(() =>
+      Promise.resolve({ answer: longAnswer, references: [] }),
+    );
+
+    await handler.handle(createMessageEvent());
+
+    const final = updateText.mock.calls.at(-1)?.[1] as string;
+    expect(final).toContain('参考资料：');
+    expect(final).toContain('《员工手册》');
+    expect(final.length).toBeLessThan(longAnswer.length);
+  });
+
   it('falls back to a new message when editing the pending message fails', async () => {
     const { handler, sendText, updateText } = createHandler();
     updateText.mockRejectedValue(new Error('edit unsupported'));

@@ -134,7 +134,11 @@ function renderAnswer(raw: string, results: VectorSearchResult[]): QaAnswer {
     return `[${displayIndex}]`;
   });
 
-  answer = answer.replace(/<ref\b[^>]*\/>/g, '').trim();
+  answer = answer
+    .replace(/<ref\b[^>]*>[\s\S]*?<\/ref>/g, '')
+    .replace(/<ref\b[^>]*\/>/g, '')
+    .replace(/<\/?ref\b[^>]*>/g, '')
+    .trim();
 
   if (references.length > 0) {
     const sources = references.map((reference, index) => `${index + 1}. 《${reference.title}》`);

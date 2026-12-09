@@ -50,7 +50,19 @@ function parseText(content: string | undefined): string | null {
 }
 
 function truncate(text: string): string {
-  return text.length > MAX_REPLY_LENGTH ? `${text.slice(0, MAX_REPLY_LENGTH)}…` : text;
+  if (text.length <= MAX_REPLY_LENGTH) {
+    return text;
+  }
+
+  const sourcesMarker = '\n\n参考资料：\n';
+  const sourcesIndex = text.indexOf(sourcesMarker);
+  if (sourcesIndex === -1) {
+    return `${text.slice(0, MAX_REPLY_LENGTH)}…`;
+  }
+
+  const sources = text.slice(sourcesIndex);
+  const bodyLimit = Math.max(0, MAX_REPLY_LENGTH - sources.length - 1);
+  return `${text.slice(0, bodyLimit)}…${sources}`;
 }
 
 function stripCitationTags(text: string): string {

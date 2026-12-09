@@ -1,10 +1,11 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppConfigModule } from '../src/config/app-config.module';
 import { PrismaModule } from '../src/infrastructure/db/prisma.module';
 import { PrismaService } from '../src/infrastructure/db/prisma.service';
 import { ChatModule } from '../src/infrastructure/model/chat.module';
+import type { ChatMessage } from '../src/infrastructure/model/chat-provider.port';
 import { CHAT_PROVIDER } from '../src/infrastructure/model/chat-provider.port';
 import { EmbeddingModule } from '../src/infrastructure/model/embedding.module';
 import { EMBEDDING_PROVIDER } from '../src/infrastructure/model/embedding-provider.port';
@@ -19,7 +20,12 @@ const DEPT_ID = '00000000-0000-4000-8000-0000000000a2';
 const EMPLOYEE_ID = '00000000-0000-4000-8000-0000000000a3';
 const DOCUMENT_ID = '00000000-0000-4000-8000-0000000000a4';
 const CHUNK_ID = '00000000-0000-4000-8000-0000000000a5';
+const OTHER_KB_ID = '00000000-0000-4000-8000-0000000000a6';
+const OTHER_DOCUMENT_ID = '00000000-0000-4000-8000-0000000000a7';
+const OTHER_CHUNK_ID = '00000000-0000-4000-8000-0000000000a8';
+const INACTIVE_EMPLOYEE_ID = '00000000-0000-4000-8000-0000000000a9';
 const UNION_ID = 't010-union';
+const INACTIVE_UNION_ID = 't010-left-union';
 
 function embeddingFor(text: string): number[] {
   const vector = new Array<number>(1024).fill(0);
@@ -31,7 +37,9 @@ describe('Q&A exchange', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let qa: QaService;
+  let retrieval: RetrievalService;
   let conversationId: string;
+  let capturedMessages: ChatMessage[] = [];
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -48,11 +56,13 @@ describe('Q&A exchange', () => {
       .useValue({ embed: (text: string) => Promise.resolve(embeddingFor(text)) })
       .overrideProvider(CHAT_PROVIDER)
       .useValue({
-        stream: async function* () {
+        stream: async function* (messages: ChatMessage[]) {
+          capturedMessages = messages;
           await Promise.resolve();
           yield '年假';
           yield ' 5 天。';
           yield '<ref id="c1"/>';
+          yield '<ref id="c2"/>';
         },
       })
       .compile();
@@ -60,13 +70,18 @@ describe('Q&A exchange', () => {
 
     prisma = moduleRef.get(PrismaService);
     qa = moduleRef.get(QaService);
+    retrieval = moduleRef.get(RetrievalService);
     conversationId = stableConversationId(`feishu:chat:oc_qa:${EMPLOYEE_ID}`);
 
     await prisma.message.deleteMany({ where: { conversationId } });
     await prisma.conversation.deleteMany({ where: { id: conversationId } });
-    await prisma.document.deleteMany({ where: { id: DOCUMENT_ID } });
-    await prisma.knowledgeBase.deleteMany({ where: { id: KB_ID } });
-    await prisma.employee.deleteMany({ where: { id: EMPLOYEE_ID } });
+    await prisma.document.deleteMany({
+      where: { id: { in: [DOCUMENT_ID, OTHER_DOCUMENT_ID] } },
+    });
+    await prisma.knowledgeBase.deleteMany({ where: { id: { in: [KB_ID, OTHER_KB_ID] } } });
+    await prisma.employee.deleteMany({
+      where: { id: { in: [EMPLOYEE_ID, INACTIVE_EMPLOYEE_ID] } },
+    });
     await prisma.department.deleteMany({ where: { id: DEPT_ID } });
 
     await prisma.department.create({
@@ -92,10 +107,33 @@ describe('Q&A exchange', () => {
         syncedAt: new Date(),
       },
     });
+    await prisma.employee.create({
+      data: {
+        id: INACTIVE_EMPLOYEE_ID,
+        unionId: INACTIVE_UNION_ID,
+        name: 'T-010 Leaver',
+        status: 'left',
+        employeeNo: 'T010-002',
+        email: null,
+        title: null,
+        source: 'test',
+        syncedAt: new Date(),
+      },
+    });
     await prisma.knowledgeBase.create({
       data: {
         id: KB_ID,
         name: 'T-010 KB',
+        ownerDeptId: DEPT_ID,
+        defaultPermission: 'read',
+        classification: 1,
+        createdBy: EMPLOYEE_ID,
+      },
+    });
+    await prisma.knowledgeBase.create({
+      data: {
+        id: OTHER_KB_ID,
+        name: 'T-010 other KB',
         ownerDeptId: DEPT_ID,
         defaultPermission: 'read',
         classification: 1,
@@ -114,6 +152,18 @@ describe('Q&A exchange', () => {
         status: 'completed',
       },
     });
+    await prisma.document.create({
+      data: {
+        id: OTHER_DOCUMENT_ID,
+        kbId: OTHER_KB_ID,
+        title: '其他部门手册',
+        sourceUri: 'test/t010-other-source',
+        classification: 1,
+        aclGroupIds: [],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
     await prisma.chunk.create({
       data: {
         id: CHUNK_ID,
@@ -125,12 +175,29 @@ describe('Q&A exchange', () => {
         classification: 1,
       },
     });
+    await prisma.chunk.create({
+      data: {
+        id: OTHER_CHUNK_ID,
+        docId: OTHER_DOCUMENT_ID,
+        kbId: OTHER_KB_ID,
+        chunkIndex: 0,
+        content: '其他部门年假规定：每年 15 天。',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
 
-    const retrieval = moduleRef.get(RetrievalService);
     await retrieval.indexChunk({
       chunkId: CHUNK_ID,
       kbId: KB_ID,
       content: '员工每年享有 5 天年假。',
+      aclGroupIds: [],
+      classification: 1,
+    });
+    await retrieval.indexChunk({
+      chunkId: OTHER_CHUNK_ID,
+      kbId: OTHER_KB_ID,
+      content: '其他部门年假规定：每年 15 天。',
       aclGroupIds: [],
       classification: 1,
     });
@@ -139,14 +206,20 @@ describe('Q&A exchange', () => {
   afterAll(async () => {
     await prisma.message.deleteMany({ where: { conversationId } }).catch(() => undefined);
     await prisma.conversation.deleteMany({ where: { id: conversationId } }).catch(() => undefined);
-    await prisma.document.deleteMany({ where: { id: DOCUMENT_ID } }).catch(() => undefined);
-    await prisma.knowledgeBase.deleteMany({ where: { id: KB_ID } }).catch(() => undefined);
-    await prisma.employee.deleteMany({ where: { id: EMPLOYEE_ID } }).catch(() => undefined);
+    await prisma.document
+      .deleteMany({ where: { id: { in: [DOCUMENT_ID, OTHER_DOCUMENT_ID] } } })
+      .catch(() => undefined);
+    await prisma.knowledgeBase
+      .deleteMany({ where: { id: { in: [KB_ID, OTHER_KB_ID] } } })
+      .catch(() => undefined);
+    await prisma.employee
+      .deleteMany({ where: { id: { in: [EMPLOYEE_ID, INACTIVE_EMPLOYEE_ID] } } })
+      .catch(() => undefined);
     await prisma.department.deleteMany({ where: { id: DEPT_ID } }).catch(() => undefined);
     await moduleRef.close();
   });
 
-  it('answers with a citation and persists both messages', async () => {
+  it('answers with a citation, scopes the prompt to the configured KB and persists both messages', async () => {
     const tokens: string[] = [];
     const answer = await qa.answer(
       {
@@ -161,8 +234,15 @@ describe('Q&A exchange', () => {
     );
 
     expect(tokens.join('')).toContain('年假');
+    expect(capturedMessages[0]?.role).toBe('system');
+    expect(capturedMessages[1]?.content).toContain('[c1] 文档：员工手册');
+    expect(capturedMessages[1]?.content).toContain('员工每年享有 5 天年假。');
+    expect(capturedMessages[1]?.content).toContain('问题：年假有几天？');
+    expect(capturedMessages[1]?.content).not.toContain('其他部门手册');
+
     expect(answer.answer).toContain('年假 5 天。[1]');
     expect(answer.answer).toContain('参考资料：');
+    expect(answer.answer).not.toContain('其他部门');
     expect(answer.references).toHaveLength(1);
     expect(answer.references[0]?.chunkId).toBe(CHUNK_ID);
 
@@ -181,19 +261,49 @@ describe('Q&A exchange', () => {
     );
   });
 
-  it('does not persist anything for an unknown employee', async () => {
-    const before = await prisma.message.count({ where: { conversationId } });
+  it('does not retrieve or persist anything for an unknown employee', async () => {
+    const searchSpy = vi.spyOn(retrieval, 'search');
+    const beforeConversations = await prisma.conversation.count();
+    const beforeMessages = await prisma.message.count();
 
-    await expect(
-      qa.answer({
-        unionId: 'unknown-union',
-        channel: 'feishu',
-        conversationKey: 'chat:oc_qa',
-        question: '年假有几天？',
-      }),
-    ).rejects.toThrowError(/employee/);
+    try {
+      await expect(
+        qa.answer({
+          unionId: 'unknown-union',
+          channel: 'feishu',
+          conversationKey: 'chat:oc_qa',
+          question: '年假有几天？',
+        }),
+      ).rejects.toThrowError(/employee/);
 
-    const after = await prisma.message.count({ where: { conversationId } });
-    expect(after).toBe(before);
+      expect(searchSpy).not.toHaveBeenCalled();
+      expect(await prisma.conversation.count()).toBe(beforeConversations);
+      expect(await prisma.message.count()).toBe(beforeMessages);
+    } finally {
+      searchSpy.mockRestore();
+    }
+  });
+
+  it('does not retrieve or persist anything for an inactive employee', async () => {
+    const searchSpy = vi.spyOn(retrieval, 'search');
+    const beforeConversations = await prisma.conversation.count();
+    const beforeMessages = await prisma.message.count();
+
+    try {
+      await expect(
+        qa.answer({
+          unionId: INACTIVE_UNION_ID,
+          channel: 'feishu',
+          conversationKey: 'chat:oc_qa',
+          question: '年假有几天？',
+        }),
+      ).rejects.toThrowError(/employee/);
+
+      expect(searchSpy).not.toHaveBeenCalled();
+      expect(await prisma.conversation.count()).toBe(beforeConversations);
+      expect(await prisma.message.count()).toBe(beforeMessages);
+    } finally {
+      searchSpy.mockRestore();
+    }
   });
 });

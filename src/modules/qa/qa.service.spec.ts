@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AppConfigService } from '../../config/app-config.service';
-import type { ChatProvider } from '../../infrastructure/model/chat-provider.port';
+import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import type { VectorSearchResult } from '../retrieval/retrieval.repository';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 import type { QaRepository } from './qa.repository';
@@ -91,6 +91,56 @@ describe('QaService', () => {
         references: answer.references,
       }),
     );
+  });
+
+  it('passes the retrieved title, content and question to the model', async () => {
+    let captured: ChatMessage[] = [];
+    const chat: ChatProvider = {
+      stream: (messages) => {
+        captured = messages;
+        return (async function* () {
+          await Promise.resolve();
+          yield '年假 5 天。';
+          yield '<ref id="c1"/>';
+        })();
+      },
+    };
+    const { service } = createService({ chat });
+
+    await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(captured[0]?.role).toBe('system');
+    expect(captured[1]?.content).toContain('[c1] 文档：员工手册');
+    expect(captured[1]?.content).toContain('年假 5 天。');
+    expect(captured[1]?.content).toContain('问题：年假有几天？');
+  });
+
+  it('strips paired and malformed ref tags fail-closed', async () => {
+    const chat: ChatProvider = {
+      stream: () =>
+        (async function* () {
+          await Promise.resolve();
+          yield '年假 5 天。';
+          yield '<ref id="c1"></ref>';
+          yield '<ref id="c1"/>';
+        })(),
+    };
+    const { service } = createService({ chat });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(answer.answer).toBe('年假 5 天。[1]\n\n参考资料：\n1. 《员工手册》');
+    expect(answer.answer).not.toContain('<ref');
   });
 
   it('returns the fixed no-answer reply without calling the model', async () => {
