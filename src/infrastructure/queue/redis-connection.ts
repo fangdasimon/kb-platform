@@ -22,7 +22,7 @@ export function parseRedisUrl(url: string): ConnectionOptions {
   }
 
   const options: ConnectionOptions = {
-    host: parsed.hostname,
+    host: parsed.hostname.replace(/^\[|\]$/g, ''),
     port: parsed.port.length > 0 ? Number(parsed.port) : 6379,
     db: Number(db),
     maxRetriesPerRequest: null,

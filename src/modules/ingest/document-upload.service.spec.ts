@@ -80,6 +80,16 @@ describe('DocumentUploadService', () => {
     expect(enqueueDocument).not.toHaveBeenCalled();
   });
 
+  it('rejects an oversized buffer before touching storage', async () => {
+    const { service, upload, knowledgeBaseExists } = createService();
+
+    await expect(
+      service.upload({ ...input, buffer: Buffer.alloc(50 * 1024 * 1024 + 1) }),
+    ).rejects.toMatchObject({ code: 'TOO_LARGE' });
+    expect(upload).not.toHaveBeenCalled();
+    expect(knowledgeBaseExists).not.toHaveBeenCalled();
+  });
+
   it('rejects an unknown knowledge base before uploading', async () => {
     const { service, upload, knowledgeBaseExists } = createService();
     knowledgeBaseExists.mockResolvedValue(false);

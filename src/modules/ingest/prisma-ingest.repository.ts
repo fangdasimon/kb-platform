@@ -5,7 +5,6 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
 import type {
-  CreateDocumentWithChunksInput,
   ExistingIngestDocument,
   IngestRepository,
   NewChunkRow,
@@ -26,36 +25,6 @@ export class PrismaIngestRepository implements IngestRepository {
 
   async knowledgeBaseExists(kbId: string): Promise<boolean> {
     return (await this.prisma.knowledgeBase.count({ where: { id: kbId } })) === 1;
-  }
-
-  async createDocumentWithChunks(input: CreateDocumentWithChunksInput): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.document.create({
-        data: {
-          id: input.document.id,
-          kbId: input.document.kbId,
-          title: input.document.title,
-          sourceUri: input.document.sourceUri,
-          classification: input.document.classification,
-          aclGroupIds: input.document.aclGroupIds,
-          derivedFrom: [],
-          contentMd5: input.document.contentMd5,
-          sizeBytes: input.document.sizeBytes,
-          pageCount: input.document.pageCount,
-          status: 'completed',
-          progress: 100,
-        },
-      });
-
-      await this.insertChunks(
-        tx,
-        input.document.id,
-        input.document.kbId,
-        input.document.aclGroupIds,
-        input.document.classification,
-        input.chunks,
-      );
-    });
   }
 
   async createPendingDocument(input: PendingDocumentInput): Promise<void> {

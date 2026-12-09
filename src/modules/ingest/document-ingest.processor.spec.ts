@@ -128,8 +128,10 @@ describe('DocumentIngestProcessor', () => {
       parseError: new Error('docreader down'),
     });
 
-    await expect(processor.process(context)).rejects.toThrowError(/docreader down/);
-    await expect(processor.process(context)).rejects.not.toBeInstanceOf(PermanentJobError);
+    const error = await processor.process(context).catch((failure: unknown) => failure);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(PermanentJobError);
+    expect((error as Error).message).toMatch(/docreader down/);
     expect(markFailed).toHaveBeenCalledWith('doc-1', 'PARSE_FAILED', 'docreader down');
   });
 

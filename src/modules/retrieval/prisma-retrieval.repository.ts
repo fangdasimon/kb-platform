@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
+import { toVectorLiteral } from '../../infrastructure/db/vector';
 import type {
   IndexEmbeddingInput,
   KeywordSearchInput,
@@ -32,7 +33,7 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async indexEmbedding(input: IndexEmbeddingInput): Promise<void> {
-    const vector = toVector(input.embedding);
+    const vector = toVectorLiteral(input.embedding);
 
     // pgvector accepts a text literal for halfvec; the dimension is stored
     // separately so one table can hold future embedding models.
@@ -88,7 +89,7 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       throw new Error('dimension must be a positive integer');
     }
 
-    const vector = toVector(input.embedding);
+    const vector = toVectorLiteral(input.embedding);
     // Prisma.raw is safe here only because the service/config guarantees a
     // positive integer; the expression must match idx_embeddings_embedding_hnsw_1024.
     const halfvec = Prisma.raw(`halfvec(${input.dimension})`);
@@ -117,8 +118,4 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       similarity: Number(row.similarity),
     }));
   }
-}
-
-function toVector(embedding: number[]): string {
-  return `[${embedding.join(',')}]`;
 }

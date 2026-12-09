@@ -15,7 +15,6 @@ import { EMBEDDING_INDEXER_REPOSITORY } from './embedding-indexer.repository';
 import { EmbeddingIndexerService } from './embedding-indexer.service';
 import { IngestController } from './ingest.controller';
 import { INGEST_REPOSITORY } from './ingest.repository';
-import { IngestService } from './ingest.service';
 import { PrismaDocumentStatusRepository } from './prisma-document-status.repository';
 import { PrismaEmbeddingIndexerRepository } from './prisma-embedding-indexer.repository';
 import { PrismaIngestRepository } from './prisma-ingest.repository';
@@ -31,7 +30,6 @@ import { PrismaIngestRepository } from './prisma-ingest.repository';
   ],
   controllers: [IngestController],
   providers: [
-    IngestService,
     DocumentUploadService,
     DocumentIngestProcessor,
     EmbeddingIndexerService,
@@ -42,7 +40,6 @@ import { PrismaIngestRepository } from './prisma-ingest.repository';
     { provide: INGEST_JOB_PROCESSOR, useExisting: DocumentIngestProcessor },
   ],
   exports: [
-    IngestService,
     DocumentIngestProcessor,
     EmbeddingIndexerService,
     DocumentStatusService,

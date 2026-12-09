@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
+import { toVectorLiteral } from '../../infrastructure/db/vector';
 import type {
   EmbeddableChunk,
   EmbeddingIndexerRepository,
@@ -36,7 +37,7 @@ export class PrismaEmbeddingIndexerRepository implements EmbeddingIndexerReposit
         ${row.chunkId}::uuid,
         ${row.kbId}::uuid,
         ${row.dimension},
-        ${toVector(row.embedding)}::halfvec,
+        ${toVectorLiteral(row.embedding)}::halfvec,
         ${row.content},
         ${row.aclGroupIds}::uuid[],
         ${row.classification}
@@ -54,8 +55,4 @@ export class PrismaEmbeddingIndexerRepository implements EmbeddingIndexerReposit
         classification = EXCLUDED.classification
     `;
   }
-}
-
-function toVector(embedding: number[]): string {
-  return `[${embedding.join(',')}]`;
 }

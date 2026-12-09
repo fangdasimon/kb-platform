@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type ConnectionOptions, Queue } from 'bullmq';
 
+// PLAN P1 keeps one queue for parse/chunk/embed; P2 may split them.
 export const INGEST_QUEUE_NAME = 'ingest';
 export const INGEST_JOB_ATTEMPTS = 3;
 export const INGEST_JOB_BACKOFF_MS = 1_000;

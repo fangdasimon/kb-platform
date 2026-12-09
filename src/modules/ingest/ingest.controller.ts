@@ -58,7 +58,13 @@ export class IngestController {
       );
     }
 
-    const classification = Number(headers['x-classification'] ?? '1');
+    const classificationHeader = headers['x-classification'];
+    if (classificationHeader !== undefined && classificationHeader.trim() === '') {
+      throw new BadRequestException(
+        envelope('INVALID_CLASSIFICATION', 'x-classification must be 0, 1 or 2'),
+      );
+    }
+    const classification = Number(classificationHeader ?? '1');
     if (!Number.isInteger(classification) || classification < 0 || classification > 2) {
       throw new BadRequestException(
         envelope('INVALID_CLASSIFICATION', 'x-classification must be 0, 1 or 2'),

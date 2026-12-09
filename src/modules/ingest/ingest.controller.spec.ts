@@ -56,6 +56,9 @@ describe('IngestController', () => {
       controller.upload(request(), { ...headers, 'x-classification': '9' }),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
+      controller.upload(request(), { ...headers, 'x-classification': '' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
       controller.upload(request(), { ...headers, 'x-acl-group-ids': '["not-a-uuid"]' }),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
