@@ -21,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Prepare env file
+        run: cp .env.example .env
+
       - name: Validate compose
         run: docker compose -f deploy/compose.yml config --quiet
 
