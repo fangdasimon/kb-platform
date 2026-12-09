@@ -106,6 +106,7 @@ describe('service lifecycle', () => {
       PORT: String(port),
       LOG_FULL_CONTENT: 'false',
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/kb?schema=public',
+      DOCREADER_ADDR: '127.0.0.1:50051',
       S3_ENDPOINT: 'http://127.0.0.1:9000',
       S3_REGION: 'us-east-1',
       S3_BUCKET: 'kb-files',

@@ -8,6 +8,7 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   DATABASE_URL: z.url(),
+  DOCREADER_ADDR: z.string().min(1),
   S3_ENDPOINT: z.url(),
   S3_REGION: z.string().min(1),
   S3_BUCKET: z.string().min(1),

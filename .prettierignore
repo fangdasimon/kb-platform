@@ -7,4 +7,6 @@ spikes
 .agents
 db
 prisma
+*.proto
+*.pdf
 *.md
