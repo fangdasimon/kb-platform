@@ -59,14 +59,4 @@ export class FeishuApiService implements FeishuMessenger, OnModuleInit {
 
     return messageId;
   }
-
-  async updateText(messageId: string, text: string): Promise<void> {
-    await this.client.im.message.update({
-      path: { message_id: messageId },
-      data: {
-        msg_type: 'text',
-        content: JSON.stringify({ text }),
-      },
-    });
-  }
 }

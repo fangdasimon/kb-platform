@@ -297,6 +297,7 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, ip, created
 ### 7.5 流式与引用
 
 - SSE 事件：`references`（先生成）→ `answer` 增量 → `complete`。
+- P0 飞书通道不做 token 级流式：收到消息立即回「已收到…」状态，生成完成后回带引用完整答案；逐 token 流式由 T-030 网页 SSE 承担。
 - 内部 ID 不进模型上下文；模型输出 `<ref id="cN"/>`，服务端映射为真实 chunk_id；未知别名丢弃（fail-closed）。
 - 事件写 Redis list（按 `session:message`），支持断线重放。
 

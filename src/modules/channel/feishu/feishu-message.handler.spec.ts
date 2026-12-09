@@ -5,6 +5,8 @@ import { FeishuEventDeduplicator } from './event-deduplicator';
 import type { FeishuMessenger } from './feishu.port';
 import { FeishuMessageHandler } from './feishu-message.handler';
 
+const FINAL_ANSWER = '年假 5 天[1]\n\n参考资料：\n1. 《员工手册》';
+
 interface TestEventBody {
   header: { event_id?: string; event_type?: string };
   event: {
@@ -41,46 +43,35 @@ function createMessageEvent(overrides: Partial<TestEventBody['event']> = {}): Te
 
 function createHandler(answerImplementation?: (...args: unknown[]) => Promise<unknown>) {
   const sendText = vi.fn().mockResolvedValue('om_reply_1');
-  const updateText = vi.fn().mockResolvedValue(undefined);
   const answer = vi.fn().mockImplementation(
     answerImplementation ??
-      ((_request: unknown, onToken: (token: string) => void) => {
-        onToken('年假');
-        onToken(' 5 天');
-        return Promise.resolve({
-          answer: '年假 5 天[1]\n\n参考资料：\n1. 《员工手册》',
+      (() =>
+        Promise.resolve({
+          answer: FINAL_ANSWER,
           references: [],
-        });
-      }),
+        })),
   );
-  const messenger: FeishuMessenger = { sendText, updateText };
+  const messenger: FeishuMessenger = { sendText };
   const qa = { answer } as unknown as QaService;
   const handler = new FeishuMessageHandler(messenger, new FeishuEventDeduplicator(), qa);
 
-  return { handler, sendText, updateText, answer };
+  return { handler, sendText, answer };
 }
 
 describe('FeishuMessageHandler', () => {
-  it('answers a text message and updates the reply with the final answer', async () => {
-    const { handler, sendText, updateText, answer } = createHandler();
+  it('acknowledges immediately, then sends the cited answer as a separate message', async () => {
+    const { handler, sendText, answer } = createHandler();
 
     await handler.handle(createMessageEvent());
 
-    expect(answer).toHaveBeenCalledWith(
-      {
-        unionId: 'on_1',
-        channel: 'feishu',
-        conversationKey: 'chat:oc_1',
-        question: '年假有几天',
-      },
-      expect.any(Function),
-    );
-    expect(sendText).toHaveBeenCalledWith('oc_1', expect.stringContaining('正在查找'));
-    expect(updateText).toHaveBeenCalled();
-    expect(updateText).toHaveBeenLastCalledWith(
-      'om_reply_1',
-      '年假 5 天[1]\n\n参考资料：\n1. 《员工手册》',
-    );
+    expect(answer).toHaveBeenCalledWith({
+      unionId: 'on_1',
+      channel: 'feishu',
+      conversationKey: 'chat:oc_1',
+      question: '年假有几天',
+    });
+    expect(sendText).toHaveBeenNthCalledWith(1, 'oc_1', expect.stringContaining('已收到'));
+    expect(sendText).toHaveBeenNthCalledWith(2, 'oc_1', FINAL_ANSWER);
   });
 
   it('processes a duplicate event only once', async () => {
@@ -128,59 +119,48 @@ describe('FeishuMessageHandler', () => {
   });
 
   it('asks unknown employees to sync their identity', async () => {
-    const { handler, updateText } = createHandler(() => {
+    const { handler, sendText } = createHandler(() => {
       throw new UnknownEmployeeError();
     });
 
     await handler.handle(createMessageEvent());
 
-    expect(updateText).toHaveBeenLastCalledWith(
-      'om_reply_1',
+    expect(sendText).toHaveBeenLastCalledWith(
+      'oc_1',
       expect.stringContaining('未找到你的员工信息'),
     );
   });
 
   it('reports a generic failure without throwing', async () => {
-    const { handler, updateText } = createHandler(() => {
+    const { handler, sendText } = createHandler(() => {
       throw new Error('model down');
     });
 
     await expect(handler.handle(createMessageEvent())).resolves.toBeUndefined();
-    expect(updateText).toHaveBeenLastCalledWith('om_reply_1', expect.stringContaining('处理失败'));
+    expect(sendText).toHaveBeenLastCalledWith('oc_1', expect.stringContaining('处理失败'));
   });
 
-  it('does not throw when pending delivery fails', async () => {
-    const { handler, sendText } = createHandler();
+  it('does not answer when the acknowledgement cannot be delivered', async () => {
+    const { handler, sendText, answer } = createHandler();
     sendText.mockRejectedValue(new Error('network down'));
 
     await expect(handler.handle(createMessageEvent())).resolves.toBeUndefined();
     expect(sendText).toHaveBeenCalledTimes(1);
+    expect(answer).not.toHaveBeenCalled();
   });
 
   it('keeps the sources block when truncating a long answer', async () => {
     const longAnswer = `年假${'啊'.repeat(2500)}\n\n参考资料：\n1. 《员工手册》`;
-    const { handler, updateText } = createHandler(() =>
+    const { handler, sendText } = createHandler(() =>
       Promise.resolve({ answer: longAnswer, references: [] }),
     );
 
     await handler.handle(createMessageEvent());
 
-    const final = updateText.mock.calls.at(-1)?.[1] as string;
+    const final = sendText.mock.calls.at(-1)?.[1] as string;
     expect(final).toContain('参考资料：');
     expect(final).toContain('《员工手册》');
     expect(final.length).toBeLessThan(longAnswer.length);
-  });
-
-  it('falls back to a new message when editing the pending message fails', async () => {
-    const { handler, sendText, updateText } = createHandler();
-    updateText.mockRejectedValue(new Error('edit unsupported'));
-
-    await handler.handle(createMessageEvent());
-
-    expect(sendText).toHaveBeenLastCalledWith(
-      'oc_1',
-      '年假 5 天[1]\n\n参考资料：\n1. 《员工手册》',
-    );
   });
 
   it('ignores events without an event id', async () => {
