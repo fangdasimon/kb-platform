@@ -25,6 +25,7 @@ export const envSchema = z.object({
   MODEL_BASE_URL: z.url(),
   MODEL_API_KEY: z.string().min(1),
   CHAT_MODEL: z.string().min(1),
+  RERANK_MODEL: z.string().min(1).default('qwen3-rerank'),
   EMBEDDING_MODEL: z.string().min(1),
   // The shared HNSW expression index is halfvec(1024); a different value
   // would silently bypass it (ADR-004 / docs/SPEC.md §7.3).
