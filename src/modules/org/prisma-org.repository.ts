@@ -103,11 +103,9 @@ export class PrismaOrgRepository implements OrgSyncRepository {
     const departmentsByPath = new Map(
       dbDepartments.map((department) => [department.path, department]),
     );
-    if (dbDepartments.length !== directory.departments.length) {
-      drifts.push(
-        `department count: expected ${directory.departments.length}, found ${dbDepartments.length}`,
-      );
-    }
+    // Departments removed from HR are retained: a knowledge base may still be
+    // owned by the department, and deleting it would cascade into KB/ACL rows.
+    // Only a department that should exist but does not counts as drift.
     for (const department of directory.departments) {
       const row = departmentsByPath.get(department.path);
       if (!row) {

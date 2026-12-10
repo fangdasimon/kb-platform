@@ -314,4 +314,23 @@ describe('Organisation incremental sync and reconciliation', () => {
     expect(clean.drifts).toEqual([]);
     expect(clean.repaired).toBe(false);
   });
+
+  it('retains departments removed from HR without reporting perpetual drift', async () => {
+    await prisma.department.create({
+      data: {
+        path: '/t034-root/t034-historical',
+        name: 'T034 Historical',
+        source: SOURCE,
+        syncedAt: new Date(),
+      },
+    });
+
+    const report = await sync.reconcile();
+    expect(report.drifted).toBe(false);
+    expect(
+      await prisma.department.count({
+        where: { source: SOURCE, path: '/t034-root/t034-historical' },
+      }),
+    ).toBe(1);
+  });
 });

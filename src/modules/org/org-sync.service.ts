@@ -65,6 +65,7 @@ export class OrgSyncService {
 
     const changedUnionIds = new Set(changes.employees.map((employee) => employee.unionId));
     if (changedUnionIds.size === 0 && changes.removedEmployeeUnionIds.length === 0) {
+      await this.persistCursor(changes.source, changes.revision);
       return {
         mode: 'incremental',
         source: changes.source,
