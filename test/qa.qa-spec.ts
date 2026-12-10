@@ -42,6 +42,7 @@ describe('Q&A exchange', () => {
   let conversationId: string;
   let greetingConversationId: string;
   let historyConversationId: string;
+  let webConversationId: string;
   let capturedMessages: ChatMessage[] = [];
   const rewriteMessages: ChatMessage[][] = [];
 
@@ -96,8 +97,14 @@ describe('Q&A exchange', () => {
     conversationId = stableConversationId(`feishu:chat:oc_qa:${EMPLOYEE_ID}`);
     greetingConversationId = stableConversationId(`feishu:chat:oc_greeting:${EMPLOYEE_ID}`);
     historyConversationId = stableConversationId(`feishu:chat:oc_history:${EMPLOYEE_ID}`);
+    webConversationId = stableConversationId(`web:session-web:${EMPLOYEE_ID}`);
 
-    const testConversationIds = [conversationId, greetingConversationId, historyConversationId];
+    const testConversationIds = [
+      conversationId,
+      greetingConversationId,
+      historyConversationId,
+      webConversationId,
+    ];
     await prisma.message.deleteMany({
       where: { conversationId: { in: testConversationIds } },
     });
@@ -233,7 +240,12 @@ describe('Q&A exchange', () => {
   });
 
   afterAll(async () => {
-    const testConversationIds = [conversationId, greetingConversationId, historyConversationId];
+    const testConversationIds = [
+      conversationId,
+      greetingConversationId,
+      historyConversationId,
+      webConversationId,
+    ];
     await prisma.message
       .deleteMany({ where: { conversationId: { in: testConversationIds } } })
       .catch(() => undefined);
@@ -322,6 +334,22 @@ describe('Q&A exchange', () => {
     } finally {
       searchSpy.mockRestore();
     }
+  });
+
+  it('persists a web conversation with the web channel', async () => {
+    const answer = await qa.answer({
+      unionId: UNION_ID,
+      channel: 'web',
+      conversationKey: 'session-web',
+      question: '年假有几天？',
+    });
+
+    expect(answer.references).toHaveLength(1);
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: webConversationId },
+    });
+    expect(conversation?.channel).toBe('web');
+    expect(conversation?.userId).toBe(EMPLOYEE_ID);
   });
 
   it('loads prior turns in chronological order for the rewrite prompt', async () => {

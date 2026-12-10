@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
   "parentCount": 13,
-  "childCount": 44,
+  "childCount": 45,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -126,8 +126,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
-      "contentLength": 3082,
-      "contentDigest": "5e328df7f34719648eaba59450375df83056112d11892c40509352dba2516c92",
+      "contentLength": 3262,
+      "contentDigest": "b88b2efde9bc5f234b68552ffa4b81db8b74b970ae0cb3e3238cdff095d7c25e",
       "children": [
         {
           "contentLength": 358,
@@ -170,8 +170,12 @@
           "contentDigest": "aa82b1d8de4ea893caa869d8a5c46c09631f4cc10922fe9c6fd7b4b95e3eac27"
         },
         {
-          "contentLength": 277,
-          "contentDigest": "a690fc80032840b71056f2b45e41ece647b4c3fc44cce466bcf24aa2255d4221"
+          "contentLength": 377,
+          "contentDigest": "d1330514334fe4d93db0983482936eb2d76d25302b523f0dd94f509e4eada9f3"
+        },
+        {
+          "contentLength": 155,
+          "contentDigest": "06f2ddb0887cf11fa546eb0d5428023976e5e02c5c332cc06e60564f874c02a5"
         }
       ]
     },
