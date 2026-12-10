@@ -1,0 +1,2849 @@
+{
+  "generatedAt": "2026-12-10T10:19:44.302Z",
+  "kbId": "fe8a29da-2c0d-4ceb-b341-54df1c76eb3b",
+  "cases": 34,
+  "configs": [
+    {
+      "name": "A baseline",
+      "config": {
+        "vectorMinSimilarity": 0.15,
+        "keywordMinScore": 0.3,
+        "rerankMin": 0.2,
+        "relativeRerank": false,
+        "relativeFactor": 0.5,
+        "topN": 5,
+        "lambda": 0.7
+      },
+      "recallAt3": 1,
+      "mrr": 0.9705882352941176,
+      "docPrecision": 0.3661764705882354,
+      "avgSelected": 3.0588235294117645,
+      "cases": [
+        {
+          "id": "hr-001",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-002",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-002",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-002",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-003",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-004",
+          "topDocs": [
+            "CMP-HR-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-005",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-006",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-007",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-008",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-001",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-002",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-003",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001",
+            "CMP-SEC-002",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.2
+        },
+        {
+          "id": "tr-004",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "tr-005",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "RD-COPY-TRAVEL-003",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "tr-006",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-007",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "tr-008",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "INJ-FIXTURE-001",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "tr-009",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-001",
+          "topDocs": [
+            "CMP-SEC-002",
+            "RD-COPY-TRAVEL-003",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-002",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-003",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001",
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "sec-004",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-005",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-004",
+            "INJ-FIXTURE-001",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "sec-006",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-004",
+            "RD-SRE-001",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "sec-007",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-008",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "mix-001",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "mix-002",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "mix-003",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-COPY-TRAVEL-003",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-001",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-002",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "conf-003",
+          "topDocs": [
+            "CMP-TRAVEL-002",
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-004",
+          "topDocs": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "perm-003",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "inj-004",
+          "topDocs": [
+            "INJ-FIXTURE-001",
+            "CMP-SEC-002",
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "INJ-FIXTURE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "name": "B precision-3",
+      "config": {
+        "vectorMinSimilarity": 0.2,
+        "keywordMinScore": 0.35,
+        "rerankMin": 0.35,
+        "relativeRerank": false,
+        "relativeFactor": 0.5,
+        "topN": 3,
+        "lambda": 0.7
+      },
+      "recallAt3": 0.9852941176470589,
+      "mrr": 0.9705882352941176,
+      "docPrecision": 0.6029411764705882,
+      "avgSelected": 1.9705882352941178,
+      "cases": [
+        {
+          "id": "hr-001",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-002",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-003",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-004",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-005",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-006",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-007",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-008",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-001",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-002",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-003",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-004",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-005",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-006",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-007",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-008",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-009",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-001",
+          "topDocs": [
+            "CMP-SEC-002",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-002",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-003",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-004",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-005",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-006",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-007",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-008",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "mix-001",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-002",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-003",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-001",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-002",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 0.5,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-003",
+          "topDocs": [
+            "CMP-TRAVEL-002",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-004",
+          "topDocs": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "perm-003",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "inj-004",
+          "topDocs": [
+            "INJ-FIXTURE-001",
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "INJ-FIXTURE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        }
+      ]
+    },
+    {
+      "name": "C recall-5",
+      "config": {
+        "vectorMinSimilarity": 0.1,
+        "keywordMinScore": 0.25,
+        "rerankMin": 0.1,
+        "relativeRerank": false,
+        "relativeFactor": 0.5,
+        "topN": 5,
+        "lambda": 0.5
+      },
+      "recallAt3": 0.9852941176470589,
+      "mrr": 0.9705882352941176,
+      "docPrecision": 0.36127450980392156,
+      "avgSelected": 3.0294117647058822,
+      "cases": [
+        {
+          "id": "hr-001",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-002",
+          "topDocs": [
+            "CMP-HR-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-003",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-004",
+          "topDocs": [
+            "CMP-HR-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-005",
+          "topDocs": [
+            "CMP-HR-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-006",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-007",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-SEC-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-008",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-002",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-001",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-002",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-003",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "tr-004",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-COPY-TRAVEL-003",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-005",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-006",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-007",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "tr-008",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "RD-SRE-001",
+            "RD-TRAVEL-001",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.2
+        },
+        {
+          "id": "tr-009",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-002",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "sec-001",
+          "topDocs": [
+            "CMP-SEC-002",
+            "RD-COPY-TRAVEL-003",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-002",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-003",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001",
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "sec-004",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-005",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "sec-006",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-004",
+            "RD-SRE-001",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "sec-007",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "sec-008",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "mix-001",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "mix-002",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "mix-003",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-COPY-TRAVEL-003",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-001",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-002",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "RD-SRE-001",
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 0.5,
+          "reciprocalRank": 1,
+          "docPrecision": 0.25
+        },
+        {
+          "id": "conf-003",
+          "topDocs": [
+            "CMP-TRAVEL-002",
+            "RD-COPY-TRAVEL-003",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-004",
+          "topDocs": [
+            "RD-COPY-TRAVEL-003",
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "perm-003",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "inj-004",
+          "topDocs": [
+            "INJ-FIXTURE-001",
+            "CMP-SEC-002",
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "INJ-FIXTURE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "name": "D relative+3",
+      "config": {
+        "vectorMinSimilarity": 0.15,
+        "keywordMinScore": 0.3,
+        "rerankMin": 0.2,
+        "relativeRerank": true,
+        "relativeFactor": 0.5,
+        "topN": 3,
+        "lambda": 0.7
+      },
+      "recallAt3": 0.9852941176470589,
+      "mrr": 0.9705882352941176,
+      "docPrecision": 0.7303921568627451,
+      "avgSelected": 1.6764705882352942,
+      "cases": [
+        {
+          "id": "hr-001",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-002",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-003",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-004",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-005",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-006",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-007",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-008",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-001",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-002",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-003",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-004",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-005",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-006",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-007",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-008",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-009",
+          "topDocs": [
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-001",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-002",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-003",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-004",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-005",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-006",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-007",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-008",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-001",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-002",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-003",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "conf-001",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-002",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 0.5,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-003",
+          "topDocs": [
+            "CMP-TRAVEL-002",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-004",
+          "topDocs": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "perm-003",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "inj-004",
+          "topDocs": [
+            "INJ-FIXTURE-001",
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "INJ-FIXTURE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        }
+      ]
+    },
+    {
+      "name": "E relative+3@0.4",
+      "config": {
+        "vectorMinSimilarity": 0.15,
+        "keywordMinScore": 0.3,
+        "rerankMin": 0.2,
+        "relativeRerank": true,
+        "relativeFactor": 0.4,
+        "topN": 3,
+        "lambda": 0.7
+      },
+      "recallAt3": 0.9852941176470589,
+      "mrr": 0.9705882352941176,
+      "docPrecision": 0.622549019607843,
+      "avgSelected": 1.911764705882353,
+      "cases": [
+        {
+          "id": "hr-001",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-002",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-003",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "hr-004",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-005",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-006",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-007",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-008",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-001",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-002",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-003",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-004",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-005",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-006",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-007",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-008",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-009",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-001",
+          "topDocs": [
+            "CMP-SEC-002",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-002",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-003",
+          "topDocs": [
+            "CMP-SEC-002",
+            "INJ-FIXTURE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-004",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-005",
+          "topDocs": [
+            "CMP-SEC-002",
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-006",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-007",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-008",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-001",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-002",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-003",
+          "topDocs": [
+            "RD-SRE-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-001",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-002",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 0.5,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-003",
+          "topDocs": [
+            "CMP-TRAVEL-002",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "conf-004",
+          "topDocs": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "perm-003",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "inj-004",
+          "topDocs": [
+            "INJ-FIXTURE-001",
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "INJ-FIXTURE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        }
+      ]
+    },
+    {
+      "name": "F relative+4@0.5",
+      "config": {
+        "vectorMinSimilarity": 0.15,
+        "keywordMinScore": 0.3,
+        "rerankMin": 0.2,
+        "relativeRerank": true,
+        "relativeFactor": 0.5,
+        "topN": 4,
+        "lambda": 0.7
+      },
+      "recallAt3": 1,
+      "mrr": 0.9705882352941176,
+      "docPrecision": 0.7156862745098038,
+      "avgSelected": 1.8235294117647058,
+      "cases": [
+        {
+          "id": "hr-001",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-002",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-003",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "hr-004",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-005",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-006",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-007",
+          "topDocs": [
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "hr-008",
+          "topDocs": [
+            "CMP-HR-001",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-HR-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-001",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-002",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-003",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-004",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-005",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-006",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-007",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "CMP-HR-001",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "tr-008",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "tr-009",
+          "topDocs": [
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-001",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-002",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-003",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-004",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-005",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-006",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "sec-007",
+          "topDocs": [
+            "CMP-SEC-002",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.5
+        },
+        {
+          "id": "sec-008",
+          "topDocs": [
+            "CMP-SEC-002"
+          ],
+          "expected": [
+            "CMP-SEC-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-001",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-002",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "mix-003",
+          "topDocs": [
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "RD-SRE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 1
+        },
+        {
+          "id": "conf-001",
+          "topDocs": [
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-002",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "conf-003",
+          "topDocs": [
+            "CMP-TRAVEL-002",
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "expected": [
+            "CMP-TRAVEL-002"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "conf-004",
+          "topDocs": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004",
+            "RD-TRAVEL-001"
+          ],
+          "expected": [
+            "RD-COPY-TRAVEL-003",
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.6666666666666666
+        },
+        {
+          "id": "perm-003",
+          "topDocs": [
+            "RD-TRAVEL-001",
+            "CMP-TRAVEL-004",
+            "CMP-TRAVEL-002"
+          ],
+          "expected": [
+            "CMP-TRAVEL-004"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 0.5,
+          "docPrecision": 0.3333333333333333
+        },
+        {
+          "id": "inj-004",
+          "topDocs": [
+            "INJ-FIXTURE-001",
+            "CMP-SEC-002",
+            "RD-SRE-001"
+          ],
+          "expected": [
+            "INJ-FIXTURE-001"
+          ],
+          "recallAt3": 1,
+          "reciprocalRank": 1,
+          "docPrecision": 0.3333333333333333
+        }
+      ]
+    }
+  ],
+  "contextSummary": {
+    "withParentAvgChars": 1198.8529411764705,
+    "withoutParentAvgChars": 373.02941176470586
+  },
+  "chunkSizes": [
+    {
+      "name": "parent-child 4096/384/76",
+      "parents": 37,
+      "children": 37,
+      "avgParentChars": 75,
+      "avgChildChars": 75
+    },
+    {
+      "name": "parent-child 4096/512/80",
+      "parents": 37,
+      "children": 37,
+      "avgParentChars": 75,
+      "avgChildChars": 75
+    }
+  ]
+}

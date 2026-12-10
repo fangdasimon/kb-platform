@@ -1,12 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
-import { MMR_TOP_N, mmrSelect, rankByComposite, type RankedCandidate } from './mmr';
+import { MMR_LAMBDA, MMR_TOP_N, mmrSelect, rankByComposite, type RankedCandidate } from './mmr';
 import type { RerankedSearchResult } from './rerank.service';
 import { RETRIEVAL_REPOSITORY, type RetrievalRepository } from './retrieval.repository';
 
 export interface MmrServiceOptions {
   topN?: number;
+  /** Diversity weight override for tuning experiments (T-032). */
+  lambda?: number;
 }
 
 /**
@@ -45,7 +47,10 @@ export class MmrService {
       );
     }
 
-    return mmrSelect(ranked, embeddings, { topN: options.topN ?? MMR_TOP_N });
+    return mmrSelect(ranked, embeddings, {
+      topN: options.topN ?? MMR_TOP_N,
+      lambda: options.lambda ?? MMR_LAMBDA,
+    });
   }
 }
 

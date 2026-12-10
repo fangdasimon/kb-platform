@@ -38,6 +38,7 @@
     "kb:upload": "node scripts/kb-upload.cjs",
     "eval:prepare": "pnpm build && node scripts/eval-prepare.cjs",
     "eval": "pnpm build && node scripts/eval.cjs",
+    "eval:tune": "pnpm build && node scripts/eval-tune.cjs",
     "eval:weknora": "node scripts/eval-weknora.cjs",
     "eval:weknora:prepare": "node scripts/eval-weknora-prepare.cjs",
     "migrate": "node scripts/dbmate.mjs up",

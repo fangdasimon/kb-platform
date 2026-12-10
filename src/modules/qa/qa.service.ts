@@ -21,7 +21,8 @@ import {
 
 const MAX_QUESTION_LENGTH = 1000;
 const RETRIEVAL_CANDIDATE_LIMIT = 10;
-const ANSWER_TOP_K = 5;
+const ANSWER_TOP_K = 4;
+const RERANK_QA_MIN_SCORE = 0.2;
 const HISTORY_LIMIT = 6;
 export const NO_ANSWER = '制度中没有找到相关规定。建议换个问法，或联系人力资源部确认。';
 export const GREETING_REPLY =
@@ -115,7 +116,11 @@ export class QaService {
         rendered = { answer: NO_ANSWER, references: [] };
         await onReferences([]);
       } else {
-        const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates);
+        const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates, {
+          topN: 10,
+          minScore: RERANK_QA_MIN_SCORE,
+          relativeFloor: true,
+        });
         const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
         const contexts = await this.context.expand(selected);
         const items = buildContextItems(contexts);
