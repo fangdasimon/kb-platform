@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ContextService } from './context.service';
 import type { RankedCandidate } from './mmr';
-import type { RetrievalRepository } from './retrieval.repository';
+import type { RetrievalRepository, RetrievalScope } from './retrieval.repository';
+
+const scope: RetrievalScope = {
+  aclGroupIds: ['00000000-0000-4000-8000-0000000000aa'],
+  maxClassification: 2,
+};
 
 function candidate(chunkId: string): RankedCandidate {
   return {
@@ -37,9 +42,9 @@ describe('ContextService', () => {
       { id: 'child', docId: 'doc-1', parentId: 'parent', chunkIndex: 1, content: 'hit-child' },
     ]);
 
-    const contexts = await service.expand([candidate('child')]);
+    const contexts = await service.expand([candidate('child')], scope);
 
-    expect(findDocumentChunks).toHaveBeenCalledWith(['doc-1']);
+    expect(findDocumentChunks).toHaveBeenCalledWith(['doc-1'], scope);
     expect(contexts[0]?.content).toBe('P'.repeat(400));
     expect(contexts[0]?.chunkId).toBe('child');
   });
@@ -47,7 +52,7 @@ describe('ContextService', () => {
   it('falls back to hit content when chunks cannot be loaded', async () => {
     const { service } = createService(new Error('db down'));
 
-    const contexts = await service.expand([candidate('child')]);
+    const contexts = await service.expand([candidate('child')], scope);
 
     expect(contexts).toHaveLength(1);
     expect(contexts[0]?.content).toBe('hit-child');
@@ -59,7 +64,7 @@ describe('ContextService', () => {
       { id: 'child', docId: 'doc-1', parentId: 'parent', chunkIndex: 1, content: 'hit-child' },
     ]);
 
-    const contexts = await service.expand([candidate('child')], { parentLookup: false });
+    const contexts = await service.expand([candidate('child')], scope, { parentLookup: false });
 
     expect(findDocumentChunks).not.toHaveBeenCalled();
     expect(contexts[0]?.content).toBe('hit-child');
@@ -68,7 +73,7 @@ describe('ContextService', () => {
   it('returns an empty list without querying for no candidates', async () => {
     const { service, findDocumentChunks } = createService([]);
 
-    await expect(service.expand([])).resolves.toEqual([]);
+    await expect(service.expand([], scope)).resolves.toEqual([]);
     expect(findDocumentChunks).not.toHaveBeenCalled();
   });
 });

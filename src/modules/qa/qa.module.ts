@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { AppConfigModule } from '../../config/app-config.module';
 import { PrismaModule } from '../../infrastructure/db/prisma.module';
 import { ChatModule } from '../../infrastructure/model/chat.module';
+import { AclModule } from '../acl/acl.module';
+import { AuthModule } from '../auth/auth.module';
 import { QueryModule } from '../query/query.module';
 import { RetrievalModule } from '../retrieval/retrieval.module';
 import { PrismaQaRepository } from './prisma-qa.repository';
@@ -13,7 +15,15 @@ import { QaStreamController } from './stream/qa-stream.controller';
 import { RedisQaEventStore } from './stream/redis-qa-event.store';
 
 @Module({
-  imports: [AppConfigModule, PrismaModule, ChatModule, QueryModule, RetrievalModule],
+  imports: [
+    AppConfigModule,
+    PrismaModule,
+    ChatModule,
+    QueryModule,
+    RetrievalModule,
+    AclModule,
+    AuthModule,
+  ],
   controllers: [QaStreamController],
   providers: [
     QaService,

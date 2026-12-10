@@ -135,6 +135,19 @@ async function main() {
       }
     }
 
+    // Tuning evaluates the whole KB, so the scope is the union of every
+    // document ACL and the highest classification in that KB. Production
+    // paths never build a scope this way.
+    const [scopeRow] = await prisma.$queryRaw`
+      SELECT array_agg(DISTINCT g) AS groups, max(e.classification) AS clearance
+      FROM embeddings e, unnest(e.acl_group_ids) g
+      WHERE e.kb_id = ${kbId}::uuid
+    `;
+    const evalScope = {
+      aclGroupIds: (scopeRow?.groups ?? []).map(String),
+      maxClassification: Number(scopeRow?.clearance ?? 2),
+    };
+
     const cases = readFileSync(resolve(args.cases), 'utf8')
       .split('\n')
       .filter((line) => line.trim().length > 0)
@@ -150,7 +163,7 @@ async function main() {
 
       for (const item of cases) {
         const codes = await runWithRetry(async () => {
-          const fused = await retrieval.hybridSearch(item.question, kbId, 10, undefined, {
+          const fused = await retrieval.hybridSearch(item.question, kbId, 10, evalScope, {
             candidateLimit: config.candidateLimit,
             vectorMinSimilarity: config.vectorMinSimilarity,
             keywordMinScore: config.keywordMinScore,
@@ -169,8 +182,10 @@ async function main() {
           });
 
           if (config.name === 'A baseline') {
-            const withParent = await context.expand(selected);
-            const withoutParent = await context.expand(selected, { parentLookup: false });
+            const withParent = await context.expand(selected, evalScope);
+            const withoutParent = await context.expand(selected, evalScope, {
+              parentLookup: false,
+            });
             contextStats.withParent.push(
               withParent.reduce((total, source) => total + source.content.length, 0),
             );

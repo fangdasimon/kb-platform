@@ -7,6 +7,7 @@ import {
 } from '../../infrastructure/model/embedding-provider.port';
 import { type FusedSearchResult, fuseResults } from './fusion';
 import {
+  type DeniedDocumentMatch,
   type KeywordSearchResult,
   RETRIEVAL_REPOSITORY,
   type RetrievalRepository,
@@ -68,14 +69,13 @@ export class RetrievalService {
   }
 
   /**
-   * `scope` follows the same fail-open contract as `search` until T-035.
-   * `minScore` defaults to the SPEC baseline and is overridable for T-032 tuning.
+   * `minScore` defaults to the SPEC baseline and is overridable for tuning.
    */
   async searchKeyword(
     query: string,
     kbId: string,
-    limit = 3,
-    scope?: RetrievalScope,
+    limit: number,
+    scope: RetrievalScope,
     minScore = KEYWORD_MIN_SCORE,
   ): Promise<KeywordSearchResult[]> {
     assertSearchInput(query, kbId, limit);
@@ -95,16 +95,12 @@ export class RetrievalService {
     });
   }
 
-  /**
-   * `scope` is optional during P2 because organisation sync does not exist yet;
-   * omitting it disables ACL filtering (fail-open). T-035 must make it required
-   * once groups are available so new callers cannot bypass ACL by accident.
-   */
+  /** ACL scope is mandatory: there is no unscoped production search path. */
   async search(
     query: string,
     kbId: string,
-    limit = 3,
-    scope?: RetrievalScope,
+    limit: number,
+    scope: RetrievalScope,
   ): Promise<VectorSearchResult[]> {
     assertSearchInput(query, kbId, limit);
     assertScope(scope);
@@ -124,6 +120,31 @@ export class RetrievalService {
   }
 
   /**
+   * Metadata-only probe used to explain a denial when the scoped recall is
+   * empty (SPEC §3.7). It never returns content and never feeds generation.
+   */
+  async probeDeniedDocuments(
+    query: string,
+    kbId: string,
+    limit = 3,
+  ): Promise<DeniedDocumentMatch[]> {
+    assertSearchInput(query, kbId, limit);
+    const safeLimit = clampLimit(limit);
+    const embedding = await this.embedder.embed(query);
+    this.assertDimension(embedding);
+
+    return this.repository.probeDeniedDocuments({
+      query: query.trim(),
+      embedding,
+      dimension: this.config.embeddingDim,
+      kbId,
+      limit: safeLimit,
+      minSimilarity: VECTOR_MIN_SIMILARITY,
+      minScore: KEYWORD_MIN_SCORE,
+    });
+  }
+
+  /**
    * Runs vector and BM25 recall in parallel over the same scope, then fuses the
    * two ranked lists with RRF. The query embedding is computed once for both
    * recall paths; later rerank/MMR steps operate on text and stored vectors.
@@ -133,8 +154,8 @@ export class RetrievalService {
   async hybridSearch(
     query: string,
     kbId: string,
-    limit = 10,
-    scope?: RetrievalScope,
+    limit: number,
+    scope: RetrievalScope,
     options: HybridSearchOptions = {},
   ): Promise<FusedSearchResult[]> {
     assertSearchInput(query, kbId, limit);
@@ -202,10 +223,7 @@ function clampLimit(limit: number): number {
   return Math.min(Math.max(limit, 1), MAX_LIMIT);
 }
 
-function assertScope(scope: RetrievalScope | undefined): void {
-  if (!scope) {
-    return;
-  }
+function assertScope(scope: RetrievalScope): void {
   if (
     !Number.isInteger(scope.maxClassification) ||
     scope.maxClassification < 0 ||

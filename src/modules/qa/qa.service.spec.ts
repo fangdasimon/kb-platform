@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AppConfigService } from '../../config/app-config.service';
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
+import type { AclService } from '../acl/acl.service';
+import type { UserAccess } from '../acl/acl.types';
 import type { QueryService } from '../query/query.service';
 import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
 import type { ContextService } from '../retrieval/context.service';
@@ -14,13 +16,31 @@ import type { QaRepository } from './qa.repository';
 import {
   FOLLOW_UP_REPLY,
   GREETING_REPLY,
+  INACTIVE_EMPLOYEE_REPLY,
   NO_ANSWER,
   OUT_OF_SCOPE_REPLY,
   QaService,
-  UnknownEmployeeError,
 } from './qa.service';
 
 const config = { qaKbId: 'kb-1' } as unknown as AppConfigService;
+const TEST_GROUP = '00000000-0000-4000-8000-0000000000aa';
+
+const DEFAULT_ACCESS: UserAccess = {
+  employeeId: 'employee-1',
+  unionId: 'union-1',
+  name: 'Test User',
+  status: 'active',
+  departments: [],
+  groups: [
+    {
+      id: TEST_GROUP,
+      type: 'dept',
+      name: 'Test Dept',
+      classification: 1,
+    },
+  ],
+  clearance: 1,
+};
 
 const results: FusedSearchResult[] = [
   {
@@ -42,8 +62,9 @@ const DEFAULT_UNDERSTANDING: QueryUnderstanding = {
 
 function createService(
   options: {
-    employee?: { id: string } | null;
+    access?: UserAccess | null;
     results?: FusedSearchResult[];
+    denied?: { documentId: string; title: string }[];
     chat?: ChatProvider;
     understanding?: QueryUnderstanding;
     history?: QueryHistoryMessage[];
@@ -52,17 +73,24 @@ function createService(
     context?: ContextService;
   } = {},
 ) {
-  const employee = options.employee === undefined ? { id: 'employee-1' } : options.employee;
-  const findActiveEmployeeByUnionId = vi.fn().mockResolvedValue(employee);
+  const access = options.access === undefined ? DEFAULT_ACCESS : options.access;
+  const getUserAccessByUnionId = vi.fn().mockResolvedValue(access);
+  const acl = {
+    getUserAccessByUnionId,
+    toRetrievalScope: (value: UserAccess) => ({
+      aclGroupIds: value.groups.map((group) => group.id),
+      maxClassification: value.clearance,
+    }),
+  } as unknown as AclService;
   const findRecentMessages = vi.fn().mockResolvedValue(options.history ?? []);
   const saveExchange = vi.fn().mockResolvedValue(undefined);
   const repository: QaRepository = {
-    findActiveEmployeeByUnionId,
     findRecentMessages,
     saveExchange,
   };
   const search = vi.fn().mockResolvedValue(options.results ?? results);
-  const retrieval = { hybridSearch: search } as unknown as RetrievalService;
+  const probeDeniedDocuments = vi.fn().mockResolvedValue(options.denied ?? []);
+  const retrieval = { hybridSearch: search, probeDeniedDocuments } as unknown as RetrievalService;
   const chat: ChatProvider = options.chat ?? {
     complete: () => Promise.resolve('{}'),
     stream: () =>
@@ -112,10 +140,11 @@ function createService(
   const context = options.context ?? ({ expand } as unknown as ContextService);
 
   return {
-    service: new QaService(repository, retrieval, chat, query, rerank, mmr, context, config),
+    service: new QaService(repository, retrieval, chat, query, rerank, mmr, context, acl, config),
     repository,
     retrieval,
     search,
+    probeDeniedDocuments,
     mmrSelect,
     understand,
     rerank,
@@ -123,7 +152,7 @@ function createService(
     expand,
     saveExchange,
     findRecentMessages,
-    findActiveEmployeeByUnionId,
+    getUserAccessByUnionId,
   };
 }
 
@@ -144,7 +173,12 @@ describe('QaService', () => {
       },
     );
 
-    expect(search).toHaveBeenCalledWith('年假有几天？', 'kb-1', 10);
+    expect(search).toHaveBeenCalledWith(
+      '年假有几天？',
+      'kb-1',
+      10,
+      expect.objectContaining({ aclGroupIds: [TEST_GROUP], maxClassification: 1 }),
+    );
     expect(tokens).toEqual(['年假', ' 5 天。', '<ref id="c1"/>', '<ref id="c9"/>']);
     expect(answer.answer).toBe('年假 5 天。[1]\n\n参考资料：\n1. 《员工手册》');
     expect(answer.references).toEqual([
@@ -259,18 +293,69 @@ describe('QaService', () => {
     );
   });
 
-  it('rejects unknown or inactive employees before retrieval', async () => {
-    const { service, search } = createService({ employee: null });
+  it('returns a permission answer for unknown or inactive employees before retrieval', async () => {
+    const { service, search, saveExchange } = createService({ access: null });
 
-    await expect(
-      service.answer({
-        unionId: 'union-1',
-        channel: 'feishu',
-        conversationKey: 'oc-1',
-        question: '年假有几天？',
-      }),
-    ).rejects.toBeInstanceOf(UnknownEmployeeError);
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(answer).toEqual({ answer: INACTIVE_EMPLOYEE_REPLY, references: [] });
+    expect(answer.answer).toContain('权限');
     expect(search).not.toHaveBeenCalled();
+    expect(saveExchange).not.toHaveBeenCalled();
+  });
+
+  it('returns a permission answer when the only matching documents are denied', async () => {
+    const { service, search, probeDeniedDocuments, saveExchange } = createService({
+      results: [],
+      denied: [{ documentId: 'doc-rd', title: '代码评审规范' }],
+    });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '单次 PR 不超过多少行？',
+    });
+
+    expect(search).toHaveBeenCalled();
+    expect(probeDeniedDocuments).toHaveBeenCalled();
+    expect(answer.answer).toContain('权限');
+    expect(answer.answer).toContain('代码评审规范');
+    expect(answer.references).toEqual([]);
+    expect(saveExchange).toHaveBeenCalledWith(
+      expect.objectContaining({ answer: answer.answer, references: [] }),
+    );
+  });
+
+  it('skips retrieval and probes when the employee has no groups', async () => {
+    const access: UserAccess = {
+      ...DEFAULT_ACCESS,
+      employeeId: 'contractor-1',
+      unionId: 'contractor',
+      groups: [],
+      clearance: 0,
+    };
+    const { service, search, probeDeniedDocuments } = createService({
+      access,
+      results: [],
+      denied: [{ documentId: 'doc-rd', title: '生产数据规定' }],
+    });
+
+    const answer = await service.answer({
+      unionId: 'contractor',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '生产数据怎么脱敏？',
+    });
+
+    expect(search).not.toHaveBeenCalled();
+    expect(probeDeniedDocuments).toHaveBeenCalled();
+    expect(answer.answer).toContain('权限');
   });
 
   it('does not persist when the model fails', async () => {
@@ -437,7 +522,12 @@ describe('QaService', () => {
         question: '那这个呢？',
       });
 
-      expect(search).toHaveBeenCalledWith('年假规定', 'kb-1', 10);
+      expect(search).toHaveBeenCalledWith(
+        '年假规定',
+        'kb-1',
+        10,
+        expect.objectContaining({ maxClassification: 1 }),
+      );
     }
   });
 
@@ -623,7 +713,12 @@ describe('QaService', () => {
       question: '年假能休几天啊',
     });
 
-    expect(search).toHaveBeenCalledWith('员工带薪年假天数 制度', 'kb-1', 10);
+    expect(search).toHaveBeenCalledWith(
+      '员工带薪年假天数 制度',
+      'kb-1',
+      10,
+      expect.objectContaining({ maxClassification: 1 }),
+    );
     expect(captured[1]?.content).toContain('问题：年假能休几天啊');
   });
 });

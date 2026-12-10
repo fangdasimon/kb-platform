@@ -41,7 +41,7 @@ export interface VectorSearchInput {
   kbId: string;
   limit: number;
   minSimilarity: number;
-  scope?: RetrievalScope;
+  scope: RetrievalScope;
 }
 
 export interface KeywordSearchInput {
@@ -50,7 +50,22 @@ export interface KeywordSearchInput {
   dimension: number;
   limit: number;
   minScore: number;
-  scope?: RetrievalScope;
+  scope: RetrievalScope;
+}
+
+export interface DeniedDocumentMatch {
+  documentId: string;
+  title: string;
+}
+
+export interface DeniedProbeInput {
+  query: string;
+  embedding: number[];
+  dimension: number;
+  kbId: string;
+  limit: number;
+  minSimilarity: number;
+  minScore: number;
 }
 
 export interface KeywordSearchResult {
@@ -67,8 +82,13 @@ export interface RetrievalRepository {
   indexEmbedding(input: IndexEmbeddingInput): Promise<void>;
   searchByVector(input: VectorSearchInput): Promise<VectorSearchResult[]>;
   searchByKeyword(input: KeywordSearchInput): Promise<KeywordSearchResult[]>;
+  /**
+   * Unscoped metadata probe used only to explain a denial (SPEC §3.7). It
+   * returns document ids/titles, never content, and must not feed generation.
+   */
+  probeDeniedDocuments(input: DeniedProbeInput): Promise<DeniedDocumentMatch[]>;
   findEmbeddings(chunkIds: string[], dimension: number): Promise<Map<string, number[]>>;
-  findDocumentChunks(documentIds: string[]): Promise<ContextChunkRow[]>;
+  findDocumentChunks(documentIds: string[], scope: RetrievalScope): Promise<ContextChunkRow[]>;
   /** First parent chunk per document, used to read its status header. */
   findDocumentHeaders(documentIds: string[]): Promise<Map<string, string>>;
 }

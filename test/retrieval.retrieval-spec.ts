@@ -54,6 +54,9 @@ function fakeEmbedding(text: string): number[] {
   return vector;
 }
 
+const TEST_ACL_GROUP = '00000000-0000-4000-8000-0000000000f1';
+const defaultScope = { aclGroupIds: [TEST_ACL_GROUP], maxClassification: 2 };
+
 describe('Minimal retrieval', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
@@ -167,7 +170,7 @@ describe('Minimal retrieval', () => {
         title: 'T-009 document',
         sourceUri: 'test/t009-source',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         derivedFrom: [],
         status: 'completed',
       },
@@ -183,7 +186,7 @@ describe('Minimal retrieval', () => {
           kbId,
           chunkIndex,
           content,
-          aclGroupIds: [],
+          aclGroupIds: [TEST_ACL_GROUP],
           classification: 1,
         },
       });
@@ -195,7 +198,7 @@ describe('Minimal retrieval', () => {
         chunkId,
         kbId,
         content: ['first chunk', 'second chunk', 'third chunk'][index] ?? '',
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       });
     }
@@ -208,7 +211,7 @@ describe('Minimal retrieval', () => {
         kbId,
         chunkIndex: chunkIds.length,
         content: '员工每年享有带薪年假，需提前申请。',
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -216,7 +219,7 @@ describe('Minimal retrieval', () => {
       chunkId: chineseChunkId,
       kbId,
       content: '员工每年享有带薪年假，需提前申请。',
-      aclGroupIds: [],
+      aclGroupIds: [TEST_ACL_GROUP],
       classification: 1,
     });
 
@@ -228,7 +231,7 @@ describe('Minimal retrieval', () => {
         kbId,
         chunkIndex: chunkIds.length + 1,
         content: '年假、年假、年假、年假、年假、年假。',
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -236,7 +239,7 @@ describe('Minimal retrieval', () => {
       chunkId: highRelevanceChunkId,
       kbId,
       content: '年假、年假、年假、年假、年假、年假。',
-      aclGroupIds: [],
+      aclGroupIds: [TEST_ACL_GROUP],
       classification: 1,
     });
 
@@ -257,7 +260,7 @@ describe('Minimal retrieval', () => {
         title: 'T-009 other document',
         sourceUri: 'test/t009-other-source',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         derivedFrom: [],
         status: 'completed',
       },
@@ -269,7 +272,7 @@ describe('Minimal retrieval', () => {
         kbId: otherKbId,
         chunkIndex: 0,
         content: 'first chunk from another kb',
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -277,7 +280,7 @@ describe('Minimal retrieval', () => {
       chunkId: otherChunkId,
       kbId: otherKbId,
       content: 'first chunk from another kb',
-      aclGroupIds: [],
+      aclGroupIds: [TEST_ACL_GROUP],
       classification: 1,
     });
 
@@ -289,7 +292,7 @@ describe('Minimal retrieval', () => {
         kbId: otherKbId,
         chunkIndex: 1,
         content: '其他知识库的年假规定。',
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -297,7 +300,7 @@ describe('Minimal retrieval', () => {
       chunkId: otherChineseChunkId,
       kbId: otherKbId,
       content: '其他知识库的年假规定。',
-      aclGroupIds: [],
+      aclGroupIds: [TEST_ACL_GROUP],
       classification: 1,
     });
 
@@ -428,7 +431,7 @@ describe('Minimal retrieval', () => {
         title: 'Threshold boundary document',
         sourceUri: 'test/t023-boundary',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         derivedFrom: [],
         status: 'completed',
       },
@@ -444,7 +447,7 @@ describe('Minimal retrieval', () => {
           kbId,
           chunkIndex,
           content,
-          aclGroupIds: [],
+          aclGroupIds: [TEST_ACL_GROUP],
           classification: 1,
         },
       });
@@ -452,7 +455,7 @@ describe('Minimal retrieval', () => {
         chunkId,
         kbId,
         content,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       });
     }
@@ -467,7 +470,7 @@ describe('Minimal retrieval', () => {
         title: '编号检索文档',
         sourceUri: 'test/t024-code',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         derivedFrom: [],
         status: 'completed',
       },
@@ -479,7 +482,7 @@ describe('Minimal retrieval', () => {
         kbId,
         chunkIndex: 0,
         content: codeContent,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -487,7 +490,7 @@ describe('Minimal retrieval', () => {
       chunkId: codeChunkId,
       kbId,
       content: codeContent,
-      aclGroupIds: [],
+      aclGroupIds: [TEST_ACL_GROUP],
       classification: 1,
     });
 
@@ -502,7 +505,7 @@ describe('Minimal retrieval', () => {
         title: 'MMR 文档',
         sourceUri: 'test/t027-mmr',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         derivedFrom: [],
         status: 'completed',
       },
@@ -519,7 +522,7 @@ describe('Minimal retrieval', () => {
           kbId,
           chunkIndex,
           content,
-          aclGroupIds: [],
+          aclGroupIds: [TEST_ACL_GROUP],
           classification: 1,
         },
       });
@@ -527,7 +530,7 @@ describe('Minimal retrieval', () => {
         chunkId,
         kbId,
         content,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       });
     }
@@ -544,7 +547,7 @@ describe('Minimal retrieval', () => {
         title: '父块文档',
         sourceUri: 'test/t028-parent',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         derivedFrom: [],
         status: 'completed',
       },
@@ -557,7 +560,7 @@ describe('Minimal retrieval', () => {
         parentId: null,
         chunkIndex: 0,
         content: `父块完整内容 ${'P'.repeat(400)}`,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -569,7 +572,7 @@ describe('Minimal retrieval', () => {
         parentId: contextParentChunkId,
         chunkIndex: 1,
         content: 'child hit content',
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -577,7 +580,7 @@ describe('Minimal retrieval', () => {
       chunkId: contextChildChunkId,
       kbId,
       content: 'child hit content',
-      aclGroupIds: [],
+      aclGroupIds: [TEST_ACL_GROUP],
       classification: 1,
     });
 
@@ -589,7 +592,7 @@ describe('Minimal retrieval', () => {
         parentId: null,
         chunkIndex: 2,
         content: `第二父块内容 ${'Q'.repeat(400)}`,
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -601,7 +604,7 @@ describe('Minimal retrieval', () => {
         parentId: contextParent2ChunkId,
         chunkIndex: 3,
         content: 'second child hit content',
-        aclGroupIds: [],
+        aclGroupIds: [TEST_ACL_GROUP],
         classification: 1,
       },
     });
@@ -609,7 +612,7 @@ describe('Minimal retrieval', () => {
       chunkId: contextChild2ChunkId,
       kbId,
       content: 'second child hit content',
-      aclGroupIds: [],
+      aclGroupIds: [TEST_ACL_GROUP],
       classification: 1,
     });
   });
@@ -654,7 +657,7 @@ describe('Minimal retrieval', () => {
   });
 
   it('ranks Chinese BM25 hits by ParadeDB score and isolates the KB', async () => {
-    const results = await service.searchKeyword('年假', kbId, 3);
+    const results = await service.searchKeyword('年假', kbId, 3, defaultScope);
 
     expect(results.map((result) => result.chunkId)).toEqual([highRelevanceChunkId, chineseChunkId]);
     expect(results[0]?.score).toBeGreaterThan(results[1]?.score ?? 0);
@@ -664,22 +667,22 @@ describe('Minimal retrieval', () => {
     expect(results[0]?.content).toContain('年假');
     expect(results.map((result) => result.chunkId)).not.toContain(otherChineseChunkId);
 
-    const otherKbResults = await service.searchKeyword('年假', otherKbId, 3);
+    const otherKbResults = await service.searchKeyword('年假', otherKbId, 3, defaultScope);
     expect(otherKbResults.map((result) => result.chunkId)).toEqual([otherChineseChunkId]);
 
-    expect(await service.searchKeyword('不存在的词', kbId, 3)).toEqual([]);
+    expect(await service.searchKeyword('不存在的词', kbId, 3, defaultScope)).toEqual([]);
   });
 
   it('keeps English keyword search inside the requested KB', async () => {
-    const kbResults = await service.searchKeyword('first', kbId, 10);
+    const kbResults = await service.searchKeyword('first', kbId, 10, defaultScope);
     expect(kbResults.map((result) => result.chunkId)).not.toContain(otherChunkId);
 
-    const otherKbResults = await service.searchKeyword('first', otherKbId, 10);
+    const otherKbResults = await service.searchKeyword('first', otherKbId, 10, defaultScope);
     expect(otherKbResults.map((result) => result.chunkId)).toEqual([otherChunkId]);
   });
 
   it('returns only chunks above the similarity threshold in the requested KB', async () => {
-    const results = await service.search('first', kbId, 3);
+    const results = await service.search('first', kbId, 3, defaultScope);
 
     // The other two chunks are orthogonal to the query (similarity 0), so the
     // 0.15 threshold drops them instead of padding the list to topK.
@@ -690,7 +693,7 @@ describe('Minimal retrieval', () => {
     expect(results[0]?.similarity).toBeGreaterThan(0.99);
     expect(results.map((result) => result.chunkId)).not.toContain(otherChunkId);
 
-    const otherResults = await service.search('first', otherKbId, 3);
+    const otherResults = await service.search('first', otherKbId, 3, defaultScope);
     expect(otherResults[0]?.chunkId).toBe(otherChunkId);
   });
 
@@ -728,7 +731,7 @@ describe('Minimal retrieval', () => {
   });
 
   it('drops vector results below the similarity threshold', async () => {
-    const results = await service.search('orthogonal', kbId, 10);
+    const results = await service.search('orthogonal', kbId, 10, defaultScope);
 
     expect(results).toEqual([]);
   });
@@ -753,7 +756,7 @@ describe('Minimal retrieval', () => {
   });
 
   it('applies the threshold boundary between 0.14 and 0.16 similarity', async () => {
-    const results = await service.search('boundary', kbId, 10);
+    const results = await service.search('boundary', kbId, 10, defaultScope);
 
     expect(results.map((result) => result.chunkId)).toEqual([boundaryHighChunkId]);
     expect(results[0]?.similarity).toBeCloseTo(0.16, 2);
@@ -793,20 +796,20 @@ describe('Minimal retrieval', () => {
   });
 
   it('matches document codes and proper nouns by keyword', async () => {
-    const results = await service.searchKeyword('CMP-HR-001', kbId, 10);
+    const results = await service.searchKeyword('CMP-HR-001', kbId, 10, defaultScope);
 
     expect(results.map((result) => result.chunkId)).toContain(codeChunkId);
     expect(results[0]?.documentId).toBe(codeDocumentId);
   });
 
   it('filters keyword results by the requested score threshold', async () => {
-    const matches = await service.searchKeyword('年假', kbId, 10);
+    const matches = await service.searchKeyword('年假', kbId, 10, defaultScope);
     expect(matches.length).toBeGreaterThan(0);
 
     // The default 0.3 is asserted in the unit test; a threshold just above the
     // observed top score proves the SQL applies the cutoff to real matches.
     const topScore = matches[0]?.score ?? 0;
-    const filtered = await service.searchKeyword('年假', kbId, 10, undefined, topScore + 1);
+    const filtered = await service.searchKeyword('年假', kbId, 10, defaultScope, topScore + 1);
     expect(filtered).toEqual([]);
   });
 
@@ -829,7 +832,7 @@ describe('Minimal retrieval', () => {
   });
 
   it('fuses vector and keyword recall inside the requested KB', async () => {
-    const fused = await service.hybridSearch('年假', kbId, 5);
+    const fused = await service.hybridSearch('年假', kbId, 5, defaultScope);
 
     expect(fused.map((result) => result.chunkId)).toEqual(
       expect.arrayContaining([highRelevanceChunkId, chineseChunkId]),
@@ -872,19 +875,22 @@ describe('Minimal retrieval', () => {
   });
 
   it('replaces a child hit with its parent content', async () => {
-    const contexts = await contextService.expand([
-      {
-        chunkId: contextChildChunkId,
-        documentId: contextDocumentId,
-        documentTitle: '父块文档',
-        content: 'child hit content',
-        parentId: contextParentChunkId,
-        chunkIndex: 1,
-        rrfScore: 0.02,
-        rerankScore: 0.9,
-        compositeScore: 0.9,
-      },
-    ]);
+    const contexts = await contextService.expand(
+      [
+        {
+          chunkId: contextChildChunkId,
+          documentId: contextDocumentId,
+          documentTitle: '父块文档',
+          content: 'child hit content',
+          parentId: contextParentChunkId,
+          chunkIndex: 1,
+          rrfScore: 0.02,
+          rerankScore: 0.9,
+          compositeScore: 0.9,
+        },
+      ],
+      defaultScope,
+    );
 
     expect(contexts).toHaveLength(1);
     expect(contexts[0]?.chunkId).toBe(contextChildChunkId);
@@ -893,30 +899,33 @@ describe('Minimal retrieval', () => {
   });
 
   it('merges two adjacent parent sections in the stored chunk layout', async () => {
-    const contexts = await contextService.expand([
-      {
-        chunkId: contextChildChunkId,
-        documentId: contextDocumentId,
-        documentTitle: '父块文档',
-        content: 'child hit content',
-        parentId: contextParentChunkId,
-        chunkIndex: 1,
-        rrfScore: 0.02,
-        rerankScore: 0.9,
-        compositeScore: 0.9,
-      },
-      {
-        chunkId: contextChild2ChunkId,
-        documentId: contextDocumentId,
-        documentTitle: '父块文档',
-        content: 'second child hit content',
-        parentId: contextParent2ChunkId,
-        chunkIndex: 3,
-        rrfScore: 0.01,
-        rerankScore: 0.8,
-        compositeScore: 0.8,
-      },
-    ]);
+    const contexts = await contextService.expand(
+      [
+        {
+          chunkId: contextChildChunkId,
+          documentId: contextDocumentId,
+          documentTitle: '父块文档',
+          content: 'child hit content',
+          parentId: contextParentChunkId,
+          chunkIndex: 1,
+          rrfScore: 0.02,
+          rerankScore: 0.9,
+          compositeScore: 0.9,
+        },
+        {
+          chunkId: contextChild2ChunkId,
+          documentId: contextDocumentId,
+          documentTitle: '父块文档',
+          content: 'second child hit content',
+          parentId: contextParent2ChunkId,
+          chunkIndex: 3,
+          rrfScore: 0.01,
+          rerankScore: 0.8,
+          compositeScore: 0.8,
+        },
+      ],
+      defaultScope,
+    );
 
     expect(contexts).toHaveLength(1);
     expect(contexts[0]?.chunkIds).toEqual([contextChildChunkId, contextChild2ChunkId]);

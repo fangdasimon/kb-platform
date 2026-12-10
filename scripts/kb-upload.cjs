@@ -5,9 +5,13 @@
 const { readdirSync, readFileSync, statSync } = require('node:fs');
 const { extname, join, basename } = require('node:path');
 
+require('dotenv').config({ quiet: true });
+
 const SUPPORTED_EXTENSIONS = new Set(['.pdf', '.md', '.txt', '.docx']);
 const DEFAULT_API = 'http://127.0.0.1:3000';
 const DEFAULT_TIMEOUT_MS = 180_000;
+// Local/development identity; P3 requires an active employee for uploads.
+const UNION_ID = process.env.DEMO_UNION_ID || 'demo-union-001';
 
 function parseArgs(argv) {
   const args = { classification: 1, timeoutMs: DEFAULT_TIMEOUT_MS, api: DEFAULT_API };
@@ -30,6 +34,12 @@ function parseArgs(argv) {
       args.classification = Number(value);
     } else if (name === 'timeout') {
       args.timeoutMs = Number(value) * 1000;
+    } else if (name === 'acl-group') {
+      const groupIds = String(value)
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      args.aclGroupIds = [...(args.aclGroupIds ?? []), ...groupIds];
     } else {
       args[name] = value;
     }
@@ -41,8 +51,11 @@ function usage() {
   console.log(`Usage:
   pnpm kb:upload --kb <uuid> --dir <path> [--api http://127.0.0.1:3000] [--classification 0|1|2]
   pnpm kb:upload --kb <uuid> --file <path> [--title <title>]
+  [--acl-group <uuid>[,<uuid>...]]
 
-Files: .pdf .md .txt .docx. Duplicates are reported as skipped.`);
+Without --acl-group the API applies the KB default ACL (owner department
+subtree plus KB-bound groups) after T-036. Pass --acl-group to give imported
+documents an explicit ACL.`);
 }
 
 function listDocuments(target) {
@@ -66,12 +79,16 @@ async function uploadFile(api, kbId, file, options) {
   const headers = {
     'content-type': 'application/octet-stream',
     'x-kb-id': kbId,
+    'x-union-id': UNION_ID,
     'x-file-name': encodeURIComponent(basename(file)),
     'x-file-type': extname(file).replace('.', '').toLowerCase(),
     'x-classification': String(options.classification),
   };
   if (options.title) {
     headers['x-title'] = encodeURIComponent(options.title);
+  }
+  if (options.aclGroupIds?.length) {
+    headers['x-acl-group-ids'] = JSON.stringify(options.aclGroupIds);
   }
 
   const response = await fetch(`${api}/documents`, {
@@ -93,7 +110,9 @@ async function uploadFile(api, kbId, file, options) {
 async function waitForDocument(api, documentId, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const response = await fetch(`${api}/documents/${documentId}`);
+    const response = await fetch(`${api}/documents/${documentId}`, {
+      headers: { 'x-union-id': UNION_ID },
+    });
     if (!response.ok) {
       throw new Error(`status failed with HTTP ${response.status}`);
     }

@@ -24,9 +24,18 @@ export class RedisQaEventStore implements QaEventStore, OnModuleDestroy {
     });
   }
 
-  async register(messageId: string): Promise<void> {
+  async register(messageId: string, ownerEmployeeId: string): Promise<void> {
     await this.ensureConnected();
-    await this.redis.set(registeredKeyFor(messageId), '1', 'EX', QA_EVENT_TTL_SECONDS);
+    await this.redis
+      .multi()
+      .set(registeredKeyFor(messageId), '1', 'EX', QA_EVENT_TTL_SECONDS)
+      .set(ownerKeyFor(messageId), ownerEmployeeId, 'EX', QA_EVENT_TTL_SECONDS)
+      .exec();
+  }
+
+  async getOwner(messageId: string): Promise<string | null> {
+    await this.ensureConnected();
+    return this.redis.get(ownerKeyFor(messageId));
   }
 
   async exists(messageId: string): Promise<boolean> {
@@ -96,6 +105,10 @@ export function sequenceKeyFor(messageId: string): string {
 
 export function registeredKeyFor(messageId: string): string {
   return `qa:streams:${messageId}`;
+}
+
+export function ownerKeyFor(messageId: string): string {
+  return `qa:streams:${messageId}:owner`;
 }
 
 function parseEvent(raw: string): QaEvent | null {

@@ -15,8 +15,10 @@ import {
   RequestTimeoutException,
   UnprocessableEntityException,
   UnsupportedMediaTypeException,
+  UseGuards,
 } from '@nestjs/common';
 
+import { EmployeeAuthGuard } from '../auth/employee-auth.guard';
 import { DocumentStatusService } from './document-status.service';
 import { DocumentUploadService } from './document-upload.service';
 import { DocumentValidationError, MAX_DOCUMENT_SIZE_BYTES } from './document-validation';
@@ -27,6 +29,7 @@ const BODY_TIMEOUT_MS = 30_000;
 const OCTET_STREAM = 'application/octet-stream';
 
 @Controller('documents')
+@UseGuards(EmployeeAuthGuard)
 export class IngestController {
   constructor(
     private readonly uploadService: DocumentUploadService,

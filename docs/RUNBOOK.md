@@ -51,8 +51,9 @@ docker compose -f deploy/compose.yml up -d --build
 pnpm smoke
 
 # 4. 批量导入（CLI 调本地 API，worker 异步解析/分块/嵌入）
-pnpm kb:upload --kb "$QA_KB_ID" --dir ./docs
-# 单文件：pnpm kb:upload --kb "$QA_KB_ID" --file ./制度.pdf
+# seed 日志会打印 demo 的 acl_group；不带 --acl-group 时 T-036 起继承 KB 默认 ACL
+pnpm kb:upload --kb "$QA_KB_ID" --dir ./docs --acl-group "$DEMO_ACL_GROUP"
+# 单文件：pnpm kb:upload --kb "$QA_KB_ID" --file ./制度.pdf --acl-group "$DEMO_ACL_GROUP"
 
 # 5. 日志
 docker compose -f deploy/compose.yml logs -f api
@@ -77,26 +78,35 @@ docker compose -f deploy/compose.yml down
 - P0 的 `QA_KB_ID` 必须指向全员 demo 库；ACL/密级过滤在 P3 落地前不得指向真实业务库。
 - 入库由 `worker` 服务消费 BullMQ：状态按 pending → parsing → chunking → embedding → completed/failed 变化，`GET /documents/:id` 可查进度与 error_code。
 - T-020 之前导入的文档没有 `content_md5`，不参与去重；重新导入或单独回填后才生效。
-- 上传 HTTP 契约：`POST /documents` 使用 `application/octet-stream`，带 `x-kb-id` / `x-file-name`（URL 编码）/ `x-file-type` / `x-classification` 头，返回 `{documentId, taskId}`；`GET /documents/:id` 返回 `{status, progress, errorCode, errorMessage}`。错误统一 `{error:{code,message,document_id}}`。
-- P3 前上传/状态接口没有鉴权，只允许本地或可信网络调用；不要暴露到公网。
+- 上传 HTTP 契约：`POST /documents` 使用 `application/octet-stream`，带 `x-union-id` / `x-kb-id` / `x-file-name`（URL 编码）/ `x-file-type` / `x-classification` 头，返回 `{documentId, taskId}`；`GET /documents/:id` 返回 `{status, progress, errorCode, errorMessage}`。错误统一 `{error:{code,message,document_id}}`。
+- P3 起上传/状态接口要求 `x-union-id` 指向 active 员工；未知/离职返回 401/403。KB 管理权限校验在 T-036 接入。
 - `failed` 文档不会自动重试到成功：同 MD5 再传会返回 409，需先删除该文档或由管理员重新入队。
 
-### 2.2 网页 SSE（T-030，P3 前仅本地/内网）
+### 2.2 网页 SSE（本地/内网开发通道）
 
 ```bash
-# 发起：x-union-id 是 P3 前的临时身份；sessionId 由客户端生成并持久化
+# 发起：x-union-id 是本地/内网开发身份；sessionId 由客户端生成并持久化
 curl -N -X POST http://localhost:3000/qa/stream \
   -H 'content-type: application/json' -H 'x-union-id: demo-union-001' \
   -d '{"question":"年假有几天？","sessionId":"session-001"}'
 
-# 断线重放：Last-Event-ID 用最后收到的事件 id；只补发后续事件
-curl -N http://localhost:3000/qa/stream/<messageId> -H 'Last-Event-ID: 3'
+# 断线重放：必须是同一员工；Last-Event-ID 用最后收到的事件 id
+curl -N http://localhost:3000/qa/stream/<messageId> \
+  -H 'x-union-id: demo-union-001' -H 'Last-Event-ID: 3'
 ```
 
 - 事件顺序：`references` → `answer`（增量）→ `complete`；失败为 `error`。响应头 `x-message-id` 用于重放。
 - 事件写 Redis list（`qa:events:<messageId>`），TTL 30 分钟；客户端刷新后用 `Last-Event-ID` 重放，不重复生成。
 - Web 会话落库 `conversations.channel='web'`（迁移 `20261210140000_conversation_web_channel.sql`）。
-- P3 接入真实登录后移除 `x-union-id`；在此之前不要暴露公网。
+- `messageId` 不是 bearer：重放会校验 stream owner（Redis `qa:streams:<id>:owner`），换人重放返回 403；离职员工由鉴权层直接拒绝。
+- `x-union-id` 仍是开发通道身份，服务端会校验 active 员工并展开组织/ACL；飞书长连接是 v1 唯一真实身份来源，不要暴露公网。
+
+### 2.2.1 权限与拒绝（T-035）
+
+- 每次问答先解析 `x-union-id`/飞书 union_id → active 员工 → 组集合与用户密级；未知或离职不进入检索。
+- 向量/BM25/混合召回都带 `acl_group_ids && $groups` 与 `classification <= $clearance`，过滤在 SQL 内完成；上下文父块读取也带同一 scope。
+- 过滤后为空时，会做一次**仅标题**的无 ACL 探测，用于把拒绝说清楚（"该内容属于《X》，你暂无权限查看"）；探测结果不进入生成、不返回正文。
+- 飞书通道返回权限话术；HTTP SSE/上传接口由 `EmployeeAuthGuard` 返回 401/403。拒绝审计在 T-038 接入。
 
 ### 2.3 组织同步（T-034）
 
