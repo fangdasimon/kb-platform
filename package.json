@@ -37,6 +37,7 @@
     "test:queue": "vitest run --config vitest.queue.config.mts",
     "smoke": "pnpm build && node scripts/smoke.cjs",
     "kb:upload": "node scripts/kb-upload.cjs",
+    "org:sync": "pnpm build && node scripts/org-sync.cjs",
     "eval:prepare": "pnpm build && node scripts/eval-prepare.cjs",
     "eval": "pnpm build && node scripts/eval.cjs",
     "eval:tune": "pnpm build && node scripts/eval-tune.cjs",

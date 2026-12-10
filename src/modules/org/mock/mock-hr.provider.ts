@@ -79,6 +79,7 @@ export class MockHrProvider implements HrProvider {
       .sort((left, right) => left.revision - right.revision);
 
     return {
+      source: snapshot.source,
       revision: snapshot.revision,
       capturedAt: snapshot.capturedAt,
       departments: changes.flatMap((change) => change.departments),

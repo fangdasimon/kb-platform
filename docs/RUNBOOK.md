@@ -98,6 +98,36 @@ curl -N http://localhost:3000/qa/stream/<messageId> -H 'Last-Event-ID: 3'
 - Web 会话落库 `conversations.channel='web'`（迁移 `20261210140000_conversation_web_channel.sql`）。
 - P3 接入真实登录后移除 `x-union-id`；在此之前不要暴露公网。
 
+### 2.3 组织同步（T-034）
+
+- 数据源：`src/modules/org/mock/fixtures/org-fixture.json`（14 个部门 / 3 层、40 人、1 离职、2 项目组 + HRBP）。用 `HR_MOCK_FIXTURE_PATH` 指向自定义 JSON 可在不改镜像的情况下演练调岗/离职。
+- worker 启动时先做一次对账；之后每 `ORG_SYNC_INTERVAL_MS`（默认 60s）跑增量，每 `ORG_FULL_SYNC_INTERVAL_MS`（默认 300s）跑全量对账。`ORG_SYNC_ENABLED=false` 关闭。
+- 同步只管理 `source=hr-mock` 的部门/员工；demo/eval 员工（`source=demo` / `eval`）不会被置离职。
+- 手工触发一步：
+
+```bash
+pnpm org:sync -- --incremental   # 默认；无 cursor 时自动全量
+pnpm org:sync -- --full
+pnpm org:sync -- --reconcile     # 输出 drift；有 drift 自动全量修复
+```
+
+UC-4 演练（调岗 ≤5 分钟生效）：
+
+1. 改 fixture：把某员工的 `departments` 从 A 改为 B，并在 `changes` 追加一条 `revision` 更高的记录（`employees` 带该员工，`departments: []`）。
+2. 等 worker 下一个增量周期（≤60s），或手工跑 `pnpm org:sync -- --incremental`。
+3. 查库：`select e.union_id, d.path from employee_departments ed join employees e on e.id=ed.employee_id join departments d on d.id=ed.dept_id where e.union_id='...'` → 已是 B。
+
+UC-5 演练（离职）：
+
+1. 把员工从 fixture 的 `employees` 移除（或在 `changes` 里放进 `removedEmployeeUnionIds`）。
+2. 同步后该员工 `employees.status='left'`、`employee_departments` 清空、`acl_group_members` 中该员工的手工组行被删除。
+
+注意：
+
+- 增量只处理员工变更；部门树或手工组成员变化会升级为全量同步（日志含 `escalated to full`）。
+- cursor 存 Redis（`org:sync:cursor`）；Redis 丢失只会导致下一次全量，不会造成越权。
+- 对账会保留历史离职员工的 user 组与 `status=left` 行用于审计；只有“快照里没有但仍 active”的员工会被判为 drift。
+
 ---
 
 ## 3. 发布

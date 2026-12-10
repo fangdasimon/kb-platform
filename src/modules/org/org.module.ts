@@ -7,7 +7,9 @@ import { HR_PROVIDER } from './hr-provider.port';
 import { MockHrProvider } from './mock/mock-hr.provider';
 import { ORG_SYNC_REPOSITORY } from './org.repository';
 import { OrgSyncService } from './org-sync.service';
+import { ORG_SYNC_CURSOR } from './org-sync-cursor.port';
 import { PrismaOrgRepository } from './prisma-org.repository';
+import { RedisOrgSyncCursorStore } from './redis-org-sync-cursor.store';
 
 @Module({
   imports: [AppConfigModule, PrismaModule],
@@ -18,6 +20,7 @@ import { PrismaOrgRepository } from './prisma-org.repository';
       inject: [AppConfigService],
     },
     { provide: ORG_SYNC_REPOSITORY, useClass: PrismaOrgRepository },
+    { provide: ORG_SYNC_CURSOR, useClass: RedisOrgSyncCursorStore },
     OrgSyncService,
   ],
   exports: [OrgSyncService],
