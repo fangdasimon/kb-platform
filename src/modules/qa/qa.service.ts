@@ -5,6 +5,7 @@ import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/cha
 import { buildQaMessages } from '../../prompts/qa.prompt';
 import { QueryService } from '../query/query.service';
 import { type QueryIntent, RETRIEVAL_INTENTS } from '../query/query.types';
+import { MmrService } from '../retrieval/mmr.service';
 import { RerankService } from '../retrieval/rerank.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { type QaAnswer, renderAnswer } from './answer-renderer';
@@ -13,7 +14,7 @@ import { QA_REPOSITORY, type QaRepository, type SaveExchangeInput } from './qa.r
 
 const MAX_QUESTION_LENGTH = 1000;
 const RETRIEVAL_CANDIDATE_LIMIT = 10;
-const ANSWER_TOP_K = 3;
+const ANSWER_TOP_K = 5;
 const HISTORY_LIMIT = 6;
 export const NO_ANSWER = '制度中没有找到相关规定。建议换个问法，或联系人力资源部确认。';
 export const GREETING_REPLY =
@@ -54,6 +55,7 @@ export class QaService {
     @Inject(CHAT_PROVIDER) private readonly chat: ChatProvider,
     private readonly query: QueryService,
     private readonly rerank: RerankService,
+    private readonly mmr: MmrService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -98,8 +100,9 @@ export class QaService {
       if (candidates.length === 0) {
         rendered = { answer: NO_ANSWER, references: [] };
       } else {
-        const results = await this.rerank.rerank(understanding.rewriteQuery, candidates);
-        const sources = results.slice(0, ANSWER_TOP_K).map((result) => ({
+        const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates);
+        const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
+        const sources = selected.map((result) => ({
           chunkId: result.chunkId,
           documentId: result.documentId,
           documentTitle: result.documentTitle,

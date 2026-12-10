@@ -5,6 +5,8 @@ import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-
 import type { QueryService } from '../query/query.service';
 import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
 import type { FusedSearchResult } from '../retrieval/fusion';
+import type { RankedCandidate } from '../retrieval/mmr';
+import type { MmrService } from '../retrieval/mmr.service';
 import type { RerankService } from '../retrieval/rerank.service';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 import type { QaRepository } from './qa.repository';
@@ -43,6 +45,7 @@ function createService(
     understanding?: QueryUnderstanding;
     history?: QueryHistoryMessage[];
     rerank?: RerankService;
+    mmr?: MmrService;
   } = {},
 ) {
   const employee = options.employee === undefined ? { id: 'employee-1' } : options.employee;
@@ -79,14 +82,26 @@ function createService(
       ),
   );
   const rerank = options.rerank ?? ({ rerank: rerankCall } as unknown as RerankService);
+  const mmrSelect = vi.fn(
+    (candidates: FusedSearchResult[], mmrOptions?: { topN?: number }): Promise<RankedCandidate[]> =>
+      Promise.resolve(
+        candidates.slice(0, mmrOptions?.topN ?? candidates.length).map((candidate) => ({
+          ...candidate,
+          compositeScore: candidate.rrfScore,
+        })),
+      ),
+  );
+  const mmr = options.mmr ?? ({ select: mmrSelect } as unknown as MmrService);
 
   return {
-    service: new QaService(repository, retrieval, chat, query, rerank, config),
+    service: new QaService(repository, retrieval, chat, query, rerank, mmr, config),
     repository,
     retrieval,
     search,
+    mmrSelect,
     understand,
     rerank,
+    mmr,
     saveExchange,
     findRecentMessages,
     findActiveEmployeeByUnionId,
@@ -375,7 +390,7 @@ describe('QaService', () => {
     expect(understand).toHaveBeenCalledWith('那病假呢？', history);
   });
 
-  it('uses the reranked order for the prompt and references', async () => {
+  it('uses the MMR-selected order for the prompt and references', async () => {
     let captured: ChatMessage[] = [];
     const chat: ChatProvider = {
       complete: () => Promise.resolve('{}'),
@@ -404,16 +419,16 @@ describe('QaService', () => {
         rrfScore: 0.01,
       },
     ];
-    const rerank = {
-      rerank: (_query: string, candidates: FusedSearchResult[]) =>
+    const mmr = {
+      select: (candidates: FusedSearchResult[]) =>
         Promise.resolve(
-          [...candidates].reverse().map((candidate, index) => ({
+          [...candidates].reverse().map((candidate) => ({
             ...candidate,
-            rerankScore: 0.9 - index * 0.1,
+            compositeScore: candidate.rrfScore,
           })),
         ),
-    } as unknown as RerankService;
-    const { service } = createService({ results: twoResults, chat, rerank });
+    } as unknown as MmrService;
+    const { service } = createService({ results: twoResults, chat, mmr });
 
     const answer = await service.answer({
       unionId: 'union-1',
@@ -422,10 +437,45 @@ describe('QaService', () => {
       question: '年假有几天？',
     });
 
+    // Skipping MMR would leave the rerank order (员工手册 first) and fail here.
     expect(captured[1]?.content).toContain('[c1] 文档：第二份制度');
     expect(answer.answer).toContain('[1]');
     expect(answer.references[0]?.title).toBe('第二份制度');
-    expect(answer.references[0]?.similarity).toBe(0.9);
+    expect(answer.references[0]?.similarity).toBe(0.85);
+  });
+
+  it('passes the answer top-k to MMR and keeps only five sources', async () => {
+    let captured: ChatMessage[] = [];
+    const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
+      stream: (messages) => {
+        captured = messages;
+        return (async function* () {
+          await Promise.resolve();
+          yield '回答。';
+          yield '<ref id="c1"/>';
+        })();
+      },
+    };
+    const sixResults: FusedSearchResult[] = Array.from({ length: 6 }, (_, index) => ({
+      chunkId: `chunk-${index + 1}`,
+      documentId: `doc-${index + 1}`,
+      documentTitle: `制度 ${index + 1}`,
+      content: `内容 ${index + 1}`,
+      rrfScore: 0.06 - index * 0.01,
+    }));
+    const { service, mmrSelect } = createService({ results: sixResults, chat });
+
+    await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(mmrSelect).toHaveBeenCalledWith(expect.any(Array), { topN: 5 });
+    expect(captured[1]?.content).toContain('[c5] 文档：制度 5');
+    expect(captured[1]?.content).not.toContain('[c6]');
   });
 
   it('retrieves with the rewritten query and generates from the original question', async () => {

@@ -11,6 +11,8 @@ import {
   EMBEDDING_PROVIDER,
   type EmbeddingProvider,
 } from '../src/infrastructure/model/embedding-provider.port';
+import { MmrService } from '../src/modules/retrieval/mmr.service';
+import { PrismaRetrievalRepository } from '../src/modules/retrieval/prisma-retrieval.repository';
 import { RetrievalModule } from '../src/modules/retrieval/retrieval.module';
 import { RetrievalService } from '../src/modules/retrieval/retrieval.service';
 
@@ -37,6 +39,10 @@ function fakeEmbedding(text: string): number[] {
     vector[2] = 1;
   } else if (text.includes('alpha')) {
     vector[4] = 1;
+  } else if (text.includes('mmr-dup')) {
+    vector[12] = 1;
+  } else if (text.includes('mmr-distinct')) {
+    vector[13] = 1;
   } else if (text.includes('beta')) {
     vector[5] = 1;
   } else if (text.includes('orthogonal')) {
@@ -51,6 +57,7 @@ describe('Minimal retrieval', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let service: RetrievalService;
+  let mmrService: MmrService;
   let departmentId: string;
   let employeeId: string;
   let kbId: string;
@@ -78,6 +85,10 @@ describe('Minimal retrieval', () => {
   let boundaryDocumentId: string;
   let boundaryLowChunkId: string;
   let boundaryHighChunkId: string;
+  let mmrDocumentId: string;
+  let mmrDupAChunkId: string;
+  let mmrDupBChunkId: string;
+  let mmrDistinctChunkId: string;
   let codeDocumentId: string;
   let codeChunkId: string;
   const chunkIds: string[] = [];
@@ -98,6 +109,7 @@ describe('Minimal retrieval', () => {
 
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(RetrievalService);
+    mmrService = moduleRef.get(MmrService);
 
     departmentId = randomUUID();
     employeeId = randomUUID();
@@ -470,6 +482,47 @@ describe('Minimal retrieval', () => {
       aclGroupIds: [],
       classification: 1,
     });
+
+    mmrDocumentId = randomUUID();
+    mmrDupAChunkId = randomUUID();
+    mmrDupBChunkId = randomUUID();
+    mmrDistinctChunkId = randomUUID();
+    await prisma.document.create({
+      data: {
+        id: mmrDocumentId,
+        kbId,
+        title: 'MMR 文档',
+        sourceUri: 'test/t027-mmr',
+        classification: 1,
+        aclGroupIds: [],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
+    for (const [chunkId, chunkIndex, content] of [
+      [mmrDupAChunkId, 0, 'mmr-dup a'],
+      [mmrDupBChunkId, 1, 'mmr-dup b'],
+      [mmrDistinctChunkId, 2, 'mmr-distinct c'],
+    ] as const) {
+      await prisma.chunk.create({
+        data: {
+          id: chunkId,
+          docId: mmrDocumentId,
+          kbId,
+          chunkIndex,
+          content,
+          aclGroupIds: [],
+          classification: 1,
+        },
+      });
+      await service.indexChunk({
+        chunkId,
+        kbId,
+        content,
+        aclGroupIds: [],
+        classification: 1,
+      });
+    }
   });
 
   afterAll(async () => {
@@ -481,6 +534,7 @@ describe('Minimal retrieval', () => {
       downpushDocumentZId,
       boundaryDocumentId,
       codeDocumentId,
+      mmrDocumentId,
     ].filter((id) => id !== undefined);
 
     if (aclDocumentIds.length > 0) {
@@ -692,5 +746,37 @@ describe('Minimal retrieval', () => {
     );
     expect(fused.map((result) => result.chunkId)).not.toContain(otherChineseChunkId);
     expect(fused[0]?.rrfScore).toBeGreaterThan(0);
+  });
+
+  it('loads stored embeddings and lets MMR prefer a diverse candidate', async () => {
+    const repository = new PrismaRetrievalRepository(prisma);
+    const chunkIds = [mmrDupAChunkId, mmrDupBChunkId, mmrDistinctChunkId];
+    const embeddings = await repository.findEmbeddings(chunkIds, 1024);
+
+    expect(embeddings.size).toBe(3);
+    expect(embeddings.get(mmrDupAChunkId)).toHaveLength(1024);
+
+    const candidates = [
+      { chunkId: mmrDupAChunkId, rrfScore: 0.03, rerankScore: 0.9 },
+      { chunkId: mmrDupBChunkId, rrfScore: 0.02, rerankScore: 0.88 },
+      { chunkId: mmrDistinctChunkId, rrfScore: 0.01, rerankScore: 0.85 },
+    ].map(({ chunkId, rrfScore, rerankScore }) => ({
+      chunkId,
+      documentId: mmrDocumentId,
+      documentTitle: 'MMR 文档',
+      content: chunkId,
+      rrfScore,
+      rerankScore,
+    }));
+
+    const selected = await mmrService.select(candidates, { topN: 3 });
+
+    // Composite order is duplicate-a, duplicate-b, distinct. MMR must pull the
+    // distinct candidate ahead of the second near-duplicate.
+    expect(selected.map((candidate) => candidate.chunkId)).toEqual([
+      mmrDupAChunkId,
+      mmrDistinctChunkId,
+      mmrDupBChunkId,
+    ]);
   });
 });

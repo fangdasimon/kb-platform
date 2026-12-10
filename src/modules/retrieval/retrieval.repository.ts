@@ -55,4 +55,5 @@ export interface RetrievalRepository {
   indexEmbedding(input: IndexEmbeddingInput): Promise<void>;
   searchByVector(input: VectorSearchInput): Promise<VectorSearchResult[]>;
   searchByKeyword(input: KeywordSearchInput): Promise<KeywordSearchResult[]>;
+  findEmbeddings(chunkIds: string[], dimension: number): Promise<Map<string, number[]>>;
 }

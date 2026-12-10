@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
   "parentCount": 13,
-  "childCount": 42,
+  "childCount": 44,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -126,8 +126,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
-      "contentLength": 2855,
-      "contentDigest": "f97cbca45042b3d13efafea85664a075973bae45f747a6b7f871df6d82bc51a2",
+      "contentLength": 2980,
+      "contentDigest": "66d4dc914d17f5101455e3c7d94e908756c62d616907885ca643e7ffc83572b3",
       "children": [
         {
           "contentLength": 358,
@@ -162,8 +162,12 @@
           "contentDigest": "daabd35b06dfec2d44d42cac697898772e30fe9cccd76f7fdfe1a8fd70d8edcc"
         },
         {
-          "contentLength": 313,
-          "contentDigest": "33e7fbf46729c1417d36bc4aed73ab194c598a51f9dac42d7122ab7375aa0fd3"
+          "contentLength": 298,
+          "contentDigest": "0e4a86ecd8e45e2333a17cb593f24e6d7212d7da477d390af3282060e4a47787"
+        },
+        {
+          "contentLength": 215,
+          "contentDigest": "47cee39301e65a753121bdd778a427e581316643cd047eb4fc01f0cd0083160f"
         },
         {
           "contentLength": 277,
@@ -188,20 +192,24 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 9. AI 行为规格",
-      "contentLength": 911,
-      "contentDigest": "d1757caac024135982c59e68c58a706c080ccb5c2729161e1d02433bf1ab02b6",
+      "contentLength": 1010,
+      "contentDigest": "3c56d82dd06a5e4a593c4413cc5c7a2af68d0163a6587165d0712434ce4134c6",
       "children": [
         {
           "contentLength": 342,
           "contentDigest": "3b348f90f3181175347fe53d43e9dabe9b88428244830b50b1df98f9236b0a85"
         },
         {
-          "contentLength": 314,
-          "contentDigest": "3b7b98d6f4493d6acc0fc8e954b46900b27050bf8f40469771a5bf985154c4f2"
+          "contentLength": 245,
+          "contentDigest": "552f1bacae68d3af4cf5e11dd60dfc357b0fc7f6a43a926e8a9c143e5f3ac8e4"
         },
         {
-          "contentLength": 336,
-          "contentDigest": "5a85d6c185ca583a26dc1908a86628299231c1797fabea1a7616c0c24eb5a3de"
+          "contentLength": 181,
+          "contentDigest": "e4ecb5271bf1eacc6a9eb480508d56966f8efb05cde36412a16e8ed90dd873cb"
+        },
+        {
+          "contentLength": 282,
+          "contentDigest": "355d966577b7fc1b17425baf16f39eefb0c5a2e7e80b131d66982571b8356fa2"
         }
       ]
     },

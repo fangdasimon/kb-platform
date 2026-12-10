@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
-import { toVectorLiteral } from '../../infrastructure/db/vector';
+import { fromVectorLiteral, toVectorLiteral } from '../../infrastructure/db/vector';
 import type {
   IndexEmbeddingInput,
   KeywordSearchInput,
@@ -27,6 +27,11 @@ interface VectorRow {
   documentTitle: string;
   content: string;
   similarity: number | string;
+}
+
+interface EmbeddingRow {
+  chunkId: string;
+  embedding: string;
 }
 
 @Injectable()
@@ -143,6 +148,21 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       content: row.content,
       similarity: Number(row.similarity),
     }));
+  }
+
+  async findEmbeddings(chunkIds: string[], dimension: number): Promise<Map<string, number[]>> {
+    if (chunkIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.prisma.$queryRaw<EmbeddingRow[]>`
+      SELECT chunk_id AS "chunkId", embedding::text AS embedding
+      FROM embeddings
+      WHERE dimension = ${dimension}
+        AND chunk_id = ANY(${chunkIds}::uuid[])
+    `;
+
+    return new Map(rows.map((row) => [row.chunkId, fromVectorLiteral(row.embedding)] as const));
   }
 }
 
