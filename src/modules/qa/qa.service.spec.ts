@@ -308,6 +308,55 @@ describe('QaService', () => {
     ).rejects.toThrowError(/question is empty/);
   });
 
+  it('emits retrieved references before the first token', async () => {
+    const order: string[] = [];
+    let references: unknown[] = [];
+    const { service } = createService();
+
+    await service.answer(
+      {
+        unionId: 'union-1',
+        channel: 'web',
+        conversationKey: 'session-1',
+        question: '年假有几天？',
+      },
+      () => {
+        order.push('token');
+      },
+      (emitted) => {
+        order.push('references');
+        references = emitted;
+      },
+    );
+
+    expect(order[0]).toBe('references');
+    expect(references).toEqual([
+      expect.objectContaining({ chunkId: 'chunk-1', chunkIds: ['chunk-1'] }),
+    ]);
+  });
+
+  it('emits empty references for a greeting', async () => {
+    const emitted: unknown[] = [];
+    const { service } = createService({
+      understanding: { rewriteQuery: '你好', intent: 'greeting', keywords: [] },
+    });
+
+    await service.answer(
+      {
+        unionId: 'union-1',
+        channel: 'web',
+        conversationKey: 'session-1',
+        question: '你好',
+      },
+      () => undefined,
+      (references) => {
+        emitted.push(...references);
+      },
+    );
+
+    expect(emitted).toEqual([]);
+  });
+
   it('answers a greeting without retrieving or calling the model', async () => {
     const { service, search, saveExchange } = createService({
       understanding: { rewriteQuery: '你好', intent: 'greeting', keywords: [] },

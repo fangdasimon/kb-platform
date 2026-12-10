@@ -81,6 +81,23 @@ docker compose -f deploy/compose.yml down
 - P3 前上传/状态接口没有鉴权，只允许本地或可信网络调用；不要暴露到公网。
 - `failed` 文档不会自动重试到成功：同 MD5 再传会返回 409，需先删除该文档或由管理员重新入队。
 
+### 2.2 网页 SSE（T-030，P3 前仅本地/内网）
+
+```bash
+# 发起：x-union-id 是 P3 前的临时身份；sessionId 由客户端生成并持久化
+curl -N -X POST http://localhost:3000/qa/stream \
+  -H 'content-type: application/json' -H 'x-union-id: demo-union-001' \
+  -d '{"question":"年假有几天？","sessionId":"session-001"}'
+
+# 断线重放：Last-Event-ID 用最后收到的事件 id；只补发后续事件
+curl -N http://localhost:3000/qa/stream/<messageId> -H 'Last-Event-ID: 3'
+```
+
+- 事件顺序：`references` → `answer`（增量）→ `complete`；失败为 `error`。响应头 `x-message-id` 用于重放。
+- 事件写 Redis list（`qa:events:<messageId>`），TTL 30 分钟；客户端刷新后用 `Last-Event-ID` 重放，不重复生成。
+- Web 会话落库 `conversations.channel='web'`（迁移 `20261210140000_conversation_web_channel.sql`）。
+- P3 接入真实登录后移除 `x-union-id`；在此之前不要暴露公网。
+
 ---
 
 ## 3. 发布

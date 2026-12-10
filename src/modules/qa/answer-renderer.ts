@@ -28,7 +28,7 @@ export function renderAnswer(raw: string, items: readonly ContextItem[]): QaAnsw
     if (displayIndex === undefined) {
       displayIndex = references.length + 1;
       displayIndexes.set(alias, displayIndex);
-      references.push(toReference(item));
+      references.push(toQaReference(item));
     }
 
     return `[${displayIndex}]`;
@@ -42,7 +42,7 @@ export function renderAnswer(raw: string, items: readonly ContextItem[]): QaAnsw
 
   const cited = references.length > 0;
   if (!cited && answer.length > 0 && !answer.includes('制度中没有规定')) {
-    references.push(...items.map(toReference));
+    references.push(...toQaReferences(items));
   }
 
   if (references.length > 0) {
@@ -54,7 +54,7 @@ export function renderAnswer(raw: string, items: readonly ContextItem[]): QaAnsw
   return { answer, references };
 }
 
-function toReference(item: ContextItem): QaReference {
+export function toQaReference(item: ContextItem): QaReference {
   return {
     chunkId: item.chunkId,
     chunkIds: item.chunkIds,
@@ -62,4 +62,8 @@ function toReference(item: ContextItem): QaReference {
     title: item.documentTitle,
     similarity: item.similarity,
   };
+}
+
+export function toQaReferences(items: readonly ContextItem[]): QaReference[] {
+  return items.map(toQaReference);
 }

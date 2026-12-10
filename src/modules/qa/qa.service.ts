@@ -10,9 +10,14 @@ import { ContextService } from '../retrieval/context.service';
 import { MmrService } from '../retrieval/mmr.service';
 import { RerankService } from '../retrieval/rerank.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
-import { type QaAnswer, renderAnswer } from './answer-renderer';
+import { type QaAnswer, renderAnswer, toQaReferences } from './answer-renderer';
 import { stableConversationId } from './conversation-id';
-import { QA_REPOSITORY, type QaRepository, type SaveExchangeInput } from './qa.repository';
+import {
+  QA_REPOSITORY,
+  type QaReference,
+  type QaRepository,
+  type SaveExchangeInput,
+} from './qa.repository';
 
 const MAX_QUESTION_LENGTH = 1000;
 const RETRIEVAL_CANDIDATE_LIMIT = 10;
@@ -46,6 +51,7 @@ export interface QaRequest {
 }
 
 export type TokenListener = (token: string) => void | Promise<void>;
+export type ReferencesListener = (references: QaReference[]) => void | Promise<void>;
 
 @Injectable()
 export class QaService {
@@ -62,7 +68,11 @@ export class QaService {
     private readonly config: AppConfigService,
   ) {}
 
-  async answer(request: QaRequest, onToken: TokenListener = () => undefined): Promise<QaAnswer> {
+  async answer(
+    request: QaRequest,
+    onToken: TokenListener = () => undefined,
+    onReferences: ReferencesListener = () => undefined,
+  ): Promise<QaAnswer> {
     const question = request.question.trim();
 
     if (question.length === 0) {
@@ -93,6 +103,7 @@ export class QaService {
         answer: NON_RETRIEVAL_REPLIES[understanding.intent] ?? GREETING_REPLY,
         references: [],
       };
+      await onReferences([]);
     } else {
       const candidates = await this.retrieval.hybridSearch(
         understanding.rewriteQuery,
@@ -102,11 +113,13 @@ export class QaService {
 
       if (candidates.length === 0) {
         rendered = { answer: NO_ANSWER, references: [] };
+        await onReferences([]);
       } else {
         const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates);
         const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
         const contexts = await this.context.expand(selected);
         const items = buildContextItems(contexts);
+        await onReferences(toQaReferences(items));
         const messages = buildQaMessages(
           question,
           items.map((item) => ({
