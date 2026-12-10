@@ -31,9 +31,10 @@ export function compositeScore(input: CompositeScoreInput): number {
 
 export function rankByComposite(
   candidates: readonly RerankedSearchResult[],
-  sourceScore = 1,
+  sourceScore: number | ((candidate: RerankedSearchResult) => number) = 1,
 ): RankedCandidate[] {
   const maxRrfScore = Math.max(0, ...candidates.map((candidate) => candidate.rrfScore));
+  const resolveSourceScore = typeof sourceScore === 'function' ? sourceScore : () => sourceScore;
 
   return candidates
     .map((candidate) => ({
@@ -42,7 +43,7 @@ export function rankByComposite(
         rerankScore: candidate.rerankScore,
         rrfScore: candidate.rrfScore,
         maxRrfScore,
-        sourceScore,
+        sourceScore: resolveSourceScore(candidate),
       }),
     }))
     .sort(

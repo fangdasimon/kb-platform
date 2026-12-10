@@ -4,7 +4,7 @@ import { AppConfigService } from '../../config/app-config.service';
 import type { ChatCompletionOptions, ChatMessage, ChatProvider } from './chat-provider.port';
 
 const CHAT_TIMEOUT_MS = 60_000;
-const TEMPERATURE = 0.2;
+const TEMPERATURE = 0;
 const MAX_TOKENS = 1024;
 
 interface ChatCompletionChunk {

@@ -203,6 +203,24 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       ORDER BY doc_id, chunk_index
     `;
   }
+
+  async findDocumentHeaders(documentIds: string[]): Promise<Map<string, string>> {
+    if (documentIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.prisma.$queryRaw<{ docId: string; content: string }[]>`
+      SELECT DISTINCT ON (doc_id)
+        doc_id AS "docId",
+        content
+      FROM chunks
+      WHERE doc_id = ANY(${documentIds}::uuid[])
+        AND parent_id IS NULL
+      ORDER BY doc_id, chunk_index
+    `;
+
+    return new Map(rows.map((row) => [row.docId, row.content]));
+  }
 }
 
 /**

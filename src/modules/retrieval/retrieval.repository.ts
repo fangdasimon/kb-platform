@@ -69,4 +69,6 @@ export interface RetrievalRepository {
   searchByKeyword(input: KeywordSearchInput): Promise<KeywordSearchResult[]>;
   findEmbeddings(chunkIds: string[], dimension: number): Promise<Map<string, number[]>>;
   findDocumentChunks(documentIds: string[]): Promise<ContextChunkRow[]>;
+  /** First parent chunk per document, used to read its status header. */
+  findDocumentHeaders(documentIds: string[]): Promise<Map<string, string>>;
 }

@@ -20,16 +20,21 @@ function candidate(chunkId: string, rrfScore: number, rerankScore: number): Rera
   };
 }
 
-function createService(embeddings: Map<string, number[]> | Error): {
+function createService(
+  embeddings: Map<string, number[]> | Error,
+  headers: Map<string, string> = new Map(),
+): {
   service: MmrService;
   findEmbeddings: ReturnType<typeof vi.fn>;
+  findDocumentHeaders: ReturnType<typeof vi.fn>;
 } {
   const findEmbeddings = vi.fn(() =>
     embeddings instanceof Error ? Promise.reject(embeddings) : Promise.resolve(embeddings),
   );
-  const repository = { findEmbeddings } as unknown as RetrievalRepository;
+  const findDocumentHeaders = vi.fn(() => Promise.resolve(headers));
+  const repository = { findEmbeddings, findDocumentHeaders } as unknown as RetrievalRepository;
 
-  return { service: new MmrService(repository, config), findEmbeddings };
+  return { service: new MmrService(repository, config), findEmbeddings, findDocumentHeaders };
 }
 
 describe('MmrService', () => {
@@ -85,5 +90,43 @@ describe('MmrService', () => {
       { topN: 3, lambda: 0.5 },
     );
     expect(mixed.map((result) => result.chunkId)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('keeps only the best chunk per document before MMR', async () => {
+    const sameDocA = { ...candidate('a1', 0.01, 0.95), documentId: 'doc-shared' };
+    const sameDocB = { ...candidate('a2', 0.01, 0.9), documentId: 'doc-shared' };
+    const { service } = createService(
+      new Map([
+        ['a1', [1, 0, 0]],
+        ['a2', [1, 0, 0]],
+        ['b', [0, 1, 0]],
+      ]),
+    );
+
+    const selected = await service.select([sameDocA, sameDocB, candidate('b', 0.01, 0.8)], {
+      topN: 3,
+    });
+
+    expect(selected.map((result) => result.chunkId)).toEqual(['a1', 'b']);
+  });
+
+  it('prefers a current document over a near-equal archived one', async () => {
+    const archived = { ...candidate('archived', 0.02, 0.9), documentId: 'doc-archived' };
+    const current = { ...candidate('current', 0.02, 0.9), documentId: 'doc-current' };
+    const { service, findDocumentHeaders } = createService(
+      new Map([
+        ['archived', [1, 0, 0]],
+        ['current', [1, 0, 0]],
+      ]),
+      new Map([
+        ['doc-archived', '| 文档状态 | 已废止 |'],
+        ['doc-current', '| 文档状态 | 现行有效 |'],
+      ]),
+    );
+
+    const selected = await service.select([archived, current], { topN: 2, lambda: 1 });
+
+    expect(findDocumentHeaders).toHaveBeenCalledWith(['doc-archived', 'doc-current']);
+    expect(selected.map((result) => result.chunkId)).toEqual(['current', 'archived']);
   });
 });

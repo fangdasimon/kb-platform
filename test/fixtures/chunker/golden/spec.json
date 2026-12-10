@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
   "parentCount": 13,
-  "childCount": 45,
+  "childCount": 46,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -126,8 +126,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
-      "contentLength": 3296,
-      "contentDigest": "a448d5a8a8dcdf2fa7efaf85ec095a75c160223c2d896c7a3ece9269e44bdb83",
+      "contentLength": 3375,
+      "contentDigest": "96ebfb60a0c4b3a9501ffbe40aa9c75cbdd5a1802a8e939a62e9791a8b9445be",
       "children": [
         {
           "contentLength": 358,
@@ -166,12 +166,16 @@
           "contentDigest": "1488ad80cc996f9f8d1bf21a7a920e605081a79c40c0e600cafaf3a3dc0652c2"
         },
         {
-          "contentLength": 325,
-          "contentDigest": "88864848570f540652a32062ca05b87376e5a912568e5bdc67d990c257aad4ee"
+          "contentLength": 237,
+          "contentDigest": "f820628d963f561ab854898be7d8a1510819ba6bd7a352b830da97dea9d8ccab"
         },
         {
-          "contentLength": 377,
-          "contentDigest": "d1330514334fe4d93db0983482936eb2d76d25302b523f0dd94f509e4eada9f3"
+          "contentLength": 344,
+          "contentDigest": "397f8800acdc7e9453ccdbe91023580428f35e0b80be51ae908e22dac49318b7"
+        },
+        {
+          "contentLength": 325,
+          "contentDigest": "ce29cfaf7b2bccab7a532bc78cec599d07c3fa3577be67f299d38e7f7d124e6b"
         },
         {
           "contentLength": 155,
@@ -196,35 +200,35 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 9. AI 行为规格",
-      "contentLength": 1010,
-      "contentDigest": "3c56d82dd06a5e4a593c4413cc5c7a2af68d0163a6587165d0712434ce4134c6",
+      "contentLength": 1089,
+      "contentDigest": "8f4b169a4a063a24e5628c3f0da84a58d3978350772c1237f6b0bf99165ddd6c",
       "children": [
         {
           "contentLength": 342,
           "contentDigest": "3b348f90f3181175347fe53d43e9dabe9b88428244830b50b1df98f9236b0a85"
         },
         {
-          "contentLength": 245,
-          "contentDigest": "552f1bacae68d3af4cf5e11dd60dfc357b0fc7f6a43a926e8a9c143e5f3ac8e4"
+          "contentLength": 326,
+          "contentDigest": "a49b14bba6028a53cbea2153f4f95f1a5da9c2ddd5ff76a70c82b684bd04463f"
         },
         {
           "contentLength": 181,
           "contentDigest": "e4ecb5271bf1eacc6a9eb480508d56966f8efb05cde36412a16e8ed90dd873cb"
         },
         {
-          "contentLength": 282,
-          "contentDigest": "355d966577b7fc1b17425baf16f39eefb0c5a2e7e80b131d66982571b8356fa2"
+          "contentLength": 280,
+          "contentDigest": "4053712e436dc489e31bd36a97081743cf6c3adb71c18d32b477e7a8eac9d04b"
         }
       ]
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 10. 评测",
-      "contentLength": 645,
-      "contentDigest": "6b4ea3c69ef959460080b19ac987ccc636e187b44f1546b4d9ef91e6abb74bf8",
+      "contentLength": 771,
+      "contentDigest": "90f561b989e31170e7dcb54deb9449895f310e91403f12faf66aada321392f64",
       "children": [
         {
-          "contentLength": 215,
-          "contentDigest": "028dda2e5fa9772f63198afb0aec6d37eb3ca0122a4e77a9e53cc36b823ce254"
+          "contentLength": 341,
+          "contentDigest": "94b4021b0e29be32932d4a2b0a800b1f0c2949e613de0da1b2da801ef49b54ef"
         },
         {
           "contentLength": 247,

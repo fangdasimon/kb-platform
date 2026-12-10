@@ -838,7 +838,7 @@ describe('Minimal retrieval', () => {
     expect(fused[0]?.rrfScore).toBeGreaterThan(0);
   });
 
-  it('loads stored embeddings and lets MMR prefer a diverse candidate', async () => {
+  it('dedupes same-document chunks and keeps a diverse document', async () => {
     const repository = new PrismaRetrievalRepository(prisma);
     const chunkIds = [mmrDupAChunkId, mmrDupBChunkId, mmrDistinctChunkId];
     const embeddings = await repository.findEmbeddings(chunkIds, 1024);
@@ -852,7 +852,7 @@ describe('Minimal retrieval', () => {
       { chunkId: mmrDistinctChunkId, rrfScore: 0.01, rerankScore: 0.85 },
     ].map(({ chunkId, rrfScore, rerankScore }) => ({
       chunkId,
-      documentId: mmrDocumentId,
+      documentId: chunkId === mmrDistinctChunkId ? contextDocumentId : mmrDocumentId,
       documentTitle: 'MMR 文档',
       content: chunkId,
       parentId: null,
@@ -863,12 +863,11 @@ describe('Minimal retrieval', () => {
 
     const selected = await mmrService.select(candidates, { topN: 3 });
 
-    // Composite order is duplicate-a, duplicate-b, distinct. MMR must pull the
-    // distinct candidate ahead of the second near-duplicate.
+    // Duplicate chunks share one document and collapse to the best one; the
+    // distinct document survives instead of being crowded out.
     expect(selected.map((candidate) => candidate.chunkId)).toEqual([
       mmrDupAChunkId,
       mmrDistinctChunkId,
-      mmrDupBChunkId,
     ]);
   });
 

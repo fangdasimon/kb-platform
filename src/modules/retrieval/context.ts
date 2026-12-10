@@ -2,6 +2,7 @@ import type { ContextChunkRow } from './retrieval.repository';
 
 export const SHORT_CONTEXT_THRESHOLD = 350;
 export const EXPANDED_CONTEXT_TARGET = 850;
+export const WHOLE_DOCUMENT_CONTEXT_LENGTH = 4096;
 const MAX_MERGED_CONTEXT_LENGTH = 8192;
 
 export interface ContextCandidate {
@@ -52,9 +53,10 @@ export function buildContexts(
   const rowsByDocument = groupRowsByDocument(chunks);
   const groups = groupCandidates(candidates, rowsById);
   const merged = mergeByDocumentSpan([...groups.values()], rowsByDocument);
-  const consumed = new Set(merged.flatMap((group) => group.rows.map((row) => row.id)));
+  const scoped = includeWholeShortDocuments(merged, rowsByDocument);
+  const consumed = new Set(scoped.flatMap((group) => group.rows.map((row) => row.id)));
 
-  return merged
+  return scoped
     .map((group) => expandGroup(group, rowsByDocument.get(group.documentId) ?? [], consumed))
     .sort((left, right) => left.order - right.order)
     .map((group) => toContextSource(group));
@@ -187,6 +189,45 @@ function lastChildIndex(parentIndex: number, rows: readonly ContextChunkRow[]): 
     }
   }
   return end;
+}
+
+/**
+ * Short documents are kept whole. A question often needs facts from several
+ * sections (a definition and a rule), while document-level MMR deliberately
+ * keeps only one hit per document. Long documents stay section-scoped so four
+ * contexts still fit the answer budget.
+ */
+function includeWholeShortDocuments(
+  groups: readonly ContextGroup[],
+  rowsByDocument: ReadonlyMap<string, readonly ContextChunkRow[]>,
+): ContextGroup[] {
+  const groupsByDocument = new Map<string, ContextGroup[]>();
+  for (const group of groups) {
+    const documentGroups = groupsByDocument.get(group.documentId) ?? [];
+    documentGroups.push(group);
+    groupsByDocument.set(group.documentId, documentGroups);
+  }
+
+  const scoped: ContextGroup[] = [];
+  for (const [documentId, documentGroups] of groupsByDocument) {
+    const parents = (rowsByDocument.get(documentId) ?? []).filter((row) => row.parentId === null);
+    const parentLength = parents.reduce((total, row) => total + row.content.length, 0);
+    if (parents.length === 0 || parentLength > WHOLE_DOCUMENT_CONTEXT_LENGTH) {
+      scoped.push(...documentGroups);
+      continue;
+    }
+
+    scoped.push({
+      documentId,
+      documentTitle: documentGroups[0]?.documentTitle ?? '',
+      rows: [...parents].sort((left, right) => left.chunkIndex - right.chunkIndex),
+      chunkIds: [...new Set(documentGroups.flatMap((group) => group.chunkIds))],
+      similarity: Math.max(...documentGroups.map((group) => group.similarity)),
+      order: Math.min(...documentGroups.map((group) => group.order)),
+    });
+  }
+
+  return scoped;
 }
 
 function expandGroup(
