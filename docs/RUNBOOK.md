@@ -51,8 +51,9 @@ docker compose -f deploy/compose.yml up -d --build
 pnpm smoke
 
 # 4. 批量导入（CLI 调本地 API，worker 异步解析/分块/嵌入）
-pnpm kb:upload --kb "$QA_KB_ID" --dir ./docs
-# 单文件：pnpm kb:upload --kb "$QA_KB_ID" --file ./制度.pdf
+# seed 日志会打印 demo 的 acl_group；不带 --acl-group 时 T-036 起继承 KB 默认 ACL
+pnpm kb:upload --kb "$QA_KB_ID" --dir ./docs --acl-group "$DEMO_ACL_GROUP"
+# 单文件：pnpm kb:upload --kb "$QA_KB_ID" --file ./制度.pdf --acl-group "$DEMO_ACL_GROUP"
 
 # 5. 日志
 docker compose -f deploy/compose.yml logs -f api

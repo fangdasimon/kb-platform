@@ -115,6 +115,22 @@ async function main() {
           update: { name: '演示部门', syncedAt: new Date() },
         });
 
+        const ensureRefGroup = async (type, refId, name) => {
+          const existing = await tx.aclGroup.findFirst({
+            where: { type, refId },
+            select: { id: true },
+          });
+          if (existing) {
+            return existing;
+          }
+          return tx.aclGroup.create({
+            data: { type, refId, name, classification: 1 },
+            select: { id: true },
+          });
+        };
+        await ensureRefGroup('dept', DEPT_ID, '演示部门');
+        const subtreeGroup = await ensureRefGroup('dept_subtree', DEPT_ID, '演示部门（含子部门）');
+
         const demoEmployee = await tx.employee.upsert({
           where: { id: EMPLOYEE_ID },
           create: {
@@ -134,6 +150,40 @@ async function main() {
             status: 'active',
             syncedAt: new Date(),
           },
+        });
+
+        await tx.employeeDepartment.upsert({
+          where: { employeeId_deptId: { employeeId: demoEmployee.id, deptId: DEPT_ID } },
+          create: { employeeId: demoEmployee.id, deptId: DEPT_ID, isPrimary: true },
+          update: { isPrimary: true },
+        });
+
+        // The demo employee is also the platform admin so the upload CLI
+        // works out of the box after T-036.
+        let platformGroup = await tx.aclGroup.findFirst({
+          where: { type: 'group', refId: null, name: '平台管理员' },
+          select: { id: true },
+        });
+        if (!platformGroup) {
+          platformGroup = await tx.aclGroup.create({
+            data: { type: 'group', refId: null, name: '平台管理员', classification: 1 },
+            select: { id: true },
+          });
+        }
+        await tx.aclGroupMember.upsert({
+          where: {
+            groupId_subjectType_subjectId: {
+              groupId: platformGroup.id,
+              subjectType: 'employee',
+              subjectId: demoEmployee.id,
+            },
+          },
+          create: {
+            groupId: platformGroup.id,
+            subjectType: 'employee',
+            subjectId: demoEmployee.id,
+          },
+          update: {},
         });
 
         const kbName = `演示知识库（${KB_ID.slice(-8)}）`;
@@ -158,7 +208,7 @@ async function main() {
             title: '员工手册（演示）',
             sourceUri: 'demo/employee-handbook.md',
             classification: 1,
-            aclGroupIds: [],
+            aclGroupIds: [subtreeGroup.id],
             derivedFrom: [],
             status: 'completed',
           },
@@ -167,7 +217,7 @@ async function main() {
             title: '员工手册（演示）',
             sourceUri: 'demo/employee-handbook.md',
             classification: 1,
-            aclGroupIds: [],
+            aclGroupIds: [subtreeGroup.id],
             status: 'completed',
           },
         });
@@ -181,7 +231,7 @@ async function main() {
               kbId: KB_ID,
               chunkIndex: index,
               content: chunk.content,
-              aclGroupIds: [],
+              aclGroupIds: [subtreeGroup.id],
               classification: 1,
             },
           });
@@ -193,19 +243,19 @@ async function main() {
               ${DIMENSION},
               ${chunk.vector}::halfvec,
               ${chunk.content},
-              ${[]}::uuid[],
+              ${[subtreeGroup.id]}::uuid[],
               1
             )
           `;
         }
 
-        return demoEmployee;
+        return { employee: demoEmployee, subtreeGroupId: subtreeGroup.id };
       },
       { timeout: 15_000 },
     );
 
     console.log(
-      `seeded kb=${KB_ID} union=${UNION_ID} employee=${employee.id} document=${DOCUMENT_ID} chunks=${chunks.length}`,
+      `seeded kb=${KB_ID} union=${UNION_ID} employee=${employee.employee.id} acl_group=${employee.subtreeGroupId} document=${DOCUMENT_ID} chunks=${chunks.length}`,
     );
   } finally {
     await prisma.$disconnect();

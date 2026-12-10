@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 12,
-  "childCount": 37,
+  "childCount": 38,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -46,32 +46,36 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 3745,
-      "contentDigest": "b9daac3128fbe9e7bdea850de11b89e8d67fa64ba4a5f3862e2fc7e14f075edc",
+      "contentLength": 3872,
+      "contentDigest": "50d7c582ad8631cab98c4c729d6ebf175ad63ee2a3ec149a8754bb84f07b96d1",
       "children": [
         {
           "contentLength": 245,
           "contentDigest": "f412c53e3c7d1d408b69af64ea513f49c73e4112939e4637c3bc33800cb0ddc9"
         },
         {
-          "contentLength": 350,
-          "contentDigest": "c5bc23fa8eca99cbcf317eda94ab52f4541a36c8c4978da86f527c18e2902af2"
+          "contentLength": 320,
+          "contentDigest": "c2ada7695d4eefbdd11edee455418ade1bdd2f41da5b40964561e8da9f5487fb"
         },
         {
-          "contentLength": 301,
-          "contentDigest": "050bbcb9a2942389b1cd8347c12b2b2c07a2929a8d4ffce463ad1e5c7a1cf1b9"
+          "contentLength": 304,
+          "contentDigest": "6f1f293ae740bf00aabe272b20508d79e22550b97b5e38b36a73c488cc44937d"
         },
         {
-          "contentLength": 370,
-          "contentDigest": "39697db6a282526f07118c0c99f787a64add6443436761b0c13771fc28f88f30"
+          "contentLength": 383,
+          "contentDigest": "45955bca8d23b88c47d82362148ae8fa60bef22b2f15ab485702a4656f37cd53"
         },
         {
-          "contentLength": 334,
-          "contentDigest": "a7903ce45e4fdae5017c89b2060fcd6b589ed792100d239190ef2b9f722b36f7"
+          "contentLength": 345,
+          "contentDigest": "a89e2e638b87116347f67a752cafada913515ecf465350898599f3b180c979a8"
         },
         {
-          "contentLength": 245,
-          "contentDigest": "8bcbec2f484e2dfbf2ce40be0132e2e8cbaac819287c5f067e95cc1b9aa5d56a"
+          "contentLength": 373,
+          "contentDigest": "7659cd13ce64401f7a4eb79cd7f9947fe9f55b0d18952caed6bb0c8181701e4c"
+        },
+        {
+          "contentLength": 126,
+          "contentDigest": "8ed6db6e6995a4f7de821d251fe627d4309585bde388657bf83ca01a586f9aa0"
         },
         {
           "contentLength": 342,

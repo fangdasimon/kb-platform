@@ -34,6 +34,12 @@ function parseArgs(argv) {
       args.classification = Number(value);
     } else if (name === 'timeout') {
       args.timeoutMs = Number(value) * 1000;
+    } else if (name === 'acl-group') {
+      const groupIds = String(value)
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      args.aclGroupIds = [...(args.aclGroupIds ?? []), ...groupIds];
     } else {
       args[name] = value;
     }
@@ -45,8 +51,11 @@ function usage() {
   console.log(`Usage:
   pnpm kb:upload --kb <uuid> --dir <path> [--api http://127.0.0.1:3000] [--classification 0|1|2]
   pnpm kb:upload --kb <uuid> --file <path> [--title <title>]
+  [--acl-group <uuid>[,<uuid>...]]
 
-Files: .pdf .md .txt .docx. Duplicates are reported as skipped.`);
+Without --acl-group the API applies the KB default ACL (owner department
+subtree plus KB-bound groups) after T-036. Pass --acl-group to give imported
+documents an explicit ACL.`);
 }
 
 function listDocuments(target) {
@@ -77,6 +86,9 @@ async function uploadFile(api, kbId, file, options) {
   };
   if (options.title) {
     headers['x-title'] = encodeURIComponent(options.title);
+  }
+  if (options.aclGroupIds?.length) {
+    headers['x-acl-group-ids'] = JSON.stringify(options.aclGroupIds);
   }
 
   const response = await fetch(`${api}/documents`, {
