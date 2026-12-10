@@ -78,21 +78,13 @@ export class RetrievalService {
     scope?: RetrievalScope,
     minScore = KEYWORD_MIN_SCORE,
   ): Promise<KeywordSearchResult[]> {
-    if (query.trim().length === 0) {
-      throw new Error('query is empty');
-    }
-    if (kbId.trim().length === 0) {
-      throw new Error('kbId is required');
-    }
-    if (!Number.isInteger(limit)) {
-      throw new Error('limit must be an integer');
-    }
+    assertSearchInput(query, kbId, limit);
     if (!Number.isFinite(minScore) || minScore < 0) {
       throw new Error('minScore must be a non-negative number');
     }
     assertScope(scope);
 
-    const safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
+    const safeLimit = clampLimit(limit);
     return this.repository.searchByKeyword({
       query: query.trim(),
       kbId,
@@ -114,18 +106,10 @@ export class RetrievalService {
     limit = 3,
     scope?: RetrievalScope,
   ): Promise<VectorSearchResult[]> {
-    if (query.trim().length === 0) {
-      throw new Error('query is empty');
-    }
-    if (kbId.trim().length === 0) {
-      throw new Error('kbId is required');
-    }
-    if (!Number.isInteger(limit)) {
-      throw new Error('limit must be an integer');
-    }
+    assertSearchInput(query, kbId, limit);
     assertScope(scope);
 
-    const safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
+    const safeLimit = clampLimit(limit);
     const embedding = await this.embedder.embed(query);
     this.assertDimension(embedding);
 
@@ -153,15 +137,7 @@ export class RetrievalService {
     scope?: RetrievalScope,
     options: HybridSearchOptions = {},
   ): Promise<FusedSearchResult[]> {
-    if (query.trim().length === 0) {
-      throw new Error('query is empty');
-    }
-    if (kbId.trim().length === 0) {
-      throw new Error('kbId is required');
-    }
-    if (!Number.isInteger(limit)) {
-      throw new Error('limit must be an integer');
-    }
+    assertSearchInput(query, kbId, limit);
     assertScope(scope);
 
     const candidateLimit = options.candidateLimit ?? HYBRID_CANDIDATE_LIMIT;
@@ -177,7 +153,7 @@ export class RetrievalService {
       throw new Error('keywordMinScore must be a non-negative number');
     }
 
-    const safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
+    const safeLimit = clampLimit(limit);
     const embedding = await this.embedder.embed(query);
     this.assertDimension(embedding);
 
@@ -208,6 +184,22 @@ export class RetrievalService {
       throw new Error('embedding dimension mismatch');
     }
   }
+}
+
+function assertSearchInput(query: string, kbId: string, limit: number): void {
+  if (query.trim().length === 0) {
+    throw new Error('query is empty');
+  }
+  if (kbId.trim().length === 0) {
+    throw new Error('kbId is required');
+  }
+  if (!Number.isInteger(limit)) {
+    throw new Error('limit must be an integer');
+  }
+}
+
+function clampLimit(limit: number): number {
+  return Math.min(Math.max(limit, 1), MAX_LIMIT);
 }
 
 function assertScope(scope: RetrievalScope | undefined): void {

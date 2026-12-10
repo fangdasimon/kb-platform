@@ -181,4 +181,54 @@ describe('buildContexts', () => {
 
     expect(contexts.map((context) => context.chunkId)).toEqual(['b', 'a']);
   });
+
+  it('includes every section of a short document, not just the hit section', () => {
+    const definition = `定义 ${'D'.repeat(500)}`;
+    const inventory = `盘点 ${'I'.repeat(500)}`;
+    const contexts = buildContexts(
+      [candidate('child-b')],
+      [
+        chunk('p0', 'doc-1', 0, definition),
+        chunk('child-a', 'doc-1', 1, definition, 'p0'),
+        chunk('p1', 'doc-1', 2, inventory),
+        chunk('child-b', 'doc-1', 3, inventory, 'p1'),
+      ],
+    );
+
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0]?.content).toContain('D'.repeat(500));
+    expect(contexts[0]?.content).toContain('I'.repeat(500));
+  });
+
+  it('collapses non-adjacent hits from one short document into one context', () => {
+    const contexts = buildContexts(
+      [candidate('child-a'), candidate('child-c')],
+      [
+        chunk('p0', 'doc-1', 0, `A${'a'.repeat(500)}`),
+        chunk('child-a', 'doc-1', 1, 'a', 'p0'),
+        chunk('p1', 'doc-1', 2, `B${'b'.repeat(500)}`),
+        chunk('child-b', 'doc-1', 3, 'b', 'p1'),
+        chunk('p2', 'doc-1', 4, `C${'c'.repeat(500)}`),
+        chunk('child-c', 'doc-1', 5, 'c', 'p2'),
+      ],
+    );
+
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0]?.chunkIds).toEqual(['child-a', 'child-c']);
+    expect(contexts[0]?.content).toContain('a'.repeat(500));
+    expect(contexts[0]?.content).toContain('c'.repeat(500));
+  });
+
+  it('keeps section scope for documents above the whole-document limit', () => {
+    const rows = Array.from({ length: 10 }, (_, index) =>
+      chunk(`p${index}`, 'doc-1', index * 2, `S${index}${'x'.repeat(600)}`),
+    );
+    rows.push(chunk('child', 'doc-1', 11, 'hit', 'p5'));
+
+    const contexts = buildContexts([candidate('child')], rows);
+
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0]?.content).toContain('S5');
+    expect(contexts[0]?.content).not.toContain('S0');
+  });
 });

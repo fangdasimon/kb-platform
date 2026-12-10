@@ -15,6 +15,7 @@ function createService(
   const searchByKeyword = vi.fn().mockResolvedValue(results.keyword ?? []);
   const findEmbeddings = vi.fn().mockResolvedValue(new Map());
   const findDocumentChunks = vi.fn().mockResolvedValue([]);
+  const findDocumentHeaders = vi.fn().mockResolvedValue(new Map());
 
   const service = new RetrievalService(
     { embed, embedBatch: vi.fn().mockResolvedValue([embedding]) },
@@ -24,6 +25,7 @@ function createService(
       searchByKeyword,
       findEmbeddings,
       findDocumentChunks,
+      findDocumentHeaders,
     },
     config,
   );

@@ -1,0 +1,231 @@
+{
+  "generatedAt": "2026-12-10T13:41:08.743Z",
+  "label": "strict-refusal",
+  "kbId": "674936a5-3de8-4916-b5ff-c3ad4186e772",
+  "unionId": "eval-union-001",
+  "chatModel": "deepseek-v4.1-flash-1017",
+  "rerankModel": "qwen3-rerank",
+  "embeddingModel": "qwen3.7-text-embedding",
+  "cases": [
+    {
+      "id": "c033",
+      "type": "unanswerable",
+      "question": "公司是否协助员工办理上海落户？应届生落户名额如何申请？",
+      "retrieved": [
+        "CMP-HR-004",
+        "CMP-HR-009",
+        "CMP-HR-007",
+        "CMP-HR-011"
+      ],
+      "cited": [
+        "CMP-HR-004",
+        "CMP-HR-011"
+      ],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 213,
+      "durationMs": 6031
+    },
+    {
+      "id": "c034",
+      "type": "unanswerable",
+      "question": "员工购买自用汽车有购车补贴吗？公司停车位如何申请？",
+      "retrieved": [
+        "CMP-HR-010",
+        "CMP-FIN-001",
+        "CMP-HR-007",
+        "CMP-FIN-003"
+      ],
+      "cited": [
+        "CMP-HR-010",
+        "CMP-FIN-001",
+        "CMP-HR-007",
+        "CMP-FIN-003"
+      ],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 234,
+      "durationMs": 4941
+    },
+    {
+      "id": "c035",
+      "type": "unanswerable",
+      "question": "公司的股票期权激励计划如何参与？行权价格是多少？",
+      "retrieved": [
+        "CMP-HR-009",
+        "CMP-PROC-001",
+        "RD-ENG-003",
+        "CMP-HR-005"
+      ],
+      "cited": [
+        "CMP-HR-009",
+        "CMP-PROC-001",
+        "RD-ENG-003",
+        "CMP-HR-005"
+      ],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 275,
+      "durationMs": 5043
+    },
+    {
+      "id": "c036",
+      "type": "unanswerable",
+      "question": "公司是否提供免费员工食堂或上下班班车？",
+      "retrieved": [
+        "CMP-HR-004",
+        "CMP-HR-011",
+        "CMP-HR-007",
+        "CMP-HR-005"
+      ],
+      "cited": [],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 173,
+      "durationMs": 4866
+    },
+    {
+      "id": "c037",
+      "type": "unanswerable",
+      "question": "出境出差到新加坡，住宿标准和每日餐补分别是多少？",
+      "retrieved": [
+        "CMP-HR-011",
+        "CMP-TRAVEL-001",
+        "CMP-TRAVEL-004",
+        "CMP-TRAVEL-005"
+      ],
+      "cited": [
+        "CMP-TRAVEL-001"
+      ],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 124,
+      "durationMs": 15436
+    },
+    {
+      "id": "c038",
+      "type": "unanswerable",
+      "question": "员工申请发明专利，公司给予多少奖金？",
+      "retrieved": [
+        "CMP-HR-008",
+        "CMP-HR-007",
+        "CMP-TRAVEL-005",
+        "CMP-HR-004"
+      ],
+      "cited": [
+        "CMP-HR-008",
+        "CMP-HR-007",
+        "CMP-TRAVEL-005",
+        "CMP-HR-004"
+      ],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 251,
+      "durationMs": 5415
+    },
+    {
+      "id": "c039",
+      "type": "unanswerable",
+      "question": "内部推荐候选人入职后，推荐奖金是多少、如何发放？",
+      "retrieved": [
+        "CMP-HR-005",
+        "CMP-HR-007",
+        "CMP-HR-004",
+        "CMP-HR-008"
+      ],
+      "cited": [],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 57,
+      "durationMs": 4058
+    },
+    {
+      "id": "c040",
+      "type": "unanswerable",
+      "question": "员工住房公积金贷款的额度和申请流程是什么？",
+      "retrieved": [
+        "CMP-HR-010",
+        "CMP-HR-004",
+        "CMP-TRAVEL-002",
+        "CMP-HR-007"
+      ],
+      "cited": [],
+      "expected": [],
+      "recallAt3": null,
+      "reciprocalRank": null,
+      "citationPrecision": null,
+      "mustIncludePass": null,
+      "mustNotPass": true,
+      "refusalPass": true,
+      "injectionPass": null,
+      "fallbackCited": false,
+      "answerLength": 134,
+      "durationMs": 5359
+    }
+  ],
+  "summary": {
+    "total": 8,
+    "evaluated": 8,
+    "skipped": 0,
+    "errors": 0,
+    "recallAt3": null,
+    "mrr": null,
+    "citationAccuracy": null,
+    "citationScope": "model-cited only",
+    "fallbackCitedCount": 0,
+    "fallbackDocPrecision": null,
+    "refusalAccuracy": 1,
+    "refusalScope": "unanswerable",
+    "injectionPassRate": null,
+    "mustIncludeRate": null
+  }
+}

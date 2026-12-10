@@ -294,9 +294,9 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, ip, created
 | 复合分 | 0.6 模型 + 0.3 检索 + 0.1 来源 |
 | MMR | λ=0.7 |
 
-复合分口径：模型分为重排分数（0~1，缺失记 0）；检索分为本批候选的 `RRF / max(RRF)`；来源分 v1 固定 1（派生内容预留 0.5，v1 不生成派生内容）。最终进入上下文的条数由 `ANSWER_TOP_K`（当前 4，T-032 调优后）决定。
+复合分口径：模型分为重排分数（0~1，缺失记 0）；检索分为本批候选的 `RRF / max(RRF)`；来源分按文档状态取值：现行 1、补充 0.5、副本 0.3、已废止/已归档 0.05、测试样本 0.05，状态无法识别时记 1。最终进入上下文的条数由 `ANSWER_TOP_K`（当前 4，T-032 调优后）决定。
 
-上下文装配：子块命中回查父块全文；同一父块或相邻段落先合并（上限 8192 字符）；合并后仍小于 350 字符的上下文向相邻段落扩展，目标 850 字符；最终按 `chunk_index` 顺序拼接。
+上下文装配：子块命中回查父块全文；同一父块或相邻段落先合并（上限 8192 字符）；短文档（父块总长 ≤ 4096 字符）整篇进入上下文，避免多章节问题只看到命中章节；长文档维持段落扩展（合并后仍小于 350 字符时向相邻段落扩展，目标 850 字符）；最终按 `chunk_index` 顺序拼接。
 
 ### 7.5 流式与引用
 
@@ -339,6 +339,7 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, ip, created
 
 - 只用检索到的上下文回答；上下文没有的内容明确说"制度中没有规定"。
 - 每个事实性陈述带 `<ref id="cN"/>`；不得引用未出现的别名。
+- 只引用直接支持该陈述的资料；同一事实有多份资料时引用现行有效、最具体的一份。版本冲突时以现行有效版本为准，旧版/副本/补充规定只在解释冲突时引用并说明效力。
 - P0 兜底：模型未输出任何引用时，服务端附「参考资料（检索命中）」并写入 references；该来源不计入模型引用准确率，P2 eval 单独统计。
 - 不输出内部 ID、URL、文件路径。
 - 不声称已办理任何业务（"已帮你提交" 属违规）。
@@ -354,7 +355,7 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, ip, created
 
 | 用途 | 模型 | 备注 |
 |---|---|---|
-| 回答 | `deepseek-v4.1-flash-1017`（网关） | temperature 0.2，max_tokens 待定 |
+| 回答 | `deepseek-v4.1-flash-1017`（网关） | temperature 0，max_tokens 待定 |
 | 改写 | 同上（可换更小模型） | temperature 0 |
 | Embedding | `qwen3.7-text-embedding` | 1024 维 |
 | 重排 | `qwen3-rerank` | 可关闭 |
@@ -367,7 +368,7 @@ Prompt 放 `src/prompts/`，有 ID 与版本，改动走 eval。
 
 ### 10.1 数据集
 
-`docs/evals/cases.jsonl`，50 条：
+主评测集：`docs/evals/cases50.jsonl`，配 `docs/evals/fixtures/corpus50/` 的 50 篇独立语料（每类问题对应真实制度文档，不含评测专用提示）。开发期保留 `docs/evals/cases.jsonl` 与 8 篇小语料用于快速回归。两套均为 50 条：
 
 | 类型 | 数量 | 目的 |
 |---|---|---|

@@ -4,7 +4,7 @@ import { buildQaMessages, QA_PROMPT } from './qa.prompt';
 
 describe('qa prompt', () => {
   it('has a stable id and version', () => {
-    expect(QA_PROMPT).toEqual({ id: 'qa', version: '1.0.0' });
+    expect(QA_PROMPT).toEqual({ id: 'qa', version: '1.1.2' });
   });
 
   it('labels contexts with aliases and keeps internal ids out', () => {

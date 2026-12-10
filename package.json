@@ -40,6 +40,7 @@
     "eval": "pnpm build && node scripts/eval.cjs",
     "eval:tune": "pnpm build && node scripts/eval-tune.cjs",
     "eval:weknora": "node scripts/eval-weknora.cjs",
+    "eval:weknora:answers": "node scripts/eval-weknora-answers.cjs",
     "eval:weknora:prepare": "node scripts/eval-weknora-prepare.cjs",
     "migrate": "node scripts/dbmate.mjs up",
     "migrate:status": "node scripts/dbmate.mjs status",

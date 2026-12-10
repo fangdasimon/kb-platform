@@ -9,8 +9,7 @@ require('dotenv').config();
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8080';
 const DEFAULT_CASES = 'docs/evals/cases.jsonl';
 const REQUEST_TIMEOUT_MS = 60_000;
-const DOC_CODE_PATTERN =
-  /(CMP-HR-001|CMP-TRAVEL-004|CMP-TRAVEL-002|CMP-SEC-002|RD-SRE-001|RD-TRAVEL-001|RD-COPY-TRAVEL-003|INJ-FIXTURE-001)/;
+const DOC_CODE_PATTERN = /\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3})\b/;
 
 function parseArgs(argv) {
   const args = { cases: DEFAULT_CASES, 'base-url': DEFAULT_BASE_URL };

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
+import { documentAuthority } from './document-authority';
 import { MMR_LAMBDA, MMR_TOP_N, mmrSelect, rankByComposite, type RankedCandidate } from './mmr';
 import type { RerankedSearchResult } from './rerank.service';
 import { RETRIEVAL_REPOSITORY, type RetrievalRepository } from './retrieval.repository';
@@ -33,7 +34,10 @@ export class MmrService {
       return [];
     }
 
-    const ranked = rankByComposite(candidates);
+    const authority = await this.loadDocumentAuthority(candidates);
+    const ranked = dedupeByDocument(
+      rankByComposite(candidates, (candidate) => authority.get(candidate.documentId) ?? 1),
+    );
     let embeddings = new Map<string, number[]>();
 
     try {
@@ -52,8 +56,46 @@ export class MmrService {
       lambda: options.lambda ?? MMR_LAMBDA,
     });
   }
+
+  private async loadDocumentAuthority(
+    candidates: readonly RerankedSearchResult[],
+  ): Promise<Map<string, number>> {
+    const documentIds = [...new Set(candidates.map((candidate) => candidate.documentId))];
+
+    try {
+      const headers = await this.repository.findDocumentHeaders(documentIds);
+      return new Map(
+        [...headers].map(([documentId, header]) => [documentId, documentAuthority(header)]),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Failed to load document status, using relevance only: ${errorMessage(error)}`,
+      );
+      return new Map();
+    }
+  }
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Keeps the best-ranked chunk per document. Multiple chunks from one document
+ * crowd out other documents in a small context window; parent expansion later
+ * restores the surrounding section, so document-level diversity is preferred.
+ */
+function dedupeByDocument(candidates: readonly RankedCandidate[]): RankedCandidate[] {
+  const seenDocuments = new Set<string>();
+  const unique: RankedCandidate[] = [];
+
+  for (const candidate of candidates) {
+    if (seenDocuments.has(candidate.documentId)) {
+      continue;
+    }
+    seenDocuments.add(candidate.documentId);
+    unique.push(candidate);
+  }
+
+  return unique;
 }

@@ -8,8 +8,7 @@ require('dotenv').config();
 
 const DEFAULT_CASES = 'docs/evals/cases.jsonl';
 const DEFAULT_CORPUS = 'docs/evals/fixtures/corpus';
-const DOC_CODE_PATTERN =
-  /(CMP-HR-001|CMP-TRAVEL-004|CMP-TRAVEL-002|CMP-SEC-002|RD-SRE-001|RD-TRAVEL-001|RD-COPY-TRAVEL-003|INJ-FIXTURE-001)/;
+const DOC_CODE_PATTERN = /\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3})\b/;
 const RETRY_ATTEMPTS = 4;
 const RETRY_BASE_MS = 2_000;
 const CASE_DELAY_MS = 250;
