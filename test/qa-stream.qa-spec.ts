@@ -6,11 +6,15 @@ import Redis from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppConfigModule } from '../src/config/app-config.module';
+import type { UserAccess } from '../src/modules/acl/acl.types';
+import { AuthService } from '../src/modules/auth/auth.service';
+import { EmployeeAuthGuard } from '../src/modules/auth/employee-auth.guard';
 import { QaService, UnknownEmployeeError } from '../src/modules/qa/qa.service';
 import { QA_EVENT_STORE, type QaEventStore } from '../src/modules/qa/stream/qa-event.types';
 import { QaStreamController } from '../src/modules/qa/stream/qa-stream.controller';
 import {
   eventsKeyFor,
+  ownerKeyFor,
   RedisQaEventStore,
   registeredKeyFor,
   sequenceKeyFor,
@@ -31,6 +35,18 @@ const REFERENCE = {
   title: '员工手册',
   similarity: 0.9,
 };
+
+function accessFor(unionId: string, employeeId: string): UserAccess {
+  return {
+    employeeId,
+    unionId,
+    name: employeeId,
+    status: 'active',
+    departments: [],
+    groups: [],
+    clearance: 0,
+  };
+}
 
 describe('Q&A SSE stream', () => {
   let moduleRef: TestingModule;
@@ -76,6 +92,20 @@ describe('Q&A SSE stream', () => {
       providers: [
         { provide: QA_EVENT_STORE, useClass: RedisQaEventStore },
         { provide: QaService, useValue: qa },
+        {
+          provide: AuthService,
+          useValue: {
+            resolve: (unionId: string): Promise<UserAccess | null> =>
+              Promise.resolve(
+                unionId === 'union-1'
+                  ? accessFor('union-1', 'employee-1')
+                  : unionId === 'union-2'
+                    ? accessFor('union-2', 'employee-2')
+                    : null,
+              ),
+          },
+        },
+        EmployeeAuthGuard,
       ],
     }).compile();
 
@@ -104,6 +134,7 @@ describe('Q&A SSE stream', () => {
         eventsKeyFor(messageId),
         sequenceKeyFor(messageId),
         registeredKeyFor(messageId),
+        ownerKeyFor(messageId),
       );
     }
     await redis.quit();
@@ -148,7 +179,7 @@ describe('Q&A SSE stream', () => {
     messageIds.push(messageId);
 
     const replay = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
-      headers: { 'last-event-id': '0' },
+      headers: { 'last-event-id': '0', 'x-union-id': 'union-1' },
     });
     expect(replay.status).toBe(200);
     const events = await readSse(replay);
@@ -171,7 +202,7 @@ describe('Q&A SSE stream', () => {
     await waitForTerminal(store, messageId);
 
     const replay = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
-      headers: { 'last-event-id': String(lastId) },
+      headers: { 'last-event-id': String(lastId), 'x-union-id': 'union-1' },
     });
     const replayed = await readSse(replay);
 
@@ -180,15 +211,26 @@ describe('Q&A SSE stream', () => {
     expect(replayed.at(-1)?.event).toBe('complete');
     expect(new Set(replayed.map((event) => event.id)).size).toBe(replayed.length);
 
-    const fullReplay = await fetch(`${baseUrl}/qa/stream/${messageId}`);
+    const fullReplay = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
+      headers: { 'x-union-id': 'union-1' },
+    });
     const all = await readSse(fullReplay);
     expect(all.map((event) => event.id)).toEqual([1, 2, 3, 4]);
   });
 
   it('rejects invalid ids, unknown streams and missing identity', async () => {
-    expect((await fetch(`${baseUrl}/qa/stream/not-a-uuid`)).status).toBe(400);
+    expect((await fetch(`${baseUrl}/qa/stream/not-a-uuid`)).status).toBe(401);
+    expect(
+      (
+        await fetch(`${baseUrl}/qa/stream/not-a-uuid`, {
+          headers: { 'x-union-id': 'union-1' },
+        })
+      ).status,
+    ).toBe(400);
 
-    const unknown = await fetch(`${baseUrl}/qa/stream/${randomUUID()}`);
+    const unknown = await fetch(`${baseUrl}/qa/stream/${randomUUID()}`, {
+      headers: { 'x-union-id': 'union-1' },
+    });
     expect(unknown.status).toBe(404);
 
     const missingIdentity = await fetch(`${baseUrl}/qa/stream`, {
@@ -196,7 +238,7 @@ describe('Q&A SSE stream', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ question: '年假', sessionId: 's1' }),
     });
-    expect(missingIdentity.status).toBe(400);
+    expect(missingIdentity.status).toBe(401);
 
     const invalidBody = await fetch(`${baseUrl}/qa/stream`, {
       method: 'POST',
@@ -212,10 +254,28 @@ describe('Q&A SSE stream', () => {
 
     for (const invalid of ['-1', 'abc']) {
       const response = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
-        headers: { 'last-event-id': invalid },
+        headers: { 'last-event-id': invalid, 'x-union-id': 'union-1' },
       });
       expect(response.status).toBe(400);
     }
+  });
+
+  it('rejects replay by an employee other than the stream owner', async () => {
+    const response = await startStream('年假有几天？');
+    const messageId = response.headers.get('x-message-id') ?? '';
+    messageIds.push(messageId);
+    await readSse(response);
+
+    const foreign = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
+      headers: { 'x-union-id': 'union-2' },
+    });
+    expect(foreign.status).toBe(403);
+
+    const owner = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
+      headers: { 'x-union-id': 'union-1' },
+    });
+    expect(owner.status).toBe(200);
+    await readSse(owner);
   });
 
   it('streams an error event for an unknown employee', async () => {

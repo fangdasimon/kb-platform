@@ -3,6 +3,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
+import { AclService } from '../acl/acl.service';
+import type { UserAccess } from '../acl/acl.types';
 import { buildContextItems } from '../context/context-bundle';
 import { QueryService } from '../query/query.service';
 import { type QueryIntent, RETRIEVAL_INTENTS } from '../query/query.types';
@@ -29,6 +31,21 @@ export const GREETING_REPLY =
   '你好！我是企业制度问答助手，可以问我公司制度、流程和规定方面的问题。';
 export const FOLLOW_UP_REPLY = '如果还想了解其他制度，可以直接告诉我具体问题，我来帮你查。';
 export const OUT_OF_SCOPE_REPLY = '我只能回答公司制度、流程和规定相关的问题，暂不提供其他服务。';
+export const NO_PERMISSION_REPLY =
+  '该内容可能属于你无权访问的文档，你暂无权限查看。如需访问，请联系知识管理员申请权限。';
+export const INACTIVE_EMPLOYEE_REPLY =
+  '你已离职或暂无权限使用企业知识助手。如为在职员工，请联系管理员完成组织架构同步。';
+
+export function permissionDenialAnswer(titles: readonly string[]) {
+  const named = [...new Set(titles)].filter((title) => title.trim().length > 0).slice(0, 2);
+  return {
+    answer:
+      named.length > 0
+        ? `该内容属于《${named.join('》《')}》，你暂无权限查看。如需访问，请联系知识管理员申请权限。`
+        : NO_PERMISSION_REPLY,
+    references: [],
+  };
+}
 
 const NON_RETRIEVAL_REPLIES: Partial<Record<QueryIntent, string>> = {
   greeting: GREETING_REPLY,
@@ -49,6 +66,8 @@ export interface QaRequest {
   channel: string;
   conversationKey: string;
   question: string;
+  /** Resolved by the HTTP guard to avoid a duplicate employee/group lookup. */
+  access?: UserAccess;
 }
 
 export type TokenListener = (token: string) => void | Promise<void>;
@@ -66,6 +85,7 @@ export class QaService {
     private readonly rerank: RerankService,
     private readonly mmr: MmrService,
     private readonly context: ContextService,
+    private readonly acl: AclService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -86,16 +106,20 @@ export class QaService {
       throw new Error('channel, conversationKey and unionId are required');
     }
 
-    const employee = await this.repository.findActiveEmployeeByUnionId(request.unionId);
-    if (!employee) {
-      throw new UnknownEmployeeError();
+    const access = request.access ?? (await this.acl.getUserAccessByUnionId(request.unionId));
+    if (!access || access.status !== 'active') {
+      // Unknown or left employees get a permission answer, not a 500 and not a
+      // normal "no answer"; nothing is persisted for them.
+      await onReferences([]);
+      return { answer: INACTIVE_EMPLOYEE_REPLY, references: [] };
     }
 
     const conversationId = stableConversationId(
-      `${request.channel}:${request.conversationKey}:${employee.id}`,
+      `${request.channel}:${request.conversationKey}:${access.employeeId}`,
     );
     const history = await this.repository.findRecentMessages(conversationId, HISTORY_LIMIT);
     const understanding = await this.query.understand(question, history);
+    const scope = this.acl.toRetrievalScope(access);
 
     let rendered: QaAnswer;
 
@@ -106,14 +130,28 @@ export class QaService {
       };
       await onReferences([]);
     } else {
-      const candidates = await this.retrieval.hybridSearch(
-        understanding.rewriteQuery,
-        this.config.qaKbId,
-        RETRIEVAL_CANDIDATE_LIMIT,
-      );
+      const candidates =
+        access.groups.length === 0
+          ? []
+          : await this.retrieval.hybridSearch(
+              understanding.rewriteQuery,
+              this.config.qaKbId,
+              RETRIEVAL_CANDIDATE_LIMIT,
+              scope,
+            );
 
       if (candidates.length === 0) {
-        rendered = { answer: NO_ANSWER, references: [] };
+        // Empty scoped recall is either "nothing matches" or "the matching
+        // document is not authorized". Probe metadata (never content) so the
+        // denial can name the document without leaking it (SPEC §3.7).
+        const denied = await this.retrieval.probeDeniedDocuments(
+          understanding.rewriteQuery,
+          this.config.qaKbId,
+        );
+        rendered =
+          denied.length > 0
+            ? permissionDenialAnswer(denied.map((match) => match.title))
+            : { answer: NO_ANSWER, references: [] };
         await onReferences([]);
       } else {
         const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates, {
@@ -122,7 +160,7 @@ export class QaService {
           relativeFloor: true,
         });
         const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
-        const contexts = await this.context.expand(selected);
+        const contexts = await this.context.expand(selected, scope);
         const items = buildContextItems(contexts);
         await onReferences(toQaReferences(items));
         const messages = buildQaMessages(
@@ -152,7 +190,7 @@ export class QaService {
 
     const exchange: SaveExchangeInput = {
       conversationId,
-      employeeId: employee.id,
+      employeeId: access.employeeId,
       channel: request.channel,
       question,
       answer: rendered.answer,

@@ -27,6 +27,7 @@ const OTHER_CHUNK_ID = '00000000-0000-4000-8000-0000000000a8';
 const INACTIVE_EMPLOYEE_ID = '00000000-0000-4000-8000-0000000000a9';
 const UNION_ID = 't010-union';
 const INACTIVE_UNION_ID = 't010-left-union';
+const ACL_GROUP_ID = '00000000-0000-4000-8000-0000000000aa';
 
 function embeddingFor(text: string): number[] {
   const vector = new Array<number>(1024).fill(0);
@@ -156,6 +157,22 @@ describe('Q&A exchange', () => {
         syncedAt: new Date(),
       },
     });
+    await prisma.aclGroup.create({
+      data: {
+        id: ACL_GROUP_ID,
+        type: 'group',
+        refId: null,
+        name: 'T-010 ACL',
+        classification: 1,
+      },
+    });
+    await prisma.aclGroupMember.create({
+      data: {
+        groupId: ACL_GROUP_ID,
+        subjectType: 'employee',
+        subjectId: EMPLOYEE_ID,
+      },
+    });
     await prisma.knowledgeBase.create({
       data: {
         id: KB_ID,
@@ -183,7 +200,7 @@ describe('Q&A exchange', () => {
         title: '员工手册',
         sourceUri: 'test/t010-source',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [ACL_GROUP_ID],
         derivedFrom: [],
         status: 'completed',
       },
@@ -195,7 +212,7 @@ describe('Q&A exchange', () => {
         title: '其他部门手册',
         sourceUri: 'test/t010-other-source',
         classification: 1,
-        aclGroupIds: [],
+        aclGroupIds: [ACL_GROUP_ID],
         derivedFrom: [],
         status: 'completed',
       },
@@ -207,7 +224,7 @@ describe('Q&A exchange', () => {
         kbId: KB_ID,
         chunkIndex: 0,
         content: '员工每年享有 5 天年假。',
-        aclGroupIds: [],
+        aclGroupIds: [ACL_GROUP_ID],
         classification: 1,
       },
     });
@@ -218,7 +235,7 @@ describe('Q&A exchange', () => {
         kbId: OTHER_KB_ID,
         chunkIndex: 0,
         content: '其他部门年假规定：每年 15 天。',
-        aclGroupIds: [],
+        aclGroupIds: [ACL_GROUP_ID],
         classification: 1,
       },
     });
@@ -227,14 +244,14 @@ describe('Q&A exchange', () => {
       chunkId: CHUNK_ID,
       kbId: KB_ID,
       content: '员工每年享有 5 天年假。',
-      aclGroupIds: [],
+      aclGroupIds: [ACL_GROUP_ID],
       classification: 1,
     });
     await retrieval.indexChunk({
       chunkId: OTHER_CHUNK_ID,
       kbId: OTHER_KB_ID,
       content: '其他部门年假规定：每年 15 天。',
-      aclGroupIds: [],
+      aclGroupIds: [ACL_GROUP_ID],
       classification: 1,
     });
   });
@@ -258,6 +275,10 @@ describe('Q&A exchange', () => {
     await prisma.knowledgeBase
       .deleteMany({ where: { id: { in: [KB_ID, OTHER_KB_ID] } } })
       .catch(() => undefined);
+    await prisma.aclGroupMember
+      .deleteMany({ where: { groupId: ACL_GROUP_ID } })
+      .catch(() => undefined);
+    await prisma.aclGroup.deleteMany({ where: { id: ACL_GROUP_ID } }).catch(() => undefined);
     await prisma.employee
       .deleteMany({ where: { id: { in: [EMPLOYEE_ID, INACTIVE_EMPLOYEE_ID] } } })
       .catch(() => undefined);
@@ -381,21 +402,21 @@ describe('Q&A exchange', () => {
     expect(messages).toHaveLength(4);
   });
 
-  it('does not retrieve or persist anything for an unknown employee', async () => {
+  it('returns a permission answer without retrieving or persisting for an unknown employee', async () => {
     const searchSpy = vi.spyOn(retrieval, 'hybridSearch');
     const beforeConversations = await prisma.conversation.count();
     const beforeMessages = await prisma.message.count();
 
     try {
-      await expect(
-        qa.answer({
-          unionId: 'unknown-union',
-          channel: 'feishu',
-          conversationKey: 'chat:oc_qa',
-          question: '年假有几天？',
-        }),
-      ).rejects.toThrowError(/employee/);
+      const answer = await qa.answer({
+        unionId: 'unknown-union',
+        channel: 'feishu',
+        conversationKey: 'chat:oc_qa',
+        question: '年假有几天？',
+      });
 
+      expect(answer.answer).toContain('权限');
+      expect(answer.references).toEqual([]);
       expect(searchSpy).not.toHaveBeenCalled();
       expect(await prisma.conversation.count()).toBe(beforeConversations);
       expect(await prisma.message.count()).toBe(beforeMessages);
@@ -404,21 +425,21 @@ describe('Q&A exchange', () => {
     }
   });
 
-  it('does not retrieve or persist anything for an inactive employee', async () => {
+  it('returns a permission answer without retrieval or persistence for a leaver', async () => {
     const searchSpy = vi.spyOn(retrieval, 'hybridSearch');
     const beforeConversations = await prisma.conversation.count();
     const beforeMessages = await prisma.message.count();
 
     try {
-      await expect(
-        qa.answer({
-          unionId: INACTIVE_UNION_ID,
-          channel: 'feishu',
-          conversationKey: 'chat:oc_qa',
-          question: '年假有几天？',
-        }),
-      ).rejects.toThrowError(/employee/);
+      const answer = await qa.answer({
+        unionId: INACTIVE_UNION_ID,
+        channel: 'feishu',
+        conversationKey: 'chat:oc_qa',
+        question: '年假有几天？',
+      });
 
+      expect(answer.answer).toContain('权限');
+      expect(answer.references).toEqual([]);
       expect(searchSpy).not.toHaveBeenCalled();
       expect(await prisma.conversation.count()).toBe(beforeConversations);
       expect(await prisma.message.count()).toBe(beforeMessages);

@@ -113,6 +113,9 @@ jobs:
       - name: Organisation sync integration
         run: pnpm test:org
 
+      - name: ACL integration
+        run: pnpm test:acl
+
       - name: Retrieval integration
         run: pnpm test:retrieval
 

@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   Inject,
@@ -12,10 +13,13 @@ import {
   NotFoundException,
   Param,
   Post,
+  Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 
-import { QaService, UnknownEmployeeError } from '../qa.service';
+import { type AuthenticatedRequest, EmployeeAuthGuard } from '../../auth/employee-auth.guard';
+import { type QaRequest, QaService, UnknownEmployeeError } from '../qa.service';
 import { QA_EVENT_STORE, type QaEvent, type QaEventStore } from './qa-event.types';
 
 const MAX_QUESTION_LENGTH = 1000;
@@ -30,6 +34,7 @@ interface StreamRequestBody {
 }
 
 @Controller('qa')
+@UseGuards(EmployeeAuthGuard)
 export class QaStreamController {
   private readonly logger = new Logger(QaStreamController.name);
 
@@ -41,25 +46,25 @@ export class QaStreamController {
   @Post('stream')
   async stream(
     @Body() body: unknown,
-    @Headers('x-union-id') unionId: string | undefined,
+    @Req() httpRequest: AuthenticatedRequest,
     @Res() res: ServerResponse,
   ): Promise<void> {
     const request = parseStreamRequest(body);
-    const sender = unionId?.trim();
-    if (!sender) {
-      throw new BadRequestException(
-        envelope('UNKNOWN_EMPLOYEE', 'x-union-id is required until P3 auth'),
-      );
+    const access = httpRequest.access;
+    if (!access) {
+      throw new ForbiddenException(envelope('FORBIDDEN', 'employee identity is required'));
     }
 
     const messageId = randomUUID();
-    await this.events.register(messageId);
-    void this.generate(messageId, {
-      unionId: sender,
+    await this.events.register(messageId, access.employeeId);
+    const qaRequest: QaRequest = {
+      unionId: access.unionId,
       channel: 'web',
       conversationKey: request.sessionId,
       question: request.question,
-    });
+      access,
+    };
+    void this.generate(messageId, qaRequest);
 
     await this.pipe(res, messageId, 0);
   }
@@ -68,8 +73,13 @@ export class QaStreamController {
   async replay(
     @Param('messageId') messageId: string,
     @Headers('last-event-id') lastEventId: string | undefined,
+    @Req() httpRequest: AuthenticatedRequest,
     @Res() res: ServerResponse,
   ): Promise<void> {
+    const access = httpRequest.access;
+    if (!access) {
+      throw new ForbiddenException(envelope('FORBIDDEN', 'employee identity is required'));
+    }
     if (!UUID_PATTERN.test(messageId)) {
       throw new BadRequestException(envelope('INVALID_MESSAGE_ID', 'messageId must be a UUID'));
     }
@@ -79,18 +89,19 @@ export class QaStreamController {
       throw new NotFoundException(envelope('NOT_FOUND', 'stream not found'));
     }
 
+    // messageId is not a bearer token: replay is limited to the employee who
+    // started the stream. Missing ownership fails closed.
+    const owner = await this.events.getOwner(messageId);
+    if (!owner || owner !== access.employeeId) {
+      throw new ForbiddenException(
+        envelope('FORBIDDEN', 'stream does not belong to this employee'),
+      );
+    }
+
     await this.pipe(res, messageId, afterId);
   }
 
-  private async generate(
-    messageId: string,
-    request: {
-      unionId: string;
-      channel: string;
-      conversationKey: string;
-      question: string;
-    },
-  ): Promise<void> {
+  private async generate(messageId: string, request: QaRequest): Promise<void> {
     try {
       const answer = await this.qa.answer(
         request,

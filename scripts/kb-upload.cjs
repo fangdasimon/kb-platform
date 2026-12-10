@@ -5,9 +5,13 @@
 const { readdirSync, readFileSync, statSync } = require('node:fs');
 const { extname, join, basename } = require('node:path');
 
+require('dotenv').config({ quiet: true });
+
 const SUPPORTED_EXTENSIONS = new Set(['.pdf', '.md', '.txt', '.docx']);
 const DEFAULT_API = 'http://127.0.0.1:3000';
 const DEFAULT_TIMEOUT_MS = 180_000;
+// Local/development identity; P3 requires an active employee for uploads.
+const UNION_ID = process.env.DEMO_UNION_ID || 'demo-union-001';
 
 function parseArgs(argv) {
   const args = { classification: 1, timeoutMs: DEFAULT_TIMEOUT_MS, api: DEFAULT_API };
@@ -66,6 +70,7 @@ async function uploadFile(api, kbId, file, options) {
   const headers = {
     'content-type': 'application/octet-stream',
     'x-kb-id': kbId,
+    'x-union-id': UNION_ID,
     'x-file-name': encodeURIComponent(basename(file)),
     'x-file-type': extname(file).replace('.', '').toLowerCase(),
     'x-classification': String(options.classification),
@@ -93,7 +98,9 @@ async function uploadFile(api, kbId, file, options) {
 async function waitForDocument(api, documentId, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const response = await fetch(`${api}/documents/${documentId}`);
+    const response = await fetch(`${api}/documents/${documentId}`, {
+      headers: { 'x-union-id': UNION_ID },
+    });
     if (!response.ok) {
       throw new Error(`status failed with HTTP ${response.status}`);
     }

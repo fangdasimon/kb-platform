@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AppConfigService } from '../../config/app-config.service';
+import type { RetrievalScope } from './retrieval.repository';
 import { RetrievalService } from './retrieval.service';
 
 const config = { embeddingDim: 3 } as unknown as AppConfigService;
+const scope: RetrievalScope = {
+  aclGroupIds: ['00000000-0000-4000-8000-0000000000aa'],
+  maxClassification: 2,
+};
 
 function createService(
   embedding: number[] = [1, 0, 0],
@@ -13,6 +18,7 @@ function createService(
   const indexEmbedding = vi.fn().mockResolvedValue(undefined);
   const searchByVector = vi.fn().mockResolvedValue(results.vector ?? []);
   const searchByKeyword = vi.fn().mockResolvedValue(results.keyword ?? []);
+  const probeDeniedDocuments = vi.fn().mockResolvedValue([]);
   const findEmbeddings = vi.fn().mockResolvedValue(new Map());
   const findDocumentChunks = vi.fn().mockResolvedValue([]);
   const findDocumentHeaders = vi.fn().mockResolvedValue(new Map());
@@ -23,6 +29,7 @@ function createService(
       indexEmbedding,
       searchByVector,
       searchByKeyword,
+      probeDeniedDocuments,
       findEmbeddings,
       findDocumentChunks,
       findDocumentHeaders,
@@ -60,7 +67,7 @@ describe('RetrievalService', () => {
   it('clamps the search limit to fifty and applies the vector threshold', async () => {
     const { service, searchByVector } = createService();
 
-    await service.search('annual', 'kb-1', 99);
+    await service.search('annual', 'kb-1', 99, scope);
 
     expect(searchByVector).toHaveBeenCalledWith({
       embedding: [1, 0, 0],
@@ -68,7 +75,7 @@ describe('RetrievalService', () => {
       kbId: 'kb-1',
       limit: 50,
       minSimilarity: 0.15,
-      scope: undefined,
+      scope,
     });
   });
 
@@ -105,14 +112,14 @@ describe('RetrievalService', () => {
   it('rejects an empty query', async () => {
     const { service, embed } = createService();
 
-    await expect(service.search('   ', 'kb-1')).rejects.toThrowError(/query is empty/);
+    await expect(service.search('   ', 'kb-1', 10, scope)).rejects.toThrowError(/query is empty/);
     expect(embed).not.toHaveBeenCalled();
   });
 
   it('rejects an empty kbId', async () => {
     const { service, embed } = createService();
 
-    await expect(service.search('annual', ' ')).rejects.toThrowError(/kbId/);
+    await expect(service.search('annual', ' ', 10, scope)).rejects.toThrowError(/kbId/);
     expect(embed).not.toHaveBeenCalled();
   });
 
@@ -134,13 +141,13 @@ describe('RetrievalService', () => {
   it('rejects a non-integer search limit', async () => {
     const { service } = createService();
 
-    await expect(service.search('annual', 'kb-1', 1.5)).rejects.toThrowError(/limit/);
+    await expect(service.search('annual', 'kb-1', 1.5, scope)).rejects.toThrowError(/limit/);
   });
 
   it('delegates keyword search with a clamped limit and the BM25 threshold', async () => {
     const { service, searchByKeyword } = createService();
 
-    await service.searchKeyword(' 年假 ', 'kb-1', 99);
+    await service.searchKeyword(' 年假 ', 'kb-1', 99, scope);
 
     expect(searchByKeyword).toHaveBeenCalledWith({
       query: '年假',
@@ -148,14 +155,14 @@ describe('RetrievalService', () => {
       dimension: 3,
       limit: 50,
       minScore: 0.3,
-      scope: undefined,
+      scope,
     });
   });
 
   it('rejects a negative keyword score threshold', async () => {
     const { service, searchByKeyword } = createService();
 
-    await expect(service.searchKeyword('年假', 'kb-1', 10, undefined, -0.1)).rejects.toThrowError(
+    await expect(service.searchKeyword('年假', 'kb-1', 10, scope, -0.1)).rejects.toThrowError(
       /minScore/,
     );
     expect(searchByKeyword).not.toHaveBeenCalled();
@@ -269,7 +276,7 @@ describe('RetrievalService', () => {
       keyword: [],
     });
 
-    await service.hybridSearch('annual', 'kb-1', 5, undefined, {
+    await service.hybridSearch('annual', 'kb-1', 5, scope, {
       candidateLimit: 20,
       vectorMinSimilarity: 0.2,
       keywordMinScore: 0.4,
@@ -287,20 +294,22 @@ describe('RetrievalService', () => {
     const { service } = createService();
 
     await expect(
-      service.hybridSearch('annual', 'kb-1', 5, undefined, { candidateLimit: 0 }),
+      service.hybridSearch('annual', 'kb-1', 5, scope, { candidateLimit: 0 }),
     ).rejects.toThrowError(/candidateLimit/);
     await expect(
-      service.hybridSearch('annual', 'kb-1', 5, undefined, { vectorMinSimilarity: 1.5 }),
+      service.hybridSearch('annual', 'kb-1', 5, scope, { vectorMinSimilarity: 1.5 }),
     ).rejects.toThrowError(/vectorMinSimilarity/);
     await expect(
-      service.hybridSearch('annual', 'kb-1', 5, undefined, { keywordMinScore: -1 }),
+      service.hybridSearch('annual', 'kb-1', 5, scope, { keywordMinScore: -1 }),
     ).rejects.toThrowError(/keywordMinScore/);
   });
 
   it('rejects an empty keyword query', async () => {
     const { service, searchByKeyword } = createService();
 
-    await expect(service.searchKeyword('   ', 'kb-1')).rejects.toThrowError(/query is empty/);
+    await expect(service.searchKeyword('   ', 'kb-1', 10, scope)).rejects.toThrowError(
+      /query is empty/,
+    );
     expect(searchByKeyword).not.toHaveBeenCalled();
   });
 });

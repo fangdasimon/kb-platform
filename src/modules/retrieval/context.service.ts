@@ -2,7 +2,11 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { buildContexts, type ContextSource } from './context';
 import type { RankedCandidate } from './mmr';
-import { RETRIEVAL_REPOSITORY, type RetrievalRepository } from './retrieval.repository';
+import {
+  RETRIEVAL_REPOSITORY,
+  type RetrievalRepository,
+  type RetrievalScope,
+} from './retrieval.repository';
 
 export interface ContextServiceOptions {
   /** Disables the parent-section lookup for tuning experiments (T-032). */
@@ -21,6 +25,7 @@ export class ContextService {
 
   async expand(
     candidates: readonly RankedCandidate[],
+    scope: RetrievalScope,
     options: ContextServiceOptions = {},
   ): Promise<ContextSource[]> {
     if (candidates.length === 0) {
@@ -40,7 +45,9 @@ export class ContextService {
     try {
       const documentIds = [...new Set(candidates.map((candidate) => candidate.documentId))];
       const chunks =
-        options.parentLookup === false ? [] : await this.repository.findDocumentChunks(documentIds);
+        options.parentLookup === false
+          ? []
+          : await this.repository.findDocumentChunks(documentIds, scope);
       return buildContexts(contextCandidates, chunks);
     } catch (error) {
       this.logger.warn(`Failed to load parent chunks, using hit content: ${errorMessage(error)}`);

@@ -64,6 +64,15 @@ Accepted
 - **隔离**：同步只写 `source=hr-mock` 的数据；demo/eval 员工不受影响。cursor 丢失只会触发下一次全量，不会放宽权限。
 - **可观测**：升级全量、对账修复、失败都在 worker 日志里带 reason；手工入口 `pnpm org:sync -- --incremental|--full|--reconcile`。
 
+## T-035 权限判定与鉴权补充（2026-12-11）
+
+- **单一路径**：`AclService` 解析员工 → 部门闭包 + 手工组（含嵌套组）→ 组集合 + 密级；`canReadDocument` 同时检查组交集与密级，拒绝返回机器可读原因（`ACL_GROUP_MISMATCH` / `CLASSIFICATION_TOO_LOW` / `EMPLOYEE_INACTIVE`）。
+- **scope 必填**：检索 service 的向量/BM25/混合路径都要求 `{aclGroupIds, maxClassification}`；为空集合时 SQL 交集为空，天然 fail-closed。父块上下文读取也带同一 scope。
+- **拒绝探测**：scoped 召回为空时才做一次无 ACL 的元数据探测（带原阈值，只取文档 id/标题），用于 SPEC §3.7 的可解释拒绝；正文不返回、不进入生成、不落库。
+- **鉴权**：`EmployeeAuthGuard` 把 `x-union-id` 解析为 active 员工并挂到请求；未知/离职 → 401/403。飞书通道由 QaService 返回权限话术（不落会话）；HTTP SSE/上传接口由守卫拒绝。管理员能力（KB 管理）在 T-036 叠加。
+- **重放归属**：SSE `messageId` 不再等同 bearer；注册时写 owner（Redis），重放必须同员工，否则 403。
+- **评估工具**：`eval-tune` 用"KB 全量组并集 + 最高密级"构造 scope，仅用于离线调参；生产路径不允许这样构造。
+
 ## 参考
 
 - SPEC §3.1~§3.7、§7.3；PLAN T-033~T-038；ADR-005

@@ -5,6 +5,8 @@ import { PrismaService } from '../../infrastructure/db/prisma.service';
 import { fromVectorLiteral, toVectorLiteral } from '../../infrastructure/db/vector';
 import type {
   ContextChunkRow,
+  DeniedDocumentMatch,
+  DeniedProbeInput,
   IndexEmbeddingInput,
   KeywordSearchInput,
   KeywordSearchResult,
@@ -167,6 +169,62 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
     }));
   }
 
+  async probeDeniedDocuments(input: DeniedProbeInput): Promise<DeniedDocumentMatch[]> {
+    const vector = toVectorLiteral(input.embedding);
+    const halfvec = Prisma.raw(`halfvec(${input.dimension})`);
+
+    const vectorRows = await this.prisma.$queryRaw<{ documentId: string; title: string }[]>`
+      SELECT ranked."documentId", ranked.title
+      FROM (
+        SELECT
+          c.doc_id AS "documentId",
+          d.title,
+          1 - (e.embedding::${halfvec} <=> ${vector}::${halfvec}) AS similarity
+        FROM embeddings e
+        JOIN chunks c ON c.id = e.chunk_id
+        JOIN documents d ON d.id = c.doc_id
+        WHERE e.dimension = ${input.dimension}
+          AND e.kb_id = ${input.kbId}::uuid
+        ORDER BY e.embedding::${halfvec} <=> ${vector}::${halfvec}
+        LIMIT ${input.limit}
+      ) AS ranked
+      WHERE ranked.similarity >= ${input.minSimilarity}
+    `;
+
+    const keywordRows = await this.prisma.$queryRaw<{ documentId: string; title: string }[]>`
+      SELECT ranked."documentId", ranked.title
+      FROM (
+        SELECT
+          c.doc_id AS "documentId",
+          d.title,
+          paradedb.score(e.id) AS score
+        FROM embeddings e
+        JOIN chunks c ON c.id = e.chunk_id
+        JOIN documents d ON d.id = c.doc_id
+        WHERE e.dimension = ${input.dimension}
+          AND e.kb_id = ${input.kbId}::uuid
+          AND e.id @@@ paradedb.match('content', ${input.query})
+        ORDER BY score DESC
+        LIMIT ${input.limit}
+      ) AS ranked
+      WHERE ranked.score >= ${input.minScore}
+    `;
+
+    const matches: DeniedDocumentMatch[] = [];
+    const seen = new Set<string>();
+    for (const row of [...vectorRows, ...keywordRows]) {
+      if (seen.has(row.documentId)) {
+        continue;
+      }
+      seen.add(row.documentId);
+      matches.push({ documentId: row.documentId, title: row.title });
+      if (matches.length >= input.limit) {
+        break;
+      }
+    }
+    return matches;
+  }
+
   async findEmbeddings(chunkIds: string[], dimension: number): Promise<Map<string, number[]>> {
     if (chunkIds.length === 0) {
       return new Map();
@@ -186,7 +244,10 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
    * One batched read for the top candidates' documents. Bounded by the small
    * number of selected documents; the payload cost is measured in T-032/P4.
    */
-  async findDocumentChunks(documentIds: string[]): Promise<ContextChunkRow[]> {
+  async findDocumentChunks(
+    documentIds: string[],
+    scope: RetrievalScope,
+  ): Promise<ContextChunkRow[]> {
     if (documentIds.length === 0) {
       return [];
     }
@@ -200,6 +261,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
         content
       FROM chunks
       WHERE doc_id = ANY(${documentIds}::uuid[])
+        AND acl_group_ids && ${scope.aclGroupIds}::uuid[]
+        AND classification <= ${scope.maxClassification}
       ORDER BY doc_id, chunk_index
     `;
   }
@@ -228,11 +291,7 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
  * sees rows that pass both the group overlap and the classification ceiling.
  * Unknown/empty group sets match nothing (fail-closed).
  */
-function buildAclFilter(scope: RetrievalScope | undefined): Prisma.Sql {
-  if (!scope) {
-    return Prisma.empty;
-  }
-
+function buildAclFilter(scope: RetrievalScope): Prisma.Sql {
   return Prisma.sql`
     AND e.acl_group_ids && ${scope.aclGroupIds}::uuid[]
     AND e.classification <= ${scope.maxClassification}

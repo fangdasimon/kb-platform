@@ -2,23 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
-import type {
-  ConversationMessage,
-  EmployeeIdentity,
-  QaRepository,
-  SaveExchangeInput,
-} from './qa.repository';
+import type { ConversationMessage, QaRepository, SaveExchangeInput } from './qa.repository';
 
 @Injectable()
 export class PrismaQaRepository implements QaRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  async findActiveEmployeeByUnionId(unionId: string): Promise<EmployeeIdentity | null> {
-    return this.prisma.employee.findFirst({
-      where: { unionId, status: 'active' },
-      select: { id: true },
-    });
-  }
 
   async findRecentMessages(conversationId: string, limit: number): Promise<ConversationMessage[]> {
     const messages = await this.prisma.message.findMany({

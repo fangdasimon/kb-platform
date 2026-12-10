@@ -88,9 +88,44 @@ async function main() {
       throw new Error(`no markdown files in ${args.dir}`);
     }
 
-    for (const file of files) {
-      await uploadFile(args.api, kb.id, join(resolve(args.dir), file), file);
+    // P3: evaluation documents need an explicit ACL. The generic eval user is
+    // a member of this manual group; permission personas are added by the
+    // dedicated permission-case harness.
+    const groupName = `EVAL ACL ${args.name}`;
+    let group = await prisma.aclGroup.findFirst({
+      where: { type: 'group', name: groupName, refId: null },
+    });
+    if (!group) {
+      group = await prisma.aclGroup.create({
+        data: { type: 'group', name: groupName, classification: 1 },
+      });
     }
+    await prisma.aclGroupMember.deleteMany({ where: { groupId: group.id } });
+    await prisma.aclGroupMember.create({
+      data: { groupId: group.id, subjectType: 'employee', subjectId: employee.id },
+    });
+
+    for (const file of files) {
+      await uploadFile(args.api, kb.id, join(resolve(args.dir), file), file, group.id);
+    }
+
+    // Documents uploaded before P3 have an empty ACL; backfill them so a
+    // re-run of eval:prepare does not silently hide the whole corpus.
+    await prisma.$executeRaw`
+      UPDATE documents
+      SET acl_group_ids = ARRAY[${group.id}::uuid]
+      WHERE kb_id = ${kb.id}::uuid AND cardinality(acl_group_ids) = 0
+    `;
+    await prisma.$executeRaw`
+      UPDATE chunks
+      SET acl_group_ids = ARRAY[${group.id}::uuid]
+      WHERE kb_id = ${kb.id}::uuid AND cardinality(acl_group_ids) = 0
+    `;
+    await prisma.$executeRaw`
+      UPDATE embeddings
+      SET acl_group_ids = ARRAY[${group.id}::uuid]
+      WHERE kb_id = ${kb.id}::uuid AND cardinality(acl_group_ids) = 0
+    `;
 
     console.log(`EVAL_KB_ID=${kb.id}`);
   } finally {
@@ -98,15 +133,17 @@ async function main() {
   }
 }
 
-async function uploadFile(api, kbId, path, fileName) {
+async function uploadFile(api, kbId, path, fileName, aclGroupId) {
   const response = await fetch(`${api}/documents`, {
     method: 'POST',
     headers: {
       'content-type': 'application/octet-stream',
       'x-kb-id': kbId,
+      'x-union-id': process.env.EVAL_UNION_ID || 'eval-union-001',
       'x-file-name': encodeURIComponent(fileName),
       'x-file-type': 'md',
       'x-classification': '1',
+      'x-acl-group-ids': JSON.stringify([aclGroupId]),
     },
     body: readFileSync(path),
   });
@@ -128,7 +165,9 @@ async function waitForDocument(api, documentId, fileName) {
   const deadline = Date.now() + POLL_TIMEOUT_MS;
 
   while (Date.now() < deadline) {
-    const response = await fetch(`${api}/documents/${documentId}`);
+    const response = await fetch(`${api}/documents/${documentId}`, {
+      headers: { 'x-union-id': process.env.EVAL_UNION_ID || 'eval-union-001' },
+    });
     if (!response.ok) {
       throw new Error(`${fileName} status failed: ${response.status}`);
     }
