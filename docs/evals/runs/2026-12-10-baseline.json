@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-10T09:36:12.301Z",
-  "label": "run",
+  "generatedAt": "2026-12-10T09:45:27.287Z",
+  "label": "baseline",
   "kbId": "aa333a3a-cc56-4a98-9ec5-c0d743b45988",
-  "unionId": "on_ca2d35c83a68c55d3fc7e1375f9c839c",
+  "unionId": "eval-union-001",
   "chatModel": "deepseek-v4.1-flash-1017",
   "rerankModel": "qwen3-rerank",
   "embeddingModel": "qwen3.7-text-embedding",
