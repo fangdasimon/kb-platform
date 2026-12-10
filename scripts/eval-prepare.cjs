@@ -57,7 +57,7 @@ async function ensureRefGroup(prisma, type, refId, name) {
   });
 }
 
-async function ensurePersonas(prisma, baseDepartmentId, aclMap) {
+async function ensurePersonas(prisma, baseDepartmentId, aclMap, visibilityGroupId) {
   const personaMap = existsSync(PERSONAS_PATH)
     ? JSON.parse(readFileSync(PERSONAS_PATH, 'utf8'))
     : { 'employee:any': process.env.EVAL_UNION_ID || 'eval-union-001' };
@@ -155,7 +155,11 @@ async function ensurePersonas(prisma, baseDepartmentId, aclMap) {
       where: {
         subjectType: 'employee',
         subjectId: employee.id,
-        groupId: { in: [platformGroup.id, companyGroup.id] },
+        groupId: {
+          in: visibilityGroupId
+            ? [platformGroup.id, companyGroup.id, visibilityGroupId]
+            : [platformGroup.id, companyGroup.id],
+        },
       },
     });
     if (role === 'employee:any') {
@@ -170,7 +174,7 @@ async function ensurePersonas(prisma, baseDepartmentId, aclMap) {
     if (!isContractor && !isLeaver) {
       await prisma.aclGroupMember.create({
         data: {
-          groupId: companyGroup.id,
+          groupId: visibilityGroupId ?? companyGroup.id,
           subjectType: 'employee',
           subjectId: employee.id,
         },
@@ -183,7 +187,11 @@ async function ensurePersonas(prisma, baseDepartmentId, aclMap) {
     personas.set(role, { unionId, employeeId: employee.id });
   }
 
-  return { personas, departments, companyGroupId: companyGroup.id };
+  return {
+    personas,
+    departments,
+    companyGroupId: visibilityGroupId ? null : companyGroup.id,
+  };
 }
 
 async function main() {
@@ -208,7 +216,10 @@ async function main() {
     const aclPath = join(resolve(args.dir), 'acl.json');
     const aclMap = existsSync(aclPath) ? JSON.parse(readFileSync(aclPath, 'utf8')) : null;
 
-    const adminUnionId = process.env.EVAL_UNION_ID || 'eval-all-001';
+    const personaMap = existsSync(PERSONAS_PATH)
+      ? JSON.parse(readFileSync(PERSONAS_PATH, 'utf8'))
+      : {};
+    const adminUnionId = personaMap['employee:any'] ?? process.env.EVAL_UNION_ID ?? 'eval-all-001';
     const admin = await prisma.employee.upsert({
       where: { unionId: adminUnionId },
       update: { status: 'active' },
@@ -257,15 +268,15 @@ async function main() {
       data: { groupId: fallbackGroup.id, subjectType: 'employee', subjectId: admin.id },
     });
 
-    let personas = null;
-    let departmentsByName = null;
-    let companyGroupId = null;
-    if (aclMap) {
-      const setup = await ensurePersonas(prisma, department.id, aclMap);
-      personas = setup.personas;
-      departmentsByName = setup.departments;
-      companyGroupId = setup.companyGroupId;
-    }
+    const setup = await ensurePersonas(
+      prisma,
+      department.id,
+      aclMap ?? {},
+      aclMap ? null : fallbackGroup.id,
+    );
+    const personas = setup.personas;
+    const departmentsByName = setup.departments;
+    const companyGroupId = setup.companyGroupId;
 
     const files = readdirSync(resolve(args.dir))
       .filter((name) => name.endsWith('.md') && name !== 'README.md')

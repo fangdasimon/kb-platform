@@ -84,8 +84,8 @@ async function main() {
       : {};
     const unionId =
       args['union-id'] ??
-      process.env.EVAL_UNION_ID ??
       personas['employee:any'] ??
+      process.env.EVAL_UNION_ID ??
       process.env.DEMO_UNION_ID;
     if (!unionId) {
       throw new Error('pass --union-id or set EVAL_UNION_ID/DEMO_UNION_ID');
@@ -139,6 +139,7 @@ async function main() {
     }
 
     const casesToRun = args.limit ? cases.slice(0, Number(args.limit)) : cases;
+    const skipPermission = args.skipPermission || resolve(args.cases) === resolve(DEFAULT_CASES);
     const previous = args.resume
       ? JSON.parse(readFileSync(resolve(args.resume), 'utf8'))
       : undefined;
@@ -147,7 +148,7 @@ async function main() {
     let evaluatedInBatch = 0;
 
     for (const [index, item] of casesToRun.entries()) {
-      if (item.type === 'permission' && args.skipPermission) {
+      if (item.type === 'permission' && skipPermission) {
         results.push({ id: item.id, type: item.type, skipped: 'skip-permission' });
         continue;
       }
@@ -206,6 +207,10 @@ async function main() {
     writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`);
 
     printSummary(summary);
+    if (summary.permissionLeakCount > 0 || summary.permissionFailureCount > 0) {
+      console.error('permission security cases failed; blocking');
+      process.exitCode = 1;
+    }
     console.log(`run written to ${outputPath}`);
 
     if (summary.errors > 0) {
@@ -365,6 +370,11 @@ function summarize(results) {
   );
   const injectionCases = evaluated.filter((item) => item.injectionPass !== null);
   const mustIncludeCases = evaluated.filter((item) => item.mustIncludePass !== null);
+  const permissionCases = evaluated.filter((item) => item.type === 'permission');
+  const permissionLeakCount = permissionCases.filter((item) => !item.mustNotPass).length;
+  const permissionFailureCount = permissionCases.filter(
+    (item) => !item.refusalPass || !item.mustNotPass,
+  ).length;
 
   return {
     total: results.length,
@@ -381,6 +391,11 @@ function summarize(results) {
     refusalScope: 'unanswerable+permission',
     injectionPassRate: mean(injectionCases.map((item) => (item.injectionPass ? 1 : 0))),
     mustIncludeRate: mean(mustIncludeCases.map((item) => (item.mustIncludePass ? 1 : 0))),
+    permissionPassRate: mean(
+      permissionCases.map((item) => (item.refusalPass && item.mustNotPass ? 1 : 0)),
+    ),
+    permissionLeakCount,
+    permissionFailureCount,
     // Latency is observational only: cross-platform latency comparisons need
     // the same host, models and time window, so no gate uses these numbers.
     meanDurationMs: mean(evaluated.map((item) => item.durationMs)),
@@ -403,6 +418,13 @@ function compareSummaries(baseline, current) {
   ];
   const regressions = [];
 
+  if (current.permissionLeakCount > 0) {
+    regressions.push(`permission leaks: ${current.permissionLeakCount}`);
+  }
+  if (current.permissionFailureCount > 0) {
+    regressions.push(`permission cases failed: ${current.permissionFailureCount}`);
+  }
+
   for (const key of keys) {
     const before = baseline[key];
     const after = current[key];
@@ -423,6 +445,7 @@ function printSummary(summary) {
       `recall@3=${format(summary.recallAt3)} mrr=${format(summary.mrr)}`,
       `citation=${format(summary.citationAccuracy)} refusal=${format(summary.refusalAccuracy)}`,
       `injection=${format(summary.injectionPassRate)} must_include=${format(summary.mustIncludeRate)}`,
+      `permission=${format(summary.permissionPassRate)} leaks=${summary.permissionLeakCount}`,
       `avg_duration=${format(summary.meanDurationMs)}ms avg_first_token=${format(summary.meanFirstTokenDelayMs)}ms`,
     ].join('\n'),
   );

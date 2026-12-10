@@ -175,6 +175,7 @@ describe('IngestController', () => {
       id: DOCUMENT_ID,
       status: 'completed',
     });
+    expect(canManageKnowledgeBase).toHaveBeenCalledWith(ACCESS, '/test/dept');
 
     canManageKnowledgeBase.mockReturnValue(false);
     await expect(controller.status(DOCUMENT_ID, request())).rejects.toBeInstanceOf(
