@@ -46,11 +46,12 @@ model EmployeeDepartment {
 }
 
 model AclGroup {
-  id        String   @id @default(uuid()) @db.Uuid
-  type      String
-  refId     String?  @map("ref_id") @db.Uuid
-  name      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             String   @id @default(uuid()) @db.Uuid
+  type           String
+  refId          String?  @map("ref_id") @db.Uuid
+  name           String
+  classification Int      @default(1) @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("acl_groups")
 }
@@ -70,6 +71,7 @@ model KnowledgeBase {
   ownerDeptId       String   @map("owner_dept_id") @db.Uuid
   defaultPermission String   @map("default_permission")
   classification    Int      @db.SmallInt
+  aclGroupIds       String[] @default([]) @map("acl_group_ids") @db.Uuid
   createdBy         String   @map("created_by") @db.Uuid
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -157,6 +159,7 @@ model AuditLog {
   resourceType String   @map("resource_type")
   resourceId   String?  @map("resource_id") @db.Uuid
   result       String
+  reason       String?
   ip           String?
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 

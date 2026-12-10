@@ -34,6 +34,15 @@ export const envSchema = z.object({
     .int()
     .refine((value) => value === 1024, 'EMBEDDING_DIM must be 1024 for the shared HNSW index'),
   QA_KB_ID: z.uuid(),
+  // Optional JSON file for the mock HR source; defaults to the bundled fixture.
+  HR_MOCK_FIXTURE_PATH: z.string().min(1).optional(),
+  ORG_SYNC_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  // A job change must become visible within five minutes (SPEC UC-4).
+  ORG_SYNC_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
+  ORG_FULL_SYNC_INTERVAL_MS: z.coerce.number().int().min(60_000).default(300_000),
   S3_ENDPOINT: z.url(),
   S3_REGION: z.string().min(1),
   S3_BUCKET: z.string().min(1),

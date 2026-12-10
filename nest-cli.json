@@ -7,6 +7,9 @@
     "assets": [
       {
         "include": "infrastructure/parser/**/*.proto"
+      },
+      {
+        "include": "modules/org/mock/fixtures/*.json"
       }
     ],
     "watchAssets": true
