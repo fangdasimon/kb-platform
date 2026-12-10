@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { VectorSearchResult } from '../retrieval/retrieval.repository';
-import { renderAnswer } from './answer-renderer';
+import { type AnswerSource, renderAnswer } from './answer-renderer';
 
-const results: VectorSearchResult[] = [
+const results: AnswerSource[] = [
   {
     chunkId: 'chunk-1',
     documentId: 'doc-1',

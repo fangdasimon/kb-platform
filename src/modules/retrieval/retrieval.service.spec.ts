@@ -14,10 +14,17 @@ function createService(
   const searchByVector = vi.fn().mockResolvedValue(results.vector ?? []);
   const searchByKeyword = vi.fn().mockResolvedValue(results.keyword ?? []);
   const findEmbeddings = vi.fn().mockResolvedValue(new Map());
+  const findDocumentChunks = vi.fn().mockResolvedValue([]);
 
   const service = new RetrievalService(
     { embed, embedBatch: vi.fn().mockResolvedValue([embedding]) },
-    { indexEmbedding, searchByVector, searchByKeyword, findEmbeddings },
+    {
+      indexEmbedding,
+      searchByVector,
+      searchByKeyword,
+      findEmbeddings,
+      findDocumentChunks,
+    },
     config,
   );
 
@@ -183,6 +190,8 @@ describe('RetrievalService', () => {
         documentId: 'doc-a',
         documentTitle: 'A',
         content: 'a',
+        parentId: null,
+        chunkIndex: 0,
         similarity: 0.9,
       },
       {
@@ -190,12 +199,30 @@ describe('RetrievalService', () => {
         documentId: 'doc-b',
         documentTitle: 'B',
         content: 'b',
+        parentId: null,
+        chunkIndex: 1,
         similarity: 0.8,
       },
     ];
     const keyword = [
-      { chunkId: 'b', documentId: 'doc-b', documentTitle: 'B', content: 'b', score: 3 },
-      { chunkId: 'c', documentId: 'doc-c', documentTitle: 'C', content: 'c', score: 2 },
+      {
+        chunkId: 'b',
+        documentId: 'doc-b',
+        documentTitle: 'B',
+        content: 'b',
+        parentId: null,
+        chunkIndex: 1,
+        score: 3,
+      },
+      {
+        chunkId: 'c',
+        documentId: 'doc-c',
+        documentTitle: 'C',
+        content: 'c',
+        parentId: null,
+        chunkIndex: 2,
+        score: 2,
+      },
     ];
     const scope = {
       aclGroupIds: ['00000000-0000-4000-8000-000000000003'],

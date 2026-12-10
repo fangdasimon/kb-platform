@@ -11,6 +11,7 @@ import {
   EMBEDDING_PROVIDER,
   type EmbeddingProvider,
 } from '../src/infrastructure/model/embedding-provider.port';
+import { ContextService } from '../src/modules/retrieval/context.service';
 import { MmrService } from '../src/modules/retrieval/mmr.service';
 import { PrismaRetrievalRepository } from '../src/modules/retrieval/prisma-retrieval.repository';
 import { RetrievalModule } from '../src/modules/retrieval/retrieval.module';
@@ -58,6 +59,7 @@ describe('Minimal retrieval', () => {
   let prisma: PrismaService;
   let service: RetrievalService;
   let mmrService: MmrService;
+  let contextService: ContextService;
   let departmentId: string;
   let employeeId: string;
   let kbId: string;
@@ -89,6 +91,11 @@ describe('Minimal retrieval', () => {
   let mmrDupAChunkId: string;
   let mmrDupBChunkId: string;
   let mmrDistinctChunkId: string;
+  let contextDocumentId: string;
+  let contextParentChunkId: string;
+  let contextChildChunkId: string;
+  let contextParent2ChunkId: string;
+  let contextChild2ChunkId: string;
   let codeDocumentId: string;
   let codeChunkId: string;
   const chunkIds: string[] = [];
@@ -110,6 +117,7 @@ describe('Minimal retrieval', () => {
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(RetrievalService);
     mmrService = moduleRef.get(MmrService);
+    contextService = moduleRef.get(ContextService);
 
     departmentId = randomUUID();
     employeeId = randomUUID();
@@ -523,6 +531,87 @@ describe('Minimal retrieval', () => {
         classification: 1,
       });
     }
+
+    contextDocumentId = randomUUID();
+    contextParentChunkId = randomUUID();
+    contextChildChunkId = randomUUID();
+    contextParent2ChunkId = randomUUID();
+    contextChild2ChunkId = randomUUID();
+    await prisma.document.create({
+      data: {
+        id: contextDocumentId,
+        kbId,
+        title: '父块文档',
+        sourceUri: 'test/t028-parent',
+        classification: 1,
+        aclGroupIds: [],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
+    await prisma.chunk.create({
+      data: {
+        id: contextParentChunkId,
+        docId: contextDocumentId,
+        kbId,
+        parentId: null,
+        chunkIndex: 0,
+        content: `父块完整内容 ${'P'.repeat(400)}`,
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await prisma.chunk.create({
+      data: {
+        id: contextChildChunkId,
+        docId: contextDocumentId,
+        kbId,
+        parentId: contextParentChunkId,
+        chunkIndex: 1,
+        content: 'child hit content',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: contextChildChunkId,
+      kbId,
+      content: 'child hit content',
+      aclGroupIds: [],
+      classification: 1,
+    });
+
+    await prisma.chunk.create({
+      data: {
+        id: contextParent2ChunkId,
+        docId: contextDocumentId,
+        kbId,
+        parentId: null,
+        chunkIndex: 2,
+        content: `第二父块内容 ${'Q'.repeat(400)}`,
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await prisma.chunk.create({
+      data: {
+        id: contextChild2ChunkId,
+        docId: contextDocumentId,
+        kbId,
+        parentId: contextParent2ChunkId,
+        chunkIndex: 3,
+        content: 'second child hit content',
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: contextChild2ChunkId,
+      kbId,
+      content: 'second child hit content',
+      aclGroupIds: [],
+      classification: 1,
+    });
   });
 
   afterAll(async () => {
@@ -535,6 +624,7 @@ describe('Minimal retrieval', () => {
       boundaryDocumentId,
       codeDocumentId,
       mmrDocumentId,
+      contextDocumentId,
     ].filter((id) => id !== undefined);
 
     if (aclDocumentIds.length > 0) {
@@ -765,6 +855,8 @@ describe('Minimal retrieval', () => {
       documentId: mmrDocumentId,
       documentTitle: 'MMR 文档',
       content: chunkId,
+      parentId: null,
+      chunkIndex: 0,
       rrfScore,
       rerankScore,
     }));
@@ -778,5 +870,58 @@ describe('Minimal retrieval', () => {
       mmrDistinctChunkId,
       mmrDupBChunkId,
     ]);
+  });
+
+  it('replaces a child hit with its parent content', async () => {
+    const contexts = await contextService.expand([
+      {
+        chunkId: contextChildChunkId,
+        documentId: contextDocumentId,
+        documentTitle: '父块文档',
+        content: 'child hit content',
+        parentId: contextParentChunkId,
+        chunkIndex: 1,
+        rrfScore: 0.02,
+        rerankScore: 0.9,
+        compositeScore: 0.9,
+      },
+    ]);
+
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0]?.chunkId).toBe(contextChildChunkId);
+    expect(contexts[0]?.content).toContain('父块完整内容');
+    expect(contexts[0]?.content).not.toBe('child hit content');
+  });
+
+  it('merges two adjacent parent sections in the stored chunk layout', async () => {
+    const contexts = await contextService.expand([
+      {
+        chunkId: contextChildChunkId,
+        documentId: contextDocumentId,
+        documentTitle: '父块文档',
+        content: 'child hit content',
+        parentId: contextParentChunkId,
+        chunkIndex: 1,
+        rrfScore: 0.02,
+        rerankScore: 0.9,
+        compositeScore: 0.9,
+      },
+      {
+        chunkId: contextChild2ChunkId,
+        documentId: contextDocumentId,
+        documentTitle: '父块文档',
+        content: 'second child hit content',
+        parentId: contextParent2ChunkId,
+        chunkIndex: 3,
+        rrfScore: 0.01,
+        rerankScore: 0.8,
+        compositeScore: 0.8,
+      },
+    ]);
+
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0]?.chunkIds).toEqual([contextChildChunkId, contextChild2ChunkId]);
+    expect(contexts[0]?.content).toContain('父块完整内容');
+    expect(contexts[0]?.content).toContain('第二父块内容');
   });
 });

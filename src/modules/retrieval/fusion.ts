@@ -9,6 +9,8 @@ export interface FusedSearchResult {
   documentId: string;
   documentTitle: string;
   content: string;
+  parentId: string | null;
+  chunkIndex: number;
   vectorSimilarity?: number;
   keywordScore?: number;
   rrfScore: number;
@@ -54,6 +56,8 @@ export function fuseResults(
         documentId: result.documentId,
         documentTitle: result.documentTitle,
         content: result.content,
+        parentId: result.parentId,
+        chunkIndex: result.chunkIndex,
         rrfScore: 0,
       };
       fused.set(result.chunkId, entry);

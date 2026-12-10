@@ -13,6 +13,8 @@ function candidate(chunkId: string, rrfScore: number, rerankScore: number): Rera
     documentId: `doc-${chunkId}`,
     documentTitle: `title-${chunkId}`,
     content: `content-${chunkId}`,
+    parentId: null,
+    chunkIndex: 0,
     rrfScore,
     rerankScore,
   };

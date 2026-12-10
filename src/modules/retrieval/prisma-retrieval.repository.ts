@@ -4,6 +4,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
 import { fromVectorLiteral, toVectorLiteral } from '../../infrastructure/db/vector';
 import type {
+  ContextChunkRow,
   IndexEmbeddingInput,
   KeywordSearchInput,
   KeywordSearchResult,
@@ -18,6 +19,8 @@ interface KeywordRow {
   documentId: string;
   documentTitle: string;
   content: string;
+  parentId: string | null;
+  chunkIndex: number;
   score: number | string;
 }
 
@@ -26,6 +29,8 @@ interface VectorRow {
   documentId: string;
   documentTitle: string;
   content: string;
+  parentId: string | null;
+  chunkIndex: number;
   similarity: number | string;
 }
 
@@ -72,6 +77,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
         ranked."documentId",
         ranked."documentTitle",
         ranked.content,
+        ranked."parentId",
+        ranked."chunkIndex",
         ranked.score
       FROM (
         SELECT
@@ -79,6 +86,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
           c.doc_id AS "documentId",
           d.title AS "documentTitle",
           e.content,
+          c.parent_id AS "parentId",
+          c.chunk_index AS "chunkIndex",
           paradedb.score(e.id) AS score
         FROM embeddings e
         JOIN chunks c ON c.id = e.chunk_id
@@ -99,6 +108,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       documentId: row.documentId,
       documentTitle: row.documentTitle,
       content: row.content,
+      parentId: row.parentId,
+      chunkIndex: row.chunkIndex,
       score: Number(row.score),
     }));
   }
@@ -120,6 +131,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
         ranked."documentId",
         ranked."documentTitle",
         ranked.content,
+        ranked."parentId",
+        ranked."chunkIndex",
         ranked.similarity
       FROM (
         SELECT
@@ -127,6 +140,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
           c.doc_id AS "documentId",
           d.title AS "documentTitle",
           e.content,
+          c.parent_id AS "parentId",
+          c.chunk_index AS "chunkIndex",
           1 - (e.embedding::${halfvec} <=> ${vector}::${halfvec}) AS similarity
         FROM embeddings e
         JOIN chunks c ON c.id = e.chunk_id
@@ -146,6 +161,8 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       documentId: row.documentId,
       documentTitle: row.documentTitle,
       content: row.content,
+      parentId: row.parentId,
+      chunkIndex: row.chunkIndex,
       similarity: Number(row.similarity),
     }));
   }
@@ -163,6 +180,28 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
     `;
 
     return new Map(rows.map((row) => [row.chunkId, fromVectorLiteral(row.embedding)] as const));
+  }
+
+  /**
+   * One batched read for the top candidates' documents. Bounded by the small
+   * number of selected documents; the payload cost is measured in T-032/P4.
+   */
+  async findDocumentChunks(documentIds: string[]): Promise<ContextChunkRow[]> {
+    if (documentIds.length === 0) {
+      return [];
+    }
+
+    return this.prisma.$queryRaw<ContextChunkRow[]>`
+      SELECT
+        id,
+        doc_id AS "docId",
+        parent_id AS "parentId",
+        chunk_index AS "chunkIndex",
+        content
+      FROM chunks
+      WHERE doc_id = ANY(${documentIds}::uuid[])
+      ORDER BY doc_id, chunk_index
+    `;
   }
 }
 
