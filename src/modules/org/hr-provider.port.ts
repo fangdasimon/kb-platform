@@ -49,6 +49,7 @@ export interface HrSnapshot {
 }
 
 export interface HrChangeSet {
+  source: string;
   revision: number;
   capturedAt: string;
   departments: HrDepartmentRecord[];
