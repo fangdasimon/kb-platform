@@ -105,6 +105,8 @@ export class QaService {
         const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates);
         const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
         const contexts = await this.context.expand(selected);
+        // A merged context cites its first hit chunk; T-029 carries the full
+        // chunkIds into the alias mapping.
         const sources = contexts.map((context) => ({
           chunkId: context.chunkId,
           documentId: context.documentId,

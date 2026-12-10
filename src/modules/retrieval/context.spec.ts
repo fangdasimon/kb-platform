@@ -10,18 +10,19 @@ import type { ContextChunkRow } from './retrieval.repository';
 
 function chunk(
   id: string,
+  docId: string,
   chunkIndex: number,
   content: string,
   parentId: string | null = null,
 ): ContextChunkRow {
-  return { id, docId: 'doc-1', parentId, chunkIndex, content };
+  return { id, docId, parentId, chunkIndex, content };
 }
 
-function candidate(chunkId: string, similarity = 0.9): ContextCandidate {
+function candidate(chunkId: string, docId = 'doc-1', similarity = 0.9): ContextCandidate {
   return {
     chunkId,
-    documentId: 'doc-1',
-    documentTitle: '制度',
+    documentId: docId,
+    documentTitle: `制度 ${docId}`,
     content: `candidate-${chunkId}`,
     parentId: null,
     chunkIndex: 0,
@@ -29,8 +30,12 @@ function candidate(chunkId: string, similarity = 0.9): ContextCandidate {
   };
 }
 
+function countOccurrences(text: string, needle: string): number {
+  return text.split(needle).length - 1;
+}
+
 describe('buildContexts', () => {
-  it('locks the short-context thresholds', () => {
+  it('locks the context assembly thresholds', () => {
     expect(SHORT_CONTEXT_THRESHOLD).toBe(350);
     expect(EXPANDED_CONTEXT_TARGET).toBe(850);
   });
@@ -39,7 +44,10 @@ describe('buildContexts', () => {
     const parentContent = 'P'.repeat(400);
     const contexts = buildContexts(
       [candidate('child')],
-      [chunk('parent', 0, parentContent), chunk('child', 1, 'short child', 'parent')],
+      [
+        chunk('parent', 'doc-1', 0, parentContent),
+        chunk('child', 'doc-1', 1, 'short child', 'parent'),
+      ],
     );
 
     expect(contexts).toHaveLength(1);
@@ -53,9 +61,9 @@ describe('buildContexts', () => {
     const contexts = buildContexts(
       [candidate('child-a'), candidate('child-b')],
       [
-        chunk('parent', 0, parentContent),
-        chunk('child-a', 1, 'a', 'parent'),
-        chunk('child-b', 2, 'b', 'parent'),
+        chunk('parent', 'doc-1', 0, parentContent),
+        chunk('child-a', 'doc-1', 1, 'a', 'parent'),
+        chunk('child-b', 'doc-1', 2, 'b', 'parent'),
       ],
     );
 
@@ -65,31 +73,33 @@ describe('buildContexts', () => {
     expect(contexts[0]?.similarity).toBe(0.9);
   });
 
-  it('expands a short context to the target length with neighbouring sections', () => {
+  it('expands a short context in document order', () => {
     const contexts = buildContexts(
-      [candidate('child')],
+      [candidate('child-a')],
       [
-        chunk('p0', 0, 'A'.repeat(100)),
-        chunk('p1', 1, 'B'.repeat(400)),
-        chunk('p2', 2, 'C'.repeat(400)),
-        chunk('child', 3, 'short child', 'p0'),
+        chunk('p0', 'doc-1', 0, 'A'.repeat(100)),
+        chunk('child-a', 'doc-1', 1, 'short a', 'p0'),
+        chunk('p1', 'doc-1', 2, 'B'.repeat(400)),
+        chunk('child-b', 'doc-1', 3, 'short b', 'p1'),
+        chunk('p2', 'doc-1', 4, 'C'.repeat(400)),
       ],
     );
 
     expect(contexts).toHaveLength(1);
-    expect(contexts[0]?.content.length).toBeGreaterThanOrEqual(EXPANDED_CONTEXT_TARGET);
-    expect(contexts[0]?.content).toContain('B'.repeat(400));
-    expect(contexts[0]?.content).toContain('C'.repeat(400));
+    const content = contexts[0]?.content ?? '';
+    expect(content.length).toBeGreaterThanOrEqual(EXPANDED_CONTEXT_TARGET);
+    expect(content.indexOf('A'.repeat(100))).toBeLessThan(content.indexOf('B'.repeat(400)));
+    expect(content.indexOf('B'.repeat(400))).toBeLessThan(content.indexOf('C'.repeat(400)));
   });
 
-  it('merges adjacent selected sections', () => {
+  it('merges adjacent parent sections in the real parent/child layout', () => {
     const contexts = buildContexts(
       [candidate('child-a'), candidate('child-b')],
       [
-        chunk('p0', 0, 'A'.repeat(400)),
-        chunk('p1', 1, 'B'.repeat(400)),
-        chunk('child-a', 2, 'a', 'p0'),
-        chunk('child-b', 3, 'b', 'p1'),
+        chunk('p0', 'doc-1', 0, 'A'.repeat(400)),
+        chunk('child-a', 'doc-1', 1, 'a', 'p0'),
+        chunk('p1', 'doc-1', 2, 'B'.repeat(400)),
+        chunk('child-b', 'doc-1', 3, 'b', 'p1'),
       ],
     );
 
@@ -99,10 +109,43 @@ describe('buildContexts', () => {
     expect(contexts[0]?.content).toContain('B'.repeat(400));
   });
 
+  it('merges adjacent sections regardless of candidate order', () => {
+    const contexts = buildContexts(
+      [candidate('child-b'), candidate('child-a')],
+      [
+        chunk('p0', 'doc-1', 0, 'A'.repeat(400)),
+        chunk('child-a', 'doc-1', 1, 'a', 'p0'),
+        chunk('p1', 'doc-1', 2, 'B'.repeat(400)),
+        chunk('child-b', 'doc-1', 3, 'b', 'p1'),
+      ],
+    );
+
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0]?.chunkIds).toEqual(expect.arrayContaining(['child-a', 'child-b']));
+    expect(contexts[0]?.content).toContain('A'.repeat(400));
+    expect(contexts[0]?.content).toContain('B'.repeat(400));
+  });
+
+  it('keeps one context when several hits share a short document', () => {
+    const contexts = buildContexts(
+      [candidate('child-a'), candidate('child-b')],
+      [
+        chunk('p0', 'doc-1', 0, 'A'.repeat(100)),
+        chunk('child-a', 'doc-1', 1, 'a', 'p0'),
+        chunk('p1', 'doc-1', 2, 'B'.repeat(100)),
+        chunk('child-b', 'doc-1', 3, 'b', 'p1'),
+      ],
+    );
+
+    expect(contexts).toHaveLength(1);
+    expect(countOccurrences(contexts[0]?.content ?? '', 'A'.repeat(100))).toBe(1);
+    expect(countOccurrences(contexts[0]?.content ?? '', 'B'.repeat(100))).toBe(1);
+  });
+
   it('stops expansion at the document boundary', () => {
     const contexts = buildContexts(
       [candidate('child')],
-      [chunk('p0', 0, 'A'.repeat(100)), chunk('child', 1, 'short', 'p0')],
+      [chunk('p0', 'doc-1', 0, 'A'.repeat(100)), chunk('child', 'doc-1', 1, 'short', 'p0')],
     );
 
     expect(contexts[0]?.content).toBe('A'.repeat(100));
@@ -111,7 +154,7 @@ describe('buildContexts', () => {
   it('falls back to the hit content when the parent is missing', () => {
     const contexts = buildContexts(
       [candidate('child')],
-      [chunk('child', 0, 'orphan content', 'missing-parent')],
+      [chunk('child', 'doc-1', 0, 'orphan content', 'missing-parent')],
     );
 
     expect(contexts[0]?.content).toBe('orphan content');
@@ -121,19 +164,19 @@ describe('buildContexts', () => {
     const contexts = buildContexts(
       [candidate('r0')],
       [
-        chunk('r0', 0, 'A'.repeat(100)),
-        chunk('r1', 1, 'B'.repeat(400)),
-        chunk('r2', 2, 'C'.repeat(400)),
+        chunk('r0', 'doc-1', 0, 'A'.repeat(100)),
+        chunk('r1', 'doc-1', 1, 'B'.repeat(400)),
+        chunk('r2', 'doc-1', 2, 'C'.repeat(400)),
       ],
     );
 
     expect(contexts[0]?.content.length).toBeGreaterThanOrEqual(EXPANDED_CONTEXT_TARGET);
   });
 
-  it('keeps the candidate order for independent contexts', () => {
+  it('keeps candidate order across independent documents', () => {
     const contexts = buildContexts(
-      [candidate('b'), candidate('a')],
-      [chunk('a', 0, 'A'.repeat(400)), chunk('b', 1, 'B'.repeat(400))],
+      [candidate('b', 'doc-1'), candidate('a', 'doc-2')],
+      [chunk('a', 'doc-2', 0, 'A'.repeat(400)), chunk('b', 'doc-1', 0, 'B'.repeat(400))],
     );
 
     expect(contexts.map((context) => context.chunkId)).toEqual(['b', 'a']);

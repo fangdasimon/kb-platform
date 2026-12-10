@@ -182,6 +182,10 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
     return new Map(rows.map((row) => [row.chunkId, fromVectorLiteral(row.embedding)] as const));
   }
 
+  /**
+   * One batched read for the top candidates' documents. Bounded by the small
+   * number of selected documents; the payload cost is measured in T-032/P4.
+   */
   async findDocumentChunks(documentIds: string[]): Promise<ContextChunkRow[]> {
     if (documentIds.length === 0) {
       return [];

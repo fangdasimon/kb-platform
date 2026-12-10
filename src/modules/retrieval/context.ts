@@ -27,22 +27,18 @@ export interface ContextSource {
 interface ContextGroup {
   documentId: string;
   documentTitle: string;
-  parentId: string | null;
+  rows: ContextChunkRow[];
   chunkIds: string[];
-  content: string;
-  startIndex: number;
-  endIndex: number;
   similarity: number;
   order: number;
 }
 
 /**
- * Expands ranked hits into answer context:
- * 1. a child hit is replaced by its parent section (parent lookup);
- * 2. child hits that share a parent, and adjacent selected sections, become one
- *    context (adjacent merge);
- * 3. contexts shorter than 350 characters absorb neighbouring sections until
- *    they reach 850 (short-chunk expansion).
+ * Expands ranked hits into answer context. The stored layout is parent N,
+ * children N+1..M, next parent M+1, so spans are computed from the parent's last
+ * child. Groups are merged by document span first (adjacent merge), then short
+ * groups absorb neighbouring sections until 850 characters. Rows are emitted in
+ * chunk order, and a row belongs to at most one context.
  */
 export function buildContexts(
   candidates: readonly ContextCandidate[],
@@ -53,6 +49,18 @@ export function buildContexts(
   }
 
   const rowsById = new Map(chunks.map((row) => [row.id, row]));
+  const rowsByDocument = groupRowsByDocument(chunks);
+  const groups = groupCandidates(candidates, rowsById);
+  const merged = mergeByDocumentSpan([...groups.values()], rowsByDocument);
+  const consumed = new Set(merged.flatMap((group) => group.rows.map((row) => row.id)));
+
+  return merged
+    .map((group) => expandGroup(group, rowsByDocument.get(group.documentId) ?? [], consumed))
+    .sort((left, right) => left.order - right.order)
+    .map((group) => toContextSource(group));
+}
+
+function groupRowsByDocument(chunks: readonly ContextChunkRow[]): Map<string, ContextChunkRow[]> {
   const rowsByDocument = new Map<string, ContextChunkRow[]>();
   for (const row of chunks) {
     const rows = rowsByDocument.get(row.docId) ?? [];
@@ -62,12 +70,26 @@ export function buildContexts(
   for (const rows of rowsByDocument.values()) {
     rows.sort((left, right) => left.chunkIndex - right.chunkIndex);
   }
+  return rowsByDocument;
+}
 
+function groupCandidates(
+  candidates: readonly ContextCandidate[],
+  rowsById: ReadonlyMap<string, ContextChunkRow>,
+): Map<string, ContextGroup> {
   const groups = new Map<string, ContextGroup>();
 
   candidates.forEach((candidate, order) => {
     const hit = rowsById.get(candidate.chunkId);
     const parent = hit?.parentId ? rowsById.get(hit.parentId) : undefined;
+    const baseRow = parent ??
+      hit ?? {
+        id: candidate.chunkId,
+        docId: candidate.documentId,
+        parentId: candidate.parentId,
+        chunkIndex: candidate.chunkIndex,
+        content: candidate.content,
+      };
     const key = `${candidate.documentId}:${parent?.id ?? candidate.chunkId}`;
     const existing = groups.get(key);
 
@@ -79,79 +101,128 @@ export function buildContexts(
       return;
     }
 
-    const content = parent?.content ?? hit?.content ?? candidate.content;
-    const startIndex = parent?.chunkIndex ?? hit?.chunkIndex ?? candidate.chunkIndex;
-
     groups.set(key, {
       documentId: candidate.documentId,
       documentTitle: candidate.documentTitle,
-      parentId: parent?.id ?? null,
+      rows: [baseRow],
       chunkIds: [candidate.chunkId],
-      content,
-      startIndex,
-      endIndex: startIndex,
       similarity: candidate.similarity,
       order,
     });
   });
 
-  const contexts = [...groups.values()].map((group) => {
-    const expanded = expandShortGroup(group, rowsByDocument.get(group.documentId) ?? []);
-    return {
-      chunkId: group.chunkIds[0] ?? '',
-      chunkIds: group.chunkIds,
-      documentId: group.documentId,
-      documentTitle: group.documentTitle,
-      content: expanded,
-      chunkIndex: group.startIndex,
-      similarity: group.similarity,
-      order: group.order,
-      endIndex: group.endIndex,
+  return groups;
+}
+
+function mergeByDocumentSpan(
+  groups: ContextGroup[],
+  rowsByDocument: ReadonlyMap<string, readonly ContextChunkRow[]>,
+): ContextGroup[] {
+  const byDocument = new Map<string, ContextGroup[]>();
+  for (const group of groups) {
+    const documentGroups = byDocument.get(group.documentId) ?? [];
+    documentGroups.push(group);
+    byDocument.set(group.documentId, documentGroups);
+  }
+
+  const merged: ContextGroup[] = [];
+
+  for (const [documentId, documentGroups] of byDocument) {
+    const rows = rowsByDocument.get(documentId) ?? [];
+    const spanOf = (group: ContextGroup): { start: number; end: number } => {
+      const indices = group.rows.map((row) => row.chunkIndex);
+      if (indices.length === 0) {
+        return { start: 0, end: 0 };
+      }
+      const start = Math.min(...indices);
+      const end = Math.max(
+        ...indices,
+        ...group.rows.map((row) => lastChildIndex(row.chunkIndex, rows)),
+      );
+      return { start, end };
     };
-  });
 
-  return mergeAdjacent(contexts)
-    .sort((left, right) => left.order - right.order)
-    .map((context) => ({
-      chunkId: context.chunkId,
-      chunkIds: context.chunkIds,
-      documentId: context.documentId,
-      documentTitle: context.documentTitle,
-      content: context.content,
-      chunkIndex: context.chunkIndex,
-      similarity: context.similarity,
-    }));
+    const sorted = [...documentGroups].sort(
+      (left, right) => spanOf(left).start - spanOf(right).start,
+    );
+
+    for (const group of sorted) {
+      const previous = merged[merged.length - 1];
+      if (
+        previous &&
+        previous.documentId === documentId &&
+        spanOf(group).start <= spanOf(previous).end + 1
+      ) {
+        previous.rows = uniqueRows([...previous.rows, ...group.rows]);
+        for (const chunkId of group.chunkIds) {
+          if (!previous.chunkIds.includes(chunkId)) {
+            previous.chunkIds.push(chunkId);
+          }
+        }
+        previous.similarity = Math.max(previous.similarity, group.similarity);
+        previous.order = Math.min(previous.order, group.order);
+        continue;
+      }
+      merged.push({
+        ...group,
+        rows: [...group.rows],
+        chunkIds: [...group.chunkIds],
+      });
+    }
+  }
+
+  return merged;
 }
 
-interface ExpandedContext extends ContextSource {
-  order: number;
-  endIndex: number;
+function lastChildIndex(parentIndex: number, rows: readonly ContextChunkRow[]): number {
+  const parent = rows.find((row) => row.chunkIndex === parentIndex && row.parentId === null);
+  if (!parent) {
+    return parentIndex;
+  }
+
+  let end = parent.chunkIndex;
+  for (const row of rows) {
+    if (row.parentId === parent.id) {
+      end = Math.max(end, row.chunkIndex);
+    }
+  }
+  return end;
 }
 
-function expandShortGroup(group: ContextGroup, rows: readonly ContextChunkRow[]): string {
-  if (group.content.length >= SHORT_CONTEXT_THRESHOLD) {
-    return group.content;
+function expandGroup(
+  group: ContextGroup,
+  documentRows: readonly ContextChunkRow[],
+  consumed: Set<string>,
+): ContextGroup {
+  let contentLength = group.rows.reduce((total, row) => total + row.content.length, 0);
+  if (contentLength >= SHORT_CONTEXT_THRESHOLD || documentRows.length === 0) {
+    return group;
   }
 
-  const parents = rows.filter((row) => row.parentId === null);
-  const pool = parents.length > 0 ? parents : rows;
-  let position = pool.findIndex((row) => row.chunkIndex === group.startIndex);
+  const parents = documentRows.filter((row) => row.parentId === null);
+  const pool = parents.length > 0 ? parents : documentRows;
+  const startIndex = Math.min(...group.rows.map((row) => row.chunkIndex));
+  let position = pool.findIndex((row) => row.chunkIndex === startIndex);
   if (position === -1) {
-    position = pool.findIndex((row) => group.chunkIds.includes(row.id));
+    position = pool.findIndex((row) => group.rows.some((base) => base.id === row.id));
   }
   if (position === -1) {
-    return group.content;
+    return group;
   }
 
-  let content = group.content;
+  const rows = [...group.rows];
+
   for (let distance = 1; distance < pool.length * 2; distance += 1) {
     for (const index of [position - distance, position + distance]) {
       const row = pool[index];
-      if (row && !content.includes(row.content)) {
-        content = `${content}\n\n${row.content}`;
+      if (!row || consumed.has(row.id)) {
+        continue;
       }
-      if (content.length >= EXPANDED_CONTEXT_TARGET) {
-        return content;
+      consumed.add(row.id);
+      rows.push(row);
+      contentLength += row.content.length + 2;
+      if (contentLength >= EXPANDED_CONTEXT_TARGET) {
+        return { ...group, rows: uniqueRows(rows) };
       }
     }
     if (position - distance < 0 && position + distance >= pool.length) {
@@ -159,41 +230,26 @@ function expandShortGroup(group: ContextGroup, rows: readonly ContextChunkRow[])
     }
   }
 
-  return content;
+  return { ...group, rows: uniqueRows(rows) };
 }
 
-function mergeAdjacent(contexts: ExpandedContext[]): ExpandedContext[] {
-  const merged: ExpandedContext[] = [];
+function uniqueRows(rows: readonly ContextChunkRow[]): ContextChunkRow[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return [...byId.values()].sort((left, right) => left.chunkIndex - right.chunkIndex);
+}
 
-  for (const context of contexts) {
-    const previous = merged[merged.length - 1];
-    if (
-      previous &&
-      previous.documentId === context.documentId &&
-      context.chunkIndex <= previous.endIndex + 1 &&
-      context.chunkIndex >= previous.chunkIndex
-    ) {
-      const combinedLength =
-        previous.content.length +
-        (previous.content.includes(context.content) ? 0 : context.content.length + 2);
+function toContextSource(group: ContextGroup): ContextSource {
+  const content = group.rows.map((row) => row.content).join('\n\n');
+  const startIndex =
+    group.rows.length > 0 ? Math.min(...group.rows.map((row) => row.chunkIndex)) : 0;
 
-      if (combinedLength <= MAX_MERGED_CONTEXT_LENGTH) {
-        previous.content = previous.content.includes(context.content)
-          ? previous.content
-          : `${previous.content}\n\n${context.content}`;
-        for (const chunkId of context.chunkIds) {
-          if (!previous.chunkIds.includes(chunkId)) {
-            previous.chunkIds.push(chunkId);
-          }
-        }
-        previous.endIndex = Math.max(previous.endIndex, context.endIndex);
-        previous.similarity = Math.max(previous.similarity, context.similarity);
-        continue;
-      }
-    }
-
-    merged.push(context);
-  }
-
-  return merged;
+  return {
+    chunkId: group.chunkIds[0] ?? '',
+    chunkIds: group.chunkIds,
+    documentId: group.documentId,
+    documentTitle: group.documentTitle,
+    content: content.slice(0, MAX_MERGED_CONTEXT_LENGTH),
+    chunkIndex: startIndex,
+    similarity: group.similarity,
+  };
 }
