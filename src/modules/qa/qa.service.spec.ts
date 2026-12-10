@@ -4,6 +4,7 @@ import type { AppConfigService } from '../../config/app-config.service';
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import type { QueryService } from '../query/query.service';
 import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
+import type { ContextService } from '../retrieval/context.service';
 import type { FusedSearchResult } from '../retrieval/fusion';
 import type { RankedCandidate } from '../retrieval/mmr';
 import type { MmrService } from '../retrieval/mmr.service';
@@ -27,6 +28,8 @@ const results: FusedSearchResult[] = [
     documentId: 'doc-1',
     documentTitle: '员工手册',
     content: '年假 5 天。',
+    parentId: null,
+    chunkIndex: 0,
     rrfScore: 0.95,
   },
 ];
@@ -46,6 +49,7 @@ function createService(
     history?: QueryHistoryMessage[];
     rerank?: RerankService;
     mmr?: MmrService;
+    context?: ContextService;
   } = {},
 ) {
   const employee = options.employee === undefined ? { id: 'employee-1' } : options.employee;
@@ -92,9 +96,23 @@ function createService(
       ),
   );
   const mmr = options.mmr ?? ({ select: mmrSelect } as unknown as MmrService);
+  const expand = vi.fn((candidates: RankedCandidate[]) =>
+    Promise.resolve(
+      candidates.map((candidate) => ({
+        chunkId: candidate.chunkId,
+        chunkIds: [candidate.chunkId],
+        documentId: candidate.documentId,
+        documentTitle: candidate.documentTitle,
+        content: candidate.content,
+        chunkIndex: candidate.chunkIndex,
+        similarity: candidate.rerankScore ?? candidate.rrfScore,
+      })),
+    ),
+  );
+  const context = options.context ?? ({ expand } as unknown as ContextService);
 
   return {
-    service: new QaService(repository, retrieval, chat, query, rerank, mmr, config),
+    service: new QaService(repository, retrieval, chat, query, rerank, mmr, context, config),
     repository,
     retrieval,
     search,
@@ -102,6 +120,7 @@ function createService(
     understand,
     rerank,
     mmr,
+    expand,
     saveExchange,
     findRecentMessages,
     findActiveEmployeeByUnionId,
@@ -409,6 +428,8 @@ describe('QaService', () => {
         documentId: 'doc-1',
         documentTitle: '员工手册',
         content: '年假 5 天。',
+        parentId: null,
+        chunkIndex: 0,
         rrfScore: 0.02,
       },
       {
@@ -416,6 +437,8 @@ describe('QaService', () => {
         documentId: 'doc-2',
         documentTitle: '第二份制度',
         content: '病假 10 天。',
+        parentId: null,
+        chunkIndex: 1,
         rrfScore: 0.01,
       },
     ];
@@ -444,6 +467,47 @@ describe('QaService', () => {
     expect(answer.references[0]?.similarity).toBe(0.85);
   });
 
+  it('uses expanded parent content in the prompt', async () => {
+    let captured: ChatMessage[] = [];
+    const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
+      stream: (messages) => {
+        captured = messages;
+        return (async function* () {
+          await Promise.resolve();
+          yield '回答。';
+          yield '<ref id="c1"/>';
+        })();
+      },
+    };
+    const context = {
+      expand: (candidates: RankedCandidate[]) =>
+        Promise.resolve([
+          {
+            chunkId: candidates[0]?.chunkId ?? '',
+            chunkIds: [candidates[0]?.chunkId ?? ''],
+            documentId: candidates[0]?.documentId ?? '',
+            documentTitle: candidates[0]?.documentTitle ?? '',
+            content: '父块完整内容',
+            chunkIndex: 0,
+            similarity: 0.9,
+          },
+        ]),
+    } as unknown as ContextService;
+    const { service } = createService({ chat, context });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(captured[1]?.content).toContain('父块完整内容');
+    expect(captured[1]?.content).not.toContain('年假 5 天。');
+    expect(answer.references[0]?.similarity).toBe(0.9);
+  });
+
   it('passes the answer top-k to MMR and keeps only five sources', async () => {
     let captured: ChatMessage[] = [];
     const chat: ChatProvider = {
@@ -462,6 +526,8 @@ describe('QaService', () => {
       documentId: `doc-${index + 1}`,
       documentTitle: `制度 ${index + 1}`,
       content: `内容 ${index + 1}`,
+      parentId: null,
+      chunkIndex: index,
       rrfScore: 0.06 - index * 0.01,
     }));
     const { service, mmrSelect } = createService({ results: sixResults, chat });

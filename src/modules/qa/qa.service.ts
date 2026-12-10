@@ -5,6 +5,7 @@ import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/cha
 import { buildQaMessages } from '../../prompts/qa.prompt';
 import { QueryService } from '../query/query.service';
 import { type QueryIntent, RETRIEVAL_INTENTS } from '../query/query.types';
+import { ContextService } from '../retrieval/context.service';
 import { MmrService } from '../retrieval/mmr.service';
 import { RerankService } from '../retrieval/rerank.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
@@ -56,6 +57,7 @@ export class QaService {
     private readonly query: QueryService,
     private readonly rerank: RerankService,
     private readonly mmr: MmrService,
+    private readonly context: ContextService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -102,12 +104,13 @@ export class QaService {
       } else {
         const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates);
         const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
-        const sources = selected.map((result) => ({
-          chunkId: result.chunkId,
-          documentId: result.documentId,
-          documentTitle: result.documentTitle,
-          content: result.content,
-          similarity: result.rerankScore ?? result.rrfScore,
+        const contexts = await this.context.expand(selected);
+        const sources = contexts.map((context) => ({
+          chunkId: context.chunkId,
+          documentId: context.documentId,
+          documentTitle: context.documentTitle,
+          content: context.content,
+          similarity: context.similarity,
         }));
         const messages = buildQaMessages(
           question,

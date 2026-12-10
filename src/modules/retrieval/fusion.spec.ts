@@ -9,6 +9,8 @@ function vectorResult(chunkId: string, similarity = 0.9): VectorSearchResult {
     documentId: `doc-${chunkId}`,
     documentTitle: `title-${chunkId}`,
     content: `content-${chunkId}`,
+    parentId: null,
+    chunkIndex: 0,
     similarity,
   };
 }
@@ -19,6 +21,8 @@ function keywordResult(chunkId: string, score = 2): KeywordSearchResult {
     documentId: `doc-${chunkId}`,
     documentTitle: `title-${chunkId}`,
     content: `content-${chunkId}`,
+    parentId: null,
+    chunkIndex: 0,
     score,
   };
 }

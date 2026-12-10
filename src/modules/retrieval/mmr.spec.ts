@@ -19,6 +19,8 @@ function ranked(chunkId: string, score: number): RankedCandidate {
     documentId: `doc-${chunkId}`,
     documentTitle: `title-${chunkId}`,
     content: `content-${chunkId}`,
+    parentId: null,
+    chunkIndex: 0,
     rrfScore: score,
     compositeScore: score,
   };
@@ -30,6 +32,8 @@ function reranked(chunkId: string, rrfScore: number, rerankScore?: number): Rera
     documentId: `doc-${chunkId}`,
     documentTitle: `title-${chunkId}`,
     content: `content-${chunkId}`,
+    parentId: null,
+    chunkIndex: 0,
     rrfScore,
     rerankScore,
   };

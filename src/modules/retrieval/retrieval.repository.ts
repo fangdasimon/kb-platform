@@ -15,7 +15,17 @@ export interface VectorSearchResult {
   documentId: string;
   documentTitle: string;
   content: string;
+  parentId: string | null;
+  chunkIndex: number;
   similarity: number;
+}
+
+export interface ContextChunkRow {
+  id: string;
+  docId: string;
+  parentId: string | null;
+  chunkIndex: number;
+  content: string;
 }
 
 export interface RetrievalScope {
@@ -48,6 +58,8 @@ export interface KeywordSearchResult {
   documentId: string;
   documentTitle: string;
   content: string;
+  parentId: string | null;
+  chunkIndex: number;
   score: number;
 }
 
@@ -56,4 +68,5 @@ export interface RetrievalRepository {
   searchByVector(input: VectorSearchInput): Promise<VectorSearchResult[]>;
   searchByKeyword(input: KeywordSearchInput): Promise<KeywordSearchResult[]>;
   findEmbeddings(chunkIds: string[], dimension: number): Promise<Map<string, number[]>>;
+  findDocumentChunks(documentIds: string[]): Promise<ContextChunkRow[]>;
 }
