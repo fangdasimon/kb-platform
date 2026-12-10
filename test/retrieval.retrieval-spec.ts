@@ -16,7 +16,20 @@ import { RetrievalService } from '../src/modules/retrieval/retrieval.service';
 
 function fakeEmbedding(text: string): number[] {
   const vector = new Array<number>(1024).fill(0);
-  if (text.includes('first')) {
+  if (text === 'boundary') {
+    vector[9] = 1;
+  } else if (text.includes('boundary-low')) {
+    vector[9] = 0.14;
+    vector[10] = Math.sqrt(1 - 0.14 * 0.14);
+  } else if (text.includes('boundary-high')) {
+    vector[9] = 0.16;
+    vector[10] = Math.sqrt(1 - 0.16 * 0.16);
+  } else if (text.includes('near-acl')) {
+    vector[6] = 1;
+  } else if (text.includes('far-acl')) {
+    vector[6] = 0.8;
+    vector[7] = 0.6;
+  } else if (text.includes('first')) {
     vector[0] = 1;
   } else if (text.includes('second')) {
     vector[1] = 1;
@@ -54,6 +67,17 @@ describe('Minimal retrieval', () => {
   let aclDocumentBId: string;
   let aclChunkAId: string;
   let aclChunkBId: string;
+  let downpushUserGroup: string;
+  let downpushOtherGroup: string;
+  let downpushDocumentXId: string;
+  let downpushDocumentYId: string;
+  let downpushDocumentZId: string;
+  let downpushChunkXId: string;
+  let downpushChunkYId: string;
+  let downpushChunkZId: string;
+  let boundaryDocumentId: string;
+  let boundaryLowChunkId: string;
+  let boundaryHighChunkId: string;
   const chunkIds: string[] = [];
 
   beforeAll(async () => {
@@ -310,12 +334,109 @@ describe('Minimal retrieval', () => {
         classification,
       });
     }
+
+    // Two nearest chunks are inaccessible to `downpushUserGroup`; a farther
+    // chunk is accessible. A down-pushed ACL filter must still return the far
+    // chunk, while a post-filter would have discarded the topK first.
+    downpushUserGroup = randomUUID();
+    downpushOtherGroup = randomUUID();
+    downpushDocumentXId = randomUUID();
+    downpushDocumentYId = randomUUID();
+    downpushDocumentZId = randomUUID();
+    downpushChunkXId = randomUUID();
+    downpushChunkYId = randomUUID();
+    downpushChunkZId = randomUUID();
+
+    for (const [documentId, title, chunkId, content, aclGroupIds] of [
+      [downpushDocumentXId, 'ACL near X', downpushChunkXId, 'near-acl one', [downpushOtherGroup]],
+      [downpushDocumentYId, 'ACL near Y', downpushChunkYId, 'near-acl two', [downpushOtherGroup]],
+      [downpushDocumentZId, 'ACL far Z', downpushChunkZId, 'far-acl policy', [downpushUserGroup]],
+    ] as const) {
+      await prisma.document.create({
+        data: {
+          id: documentId,
+          kbId,
+          title,
+          sourceUri: `test/t023-${documentId}`,
+          classification: 1,
+          aclGroupIds: [...aclGroupIds],
+          derivedFrom: [],
+          status: 'completed',
+        },
+      });
+      await prisma.chunk.create({
+        data: {
+          id: chunkId,
+          docId: documentId,
+          kbId,
+          chunkIndex: 0,
+          content,
+          aclGroupIds: [...aclGroupIds],
+          classification: 1,
+        },
+      });
+      await service.indexChunk({
+        chunkId,
+        kbId,
+        content,
+        aclGroupIds: [...aclGroupIds],
+        classification: 1,
+      });
+    }
+
+    boundaryDocumentId = randomUUID();
+    boundaryLowChunkId = randomUUID();
+    boundaryHighChunkId = randomUUID();
+    await prisma.document.create({
+      data: {
+        id: boundaryDocumentId,
+        kbId,
+        title: 'Threshold boundary document',
+        sourceUri: 'test/t023-boundary',
+        classification: 1,
+        aclGroupIds: [],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
+    for (const [chunkId, chunkIndex, content] of [
+      [boundaryLowChunkId, 0, 'boundary-low text'],
+      [boundaryHighChunkId, 1, 'boundary-high text'],
+    ] as const) {
+      await prisma.chunk.create({
+        data: {
+          id: chunkId,
+          docId: boundaryDocumentId,
+          kbId,
+          chunkIndex,
+          content,
+          aclGroupIds: [],
+          classification: 1,
+        },
+      });
+      await service.indexChunk({
+        chunkId,
+        kbId,
+        content,
+        aclGroupIds: [],
+        classification: 1,
+      });
+    }
   });
 
   afterAll(async () => {
-    if (aclDocumentAId || aclDocumentBId) {
+    const aclDocumentIds = [
+      aclDocumentAId,
+      aclDocumentBId,
+      downpushDocumentXId,
+      downpushDocumentYId,
+      downpushDocumentZId,
+      boundaryDocumentId,
+    ].filter((id) => id !== undefined);
+
+    if (aclDocumentIds.length > 0) {
       await prisma.document
-        .deleteMany({ where: { id: { in: [aclDocumentAId, aclDocumentBId] } } })
+        .deleteMany({ where: { id: { in: aclDocumentIds } } })
         .catch(() => undefined);
     }
     if (otherDocumentId) {
@@ -417,5 +538,32 @@ describe('Minimal retrieval', () => {
     const results = await service.search('orthogonal', kbId, 10);
 
     expect(results).toEqual([]);
+  });
+
+  it('keeps a farther accessible chunk when the nearest topK are inaccessible', async () => {
+    const inaccessible = await service.search('near-acl', kbId, 2, {
+      aclGroupIds: [downpushOtherGroup],
+      maxClassification: 1,
+    });
+    expect(inaccessible.map((result) => result.chunkId)).toEqual([
+      downpushChunkXId,
+      downpushChunkYId,
+    ]);
+
+    // A post-filter would take the two similarity-1 chunks above, discard both,
+    // and return nothing. The ACL filter inside the query must surface Z instead.
+    const accessible = await service.search('near-acl', kbId, 2, {
+      aclGroupIds: [downpushUserGroup],
+      maxClassification: 1,
+    });
+    expect(accessible.map((result) => result.chunkId)).toEqual([downpushChunkZId]);
+    expect(accessible[0]?.similarity).toBeCloseTo(0.8, 2);
+  });
+
+  it('applies the threshold boundary between 0.14 and 0.16 similarity', async () => {
+    const results = await service.search('boundary', kbId, 10);
+
+    expect(results.map((result) => result.chunkId)).toEqual([boundaryHighChunkId]);
+    expect(results[0]?.similarity).toBeCloseTo(0.16, 2);
   });
 });

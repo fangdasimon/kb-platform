@@ -78,6 +78,11 @@ export class RetrievalService {
     });
   }
 
+  /**
+   * `scope` is optional during P2 because organisation sync does not exist yet;
+   * omitting it disables ACL filtering (fail-open). T-035 must make it required
+   * once groups are available so new callers cannot bypass ACL by accident.
+   */
   async search(
     query: string,
     kbId: string,
