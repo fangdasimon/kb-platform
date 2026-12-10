@@ -208,6 +208,7 @@ async function main() {
               ? expected.filter((code) => codes.includes(code)).length / codes.length
               : 0,
         });
+        await delay(CASE_DELAY_MS);
       }
 
       perConfig.push({
