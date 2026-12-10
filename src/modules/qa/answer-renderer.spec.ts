@@ -43,20 +43,28 @@ describe('renderAnswer', () => {
     expect(rendered.references[1]?.chunkIds).toEqual(['chunk-2', 'chunk-3']);
   });
 
-  it('resolves the cited alias, not its list position', () => {
-    const rendered = renderAnswer('需申请<ref id="c2"/>', items);
+  it('resolves by bundle alias even when array order does not match', () => {
+    const reversed = [items[1], items[0]] as ContextItem[];
 
-    expect(rendered.answer).toBe('需申请[1]\n\n参考资料：\n1. 《考勤制度》');
-    expect(rendered.references[0]?.chunkId).toBe('chunk-2');
+    const rendered = renderAnswer('年假 5 天<ref id="c1"/>', reversed);
+
+    // Position-based lookup would pick the c2 item (考勤制度) here.
+    expect(rendered.references[0]?.chunkId).toBe('chunk-1');
+    expect(rendered.references[0]?.title).toBe('员工手册');
+    expect(rendered.answer).toBe('年假 5 天[1]\n\n参考资料：\n1. 《员工手册》');
   });
 
   it('drops unknown and malformed aliases, then falls back to retrieved sources', () => {
-    const rendered = renderAnswer('年假 5 天<ref id="c9"/><ref id="c1"></ref>', items);
+    const rendered = renderAnswer(
+      '年假 5 天<ref id="c0"/><ref id="c01"/><ref id="C1"/><ref id="c9"/><ref id="c1"></ref>',
+      items,
+    );
 
     expect(rendered.answer).toBe(
       '年假 5 天\n\n参考资料（检索命中）：\n1. 《员工手册》\n2. 《考勤制度》',
     );
     expect(rendered.references).toHaveLength(2);
+    expect(rendered.answer).not.toContain('[1]');
   });
 
   it('does not attach sources to an explicit no-answer reply', () => {

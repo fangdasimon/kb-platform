@@ -1,4 +1,4 @@
-import { type ContextItem, findContextByAlias } from '../context/context-bundle';
+import { type ContextItem, resolveContextAlias } from '../context/context-bundle';
 import type { QaReference } from './qa.repository';
 
 export interface QaAnswer {
@@ -18,8 +18,8 @@ export function renderAnswer(raw: string, items: readonly ContextItem[]): QaAnsw
   const references: QaReference[] = [];
   const displayIndexes = new Map<string, number>();
 
-  let answer = raw.replace(/<ref\s+id="(c[1-9]\d*)"\s*\/>/g, (_match, alias: string) => {
-    const item = findContextByAlias(items, alias);
+  let answer = raw.replace(/<ref\s+id="([^"]*)"\s*\/>/g, (_match, alias: string) => {
+    const item = resolveContextAlias(items, alias);
     if (!item) {
       return '';
     }

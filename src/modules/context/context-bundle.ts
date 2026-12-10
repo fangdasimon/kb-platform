@@ -41,9 +41,16 @@ export function buildContextItems(inputs: readonly ContextItemInput[]): ContextI
   }));
 }
 
-export function findContextByAlias(
+/**
+ * Single alias parser used by the renderer. Anything that is not `cN` (N>=1)
+ * resolves to undefined, so malformed model output fails closed.
+ */
+export function resolveContextAlias(
   items: readonly ContextItem[],
   alias: string,
 ): ContextItem | undefined {
+  if (!CONTEXT_ALIAS_PATTERN.test(alias)) {
+    return undefined;
+  }
   return items.find((item) => item.alias === alias);
 }

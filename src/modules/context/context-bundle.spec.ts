@@ -4,7 +4,7 @@ import {
   buildContextItems,
   CONTEXT_ALIAS_PATTERN,
   type ContextItemInput,
-  findContextByAlias,
+  resolveContextAlias,
 } from './context-bundle';
 
 function input(chunkId: string, chunkIds?: string[]): ContextItemInput {
@@ -34,12 +34,15 @@ describe('buildContextItems', () => {
     expect(items[1]?.chunkIds).toEqual(['c']);
   });
 
-  it('finds items only by aliases that were actually assigned', () => {
+  it('resolves items only by well-formed aliases that were actually assigned', () => {
     const items = buildContextItems([input('a'), input('b')]);
 
-    expect(findContextByAlias(items, 'c2')?.chunkId).toBe('b');
-    expect(findContextByAlias(items, 'c9')).toBeUndefined();
-    expect(findContextByAlias(items, 'x1')).toBeUndefined();
+    expect(resolveContextAlias(items, 'c2')?.chunkId).toBe('b');
+    expect(resolveContextAlias(items, 'c9')).toBeUndefined();
+    expect(resolveContextAlias(items, 'x1')).toBeUndefined();
+    expect(resolveContextAlias(items, 'c0')).toBeUndefined();
+    expect(resolveContextAlias(items, 'c01')).toBeUndefined();
+    expect(resolveContextAlias(items, 'C1')).toBeUndefined();
   });
 
   it('locks the alias format to cN starting at 1', () => {

@@ -292,7 +292,9 @@ describe('Q&A exchange', () => {
     expect(messages[1]?.role).toBe('assistant');
     expect(messages[1]?.content).toContain('年假 5 天。[1]');
     expect(messages[1]?.references).toEqual(
-      expect.arrayContaining([expect.objectContaining({ chunkId: CHUNK_ID })]),
+      expect.arrayContaining([
+        expect.objectContaining({ chunkId: CHUNK_ID, chunkIds: [CHUNK_ID] }),
+      ]),
     );
   });
 
