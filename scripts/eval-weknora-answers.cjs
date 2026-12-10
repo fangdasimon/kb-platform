@@ -197,13 +197,17 @@ async function ask(baseUrl, token, kbId, query) {
     throw new Error(`weknora chat failed: ${response.status}`);
   }
 
-  const raw = await response.text();
+  // Parse the SSE stream incrementally so firstAnswerDelayMs measures the
+  // arrival of the first answer event, not the end of the stream.
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
   let text = '';
   let references = 0;
 
-  for (const line of raw.split('\n')) {
+  const handleLine = (line) => {
     if (!line.startsWith('data:')) {
-      continue;
+      return;
     }
     try {
       const event = JSON.parse(line.slice(5));
@@ -219,7 +223,23 @@ async function ask(baseUrl, token, kbId, query) {
     } catch {
       // Ignore malformed SSE frames.
     }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    for (const line of lines) {
+      handleLine(line);
+    }
   }
+  // The stream may end without a trailing newline; flush what is left.
+  handleLine(`${buffer}${decoder.decode()}`);
 
   await fetch(`${baseUrl}/api/v1/sessions/${sessionId}`, {
     method: 'DELETE',
