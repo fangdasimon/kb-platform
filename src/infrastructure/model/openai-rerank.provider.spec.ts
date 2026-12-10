@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { AppConfigService } from '../../config/app-config.service';
+import { OpenAiRerankProvider } from './openai-rerank.provider';
+
+const config = {
+  modelBaseUrl: 'http://model.local/v1/',
+  modelApiKey: 'secret-key',
+  rerankModel: 'rerank-model',
+} as unknown as AppConfigService;
+
+describe('OpenAiRerankProvider', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sends the query and documents and returns valid scores sorted by relevance', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          results: [
+            { index: 1, relevance_score: 0.9 },
+            { index: 0, relevance_score: 0.4 },
+            { index: 0, relevance_score: 0.2 },
+            { index: 9, relevance_score: 0.7 },
+            { index: 2, relevance_score: 'bad' },
+          ],
+        }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new OpenAiRerankProvider(config);
+    const results = await provider.rerank('年假', ['a', 'b'], 2);
+
+    expect(results).toEqual([
+      { index: 1, score: 0.9 },
+      { index: 0, score: 0.4 },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://model.local/v1/rerank',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer secret-key' }),
+      }),
+    );
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      model: 'rerank-model',
+      query: '年假',
+      documents: ['a', 'b'],
+      top_n: 2,
+    });
+  });
+
+  it('returns no results without calling the gateway for an empty document list', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new OpenAiRerankProvider(config);
+
+    await expect(provider.rerank('年假', [])).resolves.toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-success response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+
+    const provider = new OpenAiRerankProvider(config);
+    await expect(provider.rerank('年假', ['a'])).rejects.toThrowError(/503/);
+  });
+
+  it('rejects a response without a results array', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({}) }),
+    );
+
+    const provider = new OpenAiRerankProvider(config);
+    await expect(provider.rerank('年假', ['a'])).rejects.toThrowError(/results/);
+  });
+});

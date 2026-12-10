@@ -72,6 +72,7 @@ describe('validateEnv', () => {
       S3_FORCE_PATH_STYLE: true,
       FEISHU_ENABLED: false,
       EMBEDDING_DIM: 1024,
+      RERANK_MODEL: 'qwen3-rerank',
     });
   });
 

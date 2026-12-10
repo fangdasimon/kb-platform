@@ -9,6 +9,7 @@ import type { ChatMessage } from '../src/infrastructure/model/chat-provider.port
 import { CHAT_PROVIDER } from '../src/infrastructure/model/chat-provider.port';
 import { EmbeddingModule } from '../src/infrastructure/model/embedding.module';
 import { EMBEDDING_PROVIDER } from '../src/infrastructure/model/embedding-provider.port';
+import { RERANK_PROVIDER } from '../src/infrastructure/model/rerank-provider.port';
 import { stableConversationId } from '../src/modules/qa/conversation-id';
 import { QaModule } from '../src/modules/qa/qa.module';
 import { GREETING_REPLY, QaService } from '../src/modules/qa/qa.service';
@@ -57,6 +58,13 @@ describe('Q&A exchange', () => {
     })
       .overrideProvider(EMBEDDING_PROVIDER)
       .useValue({ embed: (text: string) => Promise.resolve(embeddingFor(text)) })
+      .overrideProvider(RERANK_PROVIDER)
+      .useValue({
+        rerank: (_query: string, documents: string[]) =>
+          Promise.resolve(
+            documents.map((_document, index) => ({ index, score: 0.9 - index * 0.1 })),
+          ),
+      })
       .overrideProvider(CHAT_PROVIDER)
       .useValue({
         complete: (messages: ChatMessage[]) => {

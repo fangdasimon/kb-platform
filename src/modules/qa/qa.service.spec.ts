@@ -5,6 +5,7 @@ import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-
 import type { QueryService } from '../query/query.service';
 import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
 import type { FusedSearchResult } from '../retrieval/fusion';
+import type { RerankService } from '../retrieval/rerank.service';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 import type { QaRepository } from './qa.repository';
 import {
@@ -41,6 +42,7 @@ function createService(
     chat?: ChatProvider;
     understanding?: QueryUnderstanding;
     history?: QueryHistoryMessage[];
+    rerank?: RerankService;
   } = {},
 ) {
   const employee = options.employee === undefined ? { id: 'employee-1' } : options.employee;
@@ -67,13 +69,24 @@ function createService(
   };
   const understand = vi.fn().mockResolvedValue(options.understanding ?? DEFAULT_UNDERSTANDING);
   const query = { understand } as unknown as QueryService;
+  const rerankCall = vi.fn(
+    (_query: string, candidates: FusedSearchResult[]): Promise<FusedSearchResult[]> =>
+      Promise.resolve(
+        candidates.map((candidate, index) => ({
+          ...candidate,
+          rerankScore: 0.95 - index * 0.1,
+        })),
+      ),
+  );
+  const rerank = options.rerank ?? ({ rerank: rerankCall } as unknown as RerankService);
 
   return {
-    service: new QaService(repository, retrieval, chat, query, config),
+    service: new QaService(repository, retrieval, chat, query, rerank, config),
     repository,
     retrieval,
     search,
     understand,
+    rerank,
     saveExchange,
     findRecentMessages,
     findActiveEmployeeByUnionId,
@@ -97,7 +110,7 @@ describe('QaService', () => {
       },
     );
 
-    expect(search).toHaveBeenCalledWith('年假有几天？', 'kb-1', 3);
+    expect(search).toHaveBeenCalledWith('年假有几天？', 'kb-1', 10);
     expect(tokens).toEqual(['年假', ' 5 天。', '<ref id="c1"/>', '<ref id="c9"/>']);
     expect(answer.answer).toBe('年假 5 天。[1]\n\n参考资料：\n1. 《员工手册》');
     expect(answer.references).toEqual([
@@ -340,7 +353,7 @@ describe('QaService', () => {
         question: '那这个呢？',
       });
 
-      expect(search).toHaveBeenCalledWith('年假规定', 'kb-1', 3);
+      expect(search).toHaveBeenCalledWith('年假规定', 'kb-1', 10);
     }
   });
 
@@ -360,6 +373,59 @@ describe('QaService', () => {
 
     expect(findRecentMessages).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f-]{36}$/), 6);
     expect(understand).toHaveBeenCalledWith('那病假呢？', history);
+  });
+
+  it('uses the reranked order for the prompt and references', async () => {
+    let captured: ChatMessage[] = [];
+    const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
+      stream: (messages) => {
+        captured = messages;
+        return (async function* () {
+          await Promise.resolve();
+          yield '按第二份制度回答。';
+          yield '<ref id="c1"/>';
+        })();
+      },
+    };
+    const twoResults: FusedSearchResult[] = [
+      {
+        chunkId: 'chunk-1',
+        documentId: 'doc-1',
+        documentTitle: '员工手册',
+        content: '年假 5 天。',
+        rrfScore: 0.02,
+      },
+      {
+        chunkId: 'chunk-2',
+        documentId: 'doc-2',
+        documentTitle: '第二份制度',
+        content: '病假 10 天。',
+        rrfScore: 0.01,
+      },
+    ];
+    const rerank = {
+      rerank: (_query: string, candidates: FusedSearchResult[]) =>
+        Promise.resolve(
+          [...candidates].reverse().map((candidate, index) => ({
+            ...candidate,
+            rerankScore: 0.9 - index * 0.1,
+          })),
+        ),
+    } as unknown as RerankService;
+    const { service } = createService({ results: twoResults, chat, rerank });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(captured[1]?.content).toContain('[c1] 文档：第二份制度');
+    expect(answer.answer).toContain('[1]');
+    expect(answer.references[0]?.title).toBe('第二份制度');
+    expect(answer.references[0]?.similarity).toBe(0.9);
   });
 
   it('retrieves with the rewritten query and generates from the original question', async () => {
@@ -391,7 +457,7 @@ describe('QaService', () => {
       question: '年假能休几天啊',
     });
 
-    expect(search).toHaveBeenCalledWith('员工带薪年假天数 制度', 'kb-1', 3);
+    expect(search).toHaveBeenCalledWith('员工带薪年假天数 制度', 'kb-1', 10);
     expect(captured[1]?.content).toContain('问题：年假能休几天啊');
   });
 });

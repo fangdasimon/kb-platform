@@ -43,6 +43,10 @@ export class AppConfigService {
     return this.config.get('CHAT_MODEL', { infer: true });
   }
 
+  get rerankModel(): Env['RERANK_MODEL'] {
+    return this.config.get('RERANK_MODEL', { infer: true });
+  }
+
   get embeddingModel(): Env['EMBEDDING_MODEL'] {
     return this.config.get('EMBEDDING_MODEL', { infer: true });
   }
