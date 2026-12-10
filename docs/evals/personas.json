@@ -1,0 +1,8 @@
+{
+  "employee:any": "eval-all-001",
+  "employee:销售部": "eval-sales-001",
+  "employee:财务部": "eval-finance-001",
+  "employee:研发部": "eval-rd-001",
+  "leaver:研发部": "eval-leaver-001",
+  "contractor": "eval-contractor-001"
+}

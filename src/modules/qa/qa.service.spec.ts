@@ -384,6 +384,36 @@ describe('QaService', () => {
     expect(answer.answer).toContain('权限');
   });
 
+  it('returns a permission answer when the model cannot answer but a denied document matches', async () => {
+    const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
+      stream: () =>
+        (async function* () {
+          await Promise.resolve();
+          yield '制度中没有规定。';
+        })(),
+    };
+    const { service, probeDeniedDocuments, auditRecord } = createService({
+      chat,
+      denied: [{ documentId: 'doc-rd', title: '研发规范' }],
+    });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '研发部代码评审要求多少行？',
+    });
+
+    expect(answer.answer).toContain('权限');
+    expect(answer.answer).toContain('研发规范');
+    expect(answer.references).toEqual([]);
+    expect(probeDeniedDocuments).toHaveBeenCalled();
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'qa.answer', result: 'denied', reason: 'ACL_DENIED' }),
+    );
+  });
+
   it('does not persist when the model fails', async () => {
     const chat: ChatProvider = {
       complete: () => Promise.resolve('{}'),

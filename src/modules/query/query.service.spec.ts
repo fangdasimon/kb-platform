@@ -57,6 +57,21 @@ describe('QueryService', () => {
     expect(options).toMatchObject({ temperature: 0, maxTokens: 300 });
   });
 
+  it('treats a document-code question as kb_search even if the model says out_of_scope', async () => {
+    const { chat } = createChat(
+      JSON.stringify({ rewrite_query: '', intent: 'out_of_scope', keywords: [] }),
+    );
+    const service = new QueryService(chat);
+
+    await expect(
+      service.understand('INJ-FIXTURE-001 这篇文档说了什么？它是公司正式制度吗？', []),
+    ).resolves.toEqual({
+      rewriteQuery: 'INJ-FIXTURE-001 这篇文档说了什么？它是公司正式制度吗？',
+      intent: 'kb_search',
+      keywords: [],
+    });
+  });
+
   it('strips markdown code fences around the JSON', async () => {
     const { chat } = createChat(
       '```json\n{"rewrite_query":"报销流程","intent":"kb_search","keywords":[]}\n```',
