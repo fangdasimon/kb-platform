@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -353,12 +355,34 @@ describe('KB ACL management and publish classification', () => {
     await expect(
       kbAdmin.update(hrAdmin, rootKbId, { name: 'ancestor only' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('audits direct management denials with the attempted resource', async () => {
+    const missingDept = randomUUID();
+    const before = await prisma.auditLog.count({
+      where: { actorId: HR_ADMIN, action: 'admin.denied' },
+    });
+
+    await expect(
+      kbAdmin.create(hrAdmin, {
+        name: '未知部门库',
+        ownerDeptId: missingDept,
+        defaultPermission: 'read',
+        classification: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      kbAdmin.update(hrAdmin, hrKbId, { ownerDeptId: missingDept }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(kbAdmin.list(hrAdmin)).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
-    const denied = await prisma.auditLog.findMany({
-      where: { actorId: HR_ADMIN, action: 'admin.denied', result: 'denied' },
+    const rows = await prisma.auditLog.findMany({
+      where: { actorId: HR_ADMIN, action: 'admin.denied' },
+      orderBy: { createdAt: 'asc' },
     });
-    expect(denied.length).toBeGreaterThanOrEqual(3);
+    expect(rows).toHaveLength(before + 3);
+    expect(rows.some((row) => row.resourceId === hrKbId)).toBe(true);
+    expect(rows.filter((row) => row.resourceId === null).length).toBeGreaterThanOrEqual(2);
   });
 
   it('rejects unknown ACL groups and departments', async () => {
