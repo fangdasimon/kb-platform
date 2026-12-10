@@ -1,15 +1,18 @@
-import type { IncomingMessage } from 'node:http';
 import { Readable } from 'node:stream';
 
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { UserAccess } from '../../modules/acl/acl.types';
+import type { AdminAccessService } from '../admin/admin-access.service';
+import type { AuthenticatedRequest } from '../auth/employee-auth.guard';
 import { DocumentStatusService } from './document-status.service';
 import { DocumentUploadService } from './document-upload.service';
 import { DocumentValidationError } from './document-validation';
@@ -17,18 +20,37 @@ import { IngestController } from './ingest.controller';
 
 const KB_ID = '00000000-0000-4000-8000-000000000001';
 const DOCUMENT_ID = '00000000-0000-4000-8000-000000000002';
+const ACCESS: UserAccess = {
+  employeeId: '00000000-0000-4000-8000-000000000003',
+  unionId: 'union-1',
+  name: 'Test',
+  status: 'active',
+  departments: [],
+  directDepartments: [],
+  groups: [],
+  clearance: 0,
+};
 
 function createController() {
   const upload = vi.fn().mockResolvedValue({ documentId: DOCUMENT_ID, taskId: 'task-1' });
   const uploadService = { upload } as unknown as DocumentUploadService;
   const getStatus = vi.fn().mockResolvedValue(null);
-  const statusService = { getStatus } as unknown as DocumentStatusService;
-  return { controller: new IngestController(uploadService, statusService), upload, getStatus };
+  const getKbOwnerPath = vi.fn().mockResolvedValue('/test/dept');
+  const statusService = { getStatus, getKbOwnerPath } as unknown as DocumentStatusService;
+  const canManageKnowledgeBase = vi.fn().mockReturnValue(true);
+  const adminAccess = { canManageKnowledgeBase } as unknown as AdminAccessService;
+  return {
+    controller: new IngestController(uploadService, statusService, adminAccess),
+    upload,
+    getStatus,
+    canManageKnowledgeBase,
+  };
 }
 
-function request(body = 'pdf'): IncomingMessage {
-  const stream = Readable.from(Buffer.from(body));
-  return stream as unknown as IncomingMessage;
+function request(body = 'pdf'): AuthenticatedRequest {
+  const stream = Readable.from(Buffer.from(body)) as unknown as AuthenticatedRequest;
+  stream.access = ACCESS;
+  return stream;
 }
 
 const headers = {
@@ -108,6 +130,7 @@ describe('IngestController', () => {
         fileType: 'pdf',
         classification: 1,
       }),
+      ACCESS,
     );
   });
 
@@ -124,9 +147,34 @@ describe('IngestController', () => {
   it('validates the status path id before querying', async () => {
     const { controller, getStatus } = createController();
 
-    await expect(controller.status('not-a-uuid')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.status('not-a-uuid', request())).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     expect(getStatus).not.toHaveBeenCalled();
 
-    await expect(controller.status(DOCUMENT_ID)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.status(DOCUMENT_ID, request())).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('returns status only to admins of the document KB', async () => {
+    const { controller, getStatus, canManageKnowledgeBase } = createController();
+    getStatus.mockResolvedValue({
+      id: DOCUMENT_ID,
+      status: 'completed',
+      progress: 100,
+      errorCode: null,
+      errorMessage: null,
+    });
+
+    await expect(controller.status(DOCUMENT_ID, request())).resolves.toMatchObject({
+      id: DOCUMENT_ID,
+      status: 'completed',
+    });
+
+    canManageKnowledgeBase.mockReturnValue(false);
+    await expect(controller.status(DOCUMENT_ID, request())).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });

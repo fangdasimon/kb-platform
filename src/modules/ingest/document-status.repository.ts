@@ -49,4 +49,6 @@ export interface DocumentStatusRepository {
     patch?: DocumentTransitionPatch,
   ): Promise<boolean>;
   findStatus(documentId: string): Promise<DocumentStatusView | null>;
+  /** Owner department path of the document's KB, for admin checks. */
+  findKbOwnerPath(documentId: string): Promise<string | null>;
 }

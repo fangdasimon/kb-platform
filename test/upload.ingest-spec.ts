@@ -17,6 +17,7 @@ import {
   type ObjectStorage,
 } from '../src/infrastructure/storage/object-storage.port';
 import { StorageModule } from '../src/infrastructure/storage/storage.module';
+import type { UserAccess } from '../src/modules/acl/acl.types';
 import { DocumentIngestProcessor } from '../src/modules/ingest/document-ingest.processor';
 import { DocumentUploadService } from '../src/modules/ingest/document-upload.service';
 import { IngestModule } from '../src/modules/ingest/ingest.module';
@@ -33,6 +34,8 @@ describe('Upload pipeline', () => {
   let employeeId: string;
   let kbId: string;
   let otherKbId: string;
+  let adminGroupId: string;
+  let actor: UserAccess;
   let documentId: string | undefined;
   const extraDocumentIds: string[] = [];
   const storageKeys: string[] = [];
@@ -117,6 +120,39 @@ describe('Upload pipeline', () => {
         createdBy: employeeId,
       },
     });
+
+    await prisma.aclGroup.create({
+      data: {
+        type: 'dept_subtree',
+        refId: departmentId,
+        name: `T-021 subtree ${departmentId}`,
+        classification: 1,
+      },
+    });
+    let adminGroup = await prisma.aclGroup.findFirst({
+      where: { type: 'group', refId: null, name: '平台管理员' },
+    });
+    if (!adminGroup) {
+      adminGroup = await prisma.aclGroup.create({
+        data: { type: 'group', refId: null, name: '平台管理员', classification: 1 },
+      });
+    }
+    adminGroupId = adminGroup.id;
+    await prisma.aclGroupMember.create({
+      data: { groupId: adminGroup.id, subjectType: 'employee', subjectId: employeeId },
+    });
+    actor = {
+      employeeId,
+      unionId: `union-${employeeId}`,
+      name: 'T-021 User',
+      status: 'active',
+      departments: [{ id: departmentId, path: `/test/${departmentId}`, name: 'T-021 Department' }],
+      directDepartments: [
+        { id: departmentId, path: `/test/${departmentId}`, name: 'T-021 Department' },
+      ],
+      groups: [{ id: adminGroup.id, type: 'group', name: '平台管理员', classification: 1 }],
+      clearance: 1,
+    };
   });
 
   afterAll(async () => {
@@ -133,6 +169,16 @@ describe('Upload pipeline', () => {
         await prisma.knowledgeBase.delete({ where: { id } }).catch(() => undefined);
       }
     }
+    if (adminGroupId && employeeId) {
+      await prisma.aclGroupMember
+        .deleteMany({ where: { groupId: adminGroupId, subjectId: employeeId } })
+        .catch(() => undefined);
+    }
+    if (departmentId) {
+      await prisma.aclGroup
+        .deleteMany({ where: { type: 'dept_subtree', refId: departmentId } })
+        .catch(() => undefined);
+    }
     if (employeeId) {
       await prisma.employee.delete({ where: { id: employeeId } }).catch(() => undefined);
     }
@@ -145,15 +191,18 @@ describe('Upload pipeline', () => {
   it('uploads a pending document, processes it, and indexes children', async () => {
     const buffer = await readFile(join(process.cwd(), 'test/fixtures/sample.pdf'));
 
-    const upload = await uploadService.upload({
-      kbId,
-      title: 'T-021 sample',
-      fileName: 'sample.pdf',
-      fileType: 'pdf',
-      buffer,
-      classification: 1,
-      aclGroupIds: [],
-    });
+    const upload = await uploadService.upload(
+      {
+        kbId,
+        title: 'T-021 sample',
+        fileName: 'sample.pdf',
+        fileType: 'pdf',
+        buffer,
+        classification: 1,
+        aclGroupIds: [],
+      },
+      actor,
+    );
     documentId = upload.documentId;
 
     const pending = await prisma.document.findUniqueOrThrow({ where: { id: documentId } });
@@ -186,26 +235,32 @@ describe('Upload pipeline', () => {
     expect(embeddings).toHaveLength(children.length);
 
     await expect(
-      uploadService.upload({
-        kbId,
-        title: 'duplicate',
+      uploadService.upload(
+        {
+          kbId,
+          title: 'duplicate',
+          fileName: 'sample.pdf',
+          fileType: 'pdf',
+          buffer,
+          classification: 1,
+          aclGroupIds: [],
+        },
+        actor,
+      ),
+    ).rejects.toMatchObject({ code: 'DUPLICATE', documentId });
+
+    const otherKbUpload = await uploadService.upload(
+      {
+        kbId: otherKbId,
+        title: 'T-021 same bytes other KB',
         fileName: 'sample.pdf',
         fileType: 'pdf',
         buffer,
         classification: 1,
         aclGroupIds: [],
-      }),
-    ).rejects.toMatchObject({ code: 'DUPLICATE', documentId });
-
-    const otherKbUpload = await uploadService.upload({
-      kbId: otherKbId,
-      title: 'T-021 same bytes other KB',
-      fileName: 'sample.pdf',
-      fileType: 'pdf',
-      buffer,
-      classification: 1,
-      aclGroupIds: [],
-    });
+      },
+      actor,
+    );
     extraDocumentIds.push(otherKbUpload.documentId);
     const otherPending = await prisma.document.findUniqueOrThrow({
       where: { id: otherKbUpload.documentId },
@@ -220,15 +275,18 @@ describe('Upload pipeline', () => {
         (_, index) => `## 第 ${index} 节\n\n第${index}条：员工每年享有带薪年假，需提前申请。`,
       ),
     ].join('\n\n');
-    const longUpload = await uploadService.upload({
-      kbId: otherKbId,
-      title: 'T-021 long document',
-      fileName: 'long.md',
-      fileType: 'md',
-      buffer: Buffer.from(longMarkdown),
-      classification: 1,
-      aclGroupIds: [],
-    });
+    const longUpload = await uploadService.upload(
+      {
+        kbId: otherKbId,
+        title: 'T-021 long document',
+        fileName: 'long.md',
+        fileType: 'md',
+        buffer: Buffer.from(longMarkdown),
+        classification: 1,
+        aclGroupIds: [],
+      },
+      actor,
+    );
     extraDocumentIds.push(longUpload.documentId);
     const longPending = await prisma.document.findUniqueOrThrow({
       where: { id: longUpload.documentId },

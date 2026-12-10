@@ -18,7 +18,10 @@ export interface UserAccess {
   unionId: string;
   name: string;
   status: 'active' | 'left';
+  /** Own departments plus every ancestor (group expansion). */
   departments: AccessDepartment[];
+  /** Departments the employee is directly assigned to (admin scope). */
+  directDepartments: AccessDepartment[];
   groups: AccessGroup[];
   /** Highest group classification; 0 when the employee has no groups. */
   clearance: number;

@@ -74,6 +74,10 @@ export class DocumentStatusService {
     return this.repository.findStatus(documentId);
   }
 
+  getKbOwnerPath(documentId: string): Promise<string | null> {
+    return this.repository.findKbOwnerPath(documentId);
+  }
+
   private async transition(
     documentId: string,
     from: readonly DocumentStatus[],

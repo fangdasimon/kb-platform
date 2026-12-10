@@ -30,6 +30,14 @@ export interface ProcessingDocument {
   aclGroupIds: string[];
 }
 
+export interface IngestKnowledgeBase {
+  id: string;
+  classification: number;
+  aclGroupIds: string[];
+  ownerDeptId: string;
+  ownerDeptPath: string;
+}
+
 export interface IngestRepository {
   createPendingDocument(input: PendingDocumentInput): Promise<void>;
   deleteDocument(documentId: string): Promise<void>;
@@ -43,5 +51,7 @@ export interface IngestRepository {
     chunks: NewChunkRow[],
   ): Promise<void>;
   findByKbAndMd5(kbId: string, contentMd5: string): Promise<ExistingIngestDocument | null>;
-  knowledgeBaseExists(kbId: string): Promise<boolean>;
+  findKnowledgeBase(kbId: string): Promise<IngestKnowledgeBase | null>;
+  findAclGroupIds(groupIds: string[]): Promise<string[]>;
+  findDeptSubtreeGroup(departmentId: string): Promise<string | null>;
 }

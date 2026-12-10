@@ -20,9 +20,10 @@ function createService() {
     >()
     .mockResolvedValue(true);
   const findStatus = vi.fn().mockResolvedValue(null);
-  const repository: DocumentStatusRepository = { transition, findStatus };
+  const findKbOwnerPath = vi.fn().mockResolvedValue('/test/dept');
+  const repository: DocumentStatusRepository = { transition, findStatus, findKbOwnerPath };
   const service = new DocumentStatusService(repository);
-  return { service, transition, findStatus };
+  return { service, transition, findStatus, findKbOwnerPath };
 }
 
 describe('DocumentStatusService', () => {

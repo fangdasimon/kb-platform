@@ -53,6 +53,16 @@ export class PrismaAclRepository implements AclRepository {
     `;
   }
 
+  async findDirectDepartments(employeeId: string): Promise<AccessDepartment[]> {
+    return this.prisma.$queryRaw<DepartmentRow[]>`
+      SELECT d.id, d.path, d.name
+      FROM departments d
+      JOIN employee_departments ed ON ed.dept_id = d.id
+      WHERE ed.employee_id = ${employeeId}::uuid
+      ORDER BY d.path
+    `;
+  }
+
   async findGroups(employeeId: string, departmentIds: string[]): Promise<AccessGroup[]> {
     const rows = await this.prisma.$queryRaw<GroupRow[]>`
       WITH RECURSIVE dept_chain AS (

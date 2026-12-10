@@ -3,12 +3,13 @@ import { Module } from '@nestjs/common';
 import { ShutdownService } from './common/shutdown.service';
 import { AppConfigModule } from './config/app-config.module';
 import { HealthModule } from './health/health.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { ChannelModule } from './modules/channel/channel.module';
 import { IngestModule } from './modules/ingest/ingest.module';
 import { QaModule } from './modules/qa/qa.module';
 
 @Module({
-  imports: [AppConfigModule, ChannelModule, QaModule, IngestModule, HealthModule],
+  imports: [AppConfigModule, ChannelModule, QaModule, IngestModule, AdminModule, HealthModule],
   providers: [ShutdownService],
 })
 export class AppModule {}

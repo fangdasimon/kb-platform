@@ -74,6 +74,8 @@ export class AclService {
 
     const departments =
       employee.status === 'active' ? await this.repository.findDepartmentClosure(employee.id) : [];
+    const directDepartments =
+      employee.status === 'active' ? await this.repository.findDirectDepartments(employee.id) : [];
     const groups =
       employee.status === 'active'
         ? await this.repository.findGroups(
@@ -89,6 +91,7 @@ export class AclService {
       name: employee.name,
       status: employee.status,
       departments,
+      directDepartments,
       groups,
       clearance,
     };

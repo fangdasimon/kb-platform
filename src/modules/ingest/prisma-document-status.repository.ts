@@ -37,6 +37,27 @@ export class PrismaDocumentStatusRepository implements DocumentStatusRepository 
     return result.count === 1;
   }
 
+  async findKbOwnerPath(documentId: string): Promise<string | null> {
+    const document = await this.prisma.document.findUnique({
+      where: { id: documentId },
+      select: { kbId: true },
+    });
+    if (!document) {
+      return null;
+    }
+    const knowledgeBase = await this.prisma.knowledgeBase.findUnique({
+      where: { id: document.kbId },
+      select: { ownerDeptId: true },
+    });
+    const department = knowledgeBase
+      ? await this.prisma.department.findUnique({
+          where: { id: knowledgeBase.ownerDeptId },
+          select: { path: true },
+        })
+      : null;
+    return department?.path ?? null;
+  }
+
   async findStatus(documentId: string): Promise<DocumentStatusView | null> {
     const document = await this.prisma.document.findUnique({
       where: { id: documentId },

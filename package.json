@@ -35,6 +35,7 @@
     "test:qa": "vitest run --config vitest.qa.config.mts",
     "test:org": "vitest run --config vitest.org.config.mts",
     "test:acl": "vitest run --config vitest.acl.config.mts",
+    "test:kb": "vitest run --config vitest.kb.config.mts",
     "test:queue": "vitest run --config vitest.queue.config.mts",
     "smoke": "pnpm build && node scripts/smoke.cjs",
     "kb:upload": "node scripts/kb-upload.cjs",
