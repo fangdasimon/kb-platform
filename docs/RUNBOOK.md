@@ -127,6 +127,7 @@ UC-5 演练（离职）：
 - 增量只处理员工变更；部门树或手工组成员变化会升级为全量同步（日志含 `escalated to full`）。
 - cursor 存 Redis（`org:sync:cursor`）；Redis 丢失只会导致下一次全量，不会造成越权。
 - 对账会保留历史离职员工的 user 组与 `status=left` 行用于审计；只有“快照里没有但仍 active”的员工会被判为 drift。
+- 从 HR 移除的部门也会保留（库可能仍以它为 owner，删除会级联破坏 KB/ACL）；对账只把“应有但缺失”的部门判为 drift。
 
 ---
 

@@ -60,7 +60,7 @@ Accepted
 
 - **全量**：worker 启动时和慢周期（默认 300s）执行；对空快照 fail-closed，缺失的 `source=hr-mock` 员工置 `left` 并清空部门/手工组关系。
 - **增量**：默认 60s；读 Redis cursor（`org:sync:cursor`）后只应用员工变更（含调岗、离职移除）。部门树或手工组变更属于结构性变更，升级为全量，避免把半棵树写进去。
-- **对账**：`inspect` 比对部门/员工状态/部门关系/组与成员；发现 drift 即全量修复。历史离职员工（`status=left` 且不在快照）保留用于审计，不算 drift；"不在快照但仍 active"才算。
+- **对账**：`inspect` 比对部门/员工状态/部门关系/组与成员；发现 drift 即全量修复。历史离职员工（`status=left` 且不在快照）与从 HR 移除的部门都保留，不算 drift；"不在快照但仍 active"的员工、"应有但缺失"的部门才算 drift。
 - **隔离**：同步只写 `source=hr-mock` 的数据；demo/eval 员工不受影响。cursor 丢失只会触发下一次全量，不会放宽权限。
 - **可观测**：升级全量、对账修复、失败都在 worker 日志里带 reason；手工入口 `pnpm org:sync -- --incremental|--full|--reconcile`。
 
