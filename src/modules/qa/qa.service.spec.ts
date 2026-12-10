@@ -150,6 +150,7 @@ describe('QaService', () => {
     expect(answer.references).toEqual([
       {
         chunkId: 'chunk-1',
+        chunkIds: ['chunk-1'],
         documentId: 'doc-1',
         title: '员工手册',
         similarity: 0.95,

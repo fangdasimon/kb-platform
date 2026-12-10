@@ -9,8 +9,8 @@ describe('qa prompt', () => {
 
   it('labels contexts with aliases and keeps internal ids out', () => {
     const messages = buildQaMessages('年假有几天？', [
-      { title: '员工手册', content: '年假 5 天。' },
-      { title: '考勤制度', content: '需提前申请。' },
+      { alias: 'c1', title: '员工手册', content: '年假 5 天。' },
+      { alias: 'c2', title: '考勤制度', content: '需提前申请。' },
     ]);
 
     expect(messages).toHaveLength(2);

@@ -279,6 +279,7 @@ describe('Q&A exchange', () => {
     expect(answer.answer).not.toContain('其他部门');
     expect(answer.references).toHaveLength(1);
     expect(answer.references[0]?.chunkId).toBe(CHUNK_ID);
+    expect(answer.references[0]?.chunkIds).toEqual([CHUNK_ID]);
 
     const messages = await prisma.message.findMany({
       where: { conversationId },
