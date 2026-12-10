@@ -81,6 +81,13 @@ Accepted
 - **管理 API**：`/admin/kbs` 的创建/更新/查询都走同一 `KbAdminService` 校验（字段、部门、组存在性、管理员范围）；上传/状态接口复用同一管理员判断。
 - **失败关闭**：owner 部门缺少 `dept_subtree` 组时拒绝发布/管理（`KB_ACL_NOT_CONFIGURED`），要求先跑组织同步。
 
+## T-037 权限预览补充（2026-12-11）
+
+- 预览接口 `/admin/permissions/preview` 复用 `AclService.canReadDocument`，保证“预览说能看”和“检索真能召回”使用同一判定。
+- 管理员范围与 KB 管理一致：平台管理员任意；知识管理员仅限文档所属库 owner 部门的直属部门子树。
+- 未知员工返回 `EMPLOYEE_NOT_FOUND`（不抛 404），离职返回 `EMPLOYEE_INACTIVE`，文档不存在才 404。
+- 返回组、部门、密级等上下文，便于解释“为什么看不到”；不返回文档正文。
+
 ## 参考
 
 - SPEC §3.1~§3.7、§7.3；PLAN T-033~T-038；ADR-005

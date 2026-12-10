@@ -139,6 +139,19 @@ curl 'http://localhost:3000/admin/kbs?ownerDeptId=<dept-uuid>' -H 'x-union-id: <
 - 上传/状态接口现在要求「平台管理员或该库所属部门的知识管理员」；普通员工 403 `FORBIDDEN`。
 - KB 的 owner 部门没有 `dept_subtree` 组时返回 422 `KB_ACL_NOT_CONFIGURED`，先跑组织同步（§2.3）。
 
+### 2.2.3 权限预览（T-037）
+
+```bash
+# 平台管理员，或该文档所属库 owner 部门的知识管理员
+curl 'http://localhost:3000/admin/permissions/preview?unionId=<union>&documentId=<doc-uuid>' \
+  -H 'x-union-id: <admin-union>'
+```
+
+- 返回 `actor`（是否找到、状态）、`document`（密级/ACL）、`allowed`、`reasons`（`ACL_GROUP_MISMATCH` / `CLASSIFICATION_TOO_LOW` / `EMPLOYEE_INACTIVE` / `EMPLOYEE_NOT_FOUND`）、`clearance`、`groups`、`departments`。
+- 判定复用 `AclService.canReadDocument`，与检索/问答完全一致；只做解释，不修改任何数据。
+- 非管理员或跨部门预览返回 403；未知文档 404。
+- 预览访问的审计在 T-038 接入。
+
 ### 2.3 组织同步（T-034）
 
 - 数据源：`src/modules/org/mock/fixtures/org-fixture.json`（14 个部门 / 3 层、40 人、1 离职、2 项目组 + HRBP）。用 `HR_MOCK_FIXTURE_PATH` 指向自定义 JSON 可在不改镜像的情况下演练调岗/离职。

@@ -42,5 +42,8 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     clearMocks: true,
+    // KB tests share the platform/knowledge-admin ACL groups; run files
+    // sequentially so one file's cleanup cannot delete a group another uses.
+    fileParallelism: false,
   },
 });
