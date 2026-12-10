@@ -78,6 +78,8 @@ describe('Minimal retrieval', () => {
   let boundaryDocumentId: string;
   let boundaryLowChunkId: string;
   let boundaryHighChunkId: string;
+  let codeDocumentId: string;
+  let codeChunkId: string;
   const chunkIds: string[] = [];
 
   beforeAll(async () => {
@@ -422,6 +424,40 @@ describe('Minimal retrieval', () => {
         classification: 1,
       });
     }
+
+    codeDocumentId = randomUUID();
+    codeChunkId = randomUUID();
+    const codeContent = '制度编号 CMP-HR-001 报销额度与申请流程。';
+    await prisma.document.create({
+      data: {
+        id: codeDocumentId,
+        kbId,
+        title: '编号检索文档',
+        sourceUri: 'test/t024-code',
+        classification: 1,
+        aclGroupIds: [],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
+    await prisma.chunk.create({
+      data: {
+        id: codeChunkId,
+        docId: codeDocumentId,
+        kbId,
+        chunkIndex: 0,
+        content: codeContent,
+        aclGroupIds: [],
+        classification: 1,
+      },
+    });
+    await service.indexChunk({
+      chunkId: codeChunkId,
+      kbId,
+      content: codeContent,
+      aclGroupIds: [],
+      classification: 1,
+    });
   });
 
   afterAll(async () => {
@@ -432,6 +468,7 @@ describe('Minimal retrieval', () => {
       downpushDocumentYId,
       downpushDocumentZId,
       boundaryDocumentId,
+      codeDocumentId,
     ].filter((id) => id !== undefined);
 
     if (aclDocumentIds.length > 0) {
@@ -545,10 +582,9 @@ describe('Minimal retrieval', () => {
       aclGroupIds: [downpushOtherGroup],
       maxClassification: 1,
     });
-    expect(inaccessible.map((result) => result.chunkId)).toEqual([
-      downpushChunkXId,
-      downpushChunkYId,
-    ]);
+    expect([...inaccessible.map((result) => result.chunkId)].sort()).toEqual(
+      [downpushChunkXId, downpushChunkYId].sort(),
+    );
 
     // A post-filter would take the two similarity-1 chunks above, discard both,
     // and return nothing. The ACL filter inside the query must surface Z instead.
@@ -565,5 +601,55 @@ describe('Minimal retrieval', () => {
 
     expect(results.map((result) => result.chunkId)).toEqual([boundaryHighChunkId]);
     expect(results[0]?.similarity).toBeCloseTo(0.16, 2);
+  });
+
+  it('pushes ACL groups and classification into keyword search', async () => {
+    const allowed = await service.searchKeyword('alpha', kbId, 10, {
+      aclGroupIds: [aclGroupA],
+      maxClassification: 2,
+    });
+    expect(allowed.map((result) => result.chunkId)).toEqual([aclChunkAId]);
+    expect(allowed[0]?.documentId).toBe(aclDocumentAId);
+
+    const wrongGroup = await service.searchKeyword('alpha', kbId, 10, {
+      aclGroupIds: [aclGroupB],
+      maxClassification: 2,
+    });
+    expect(wrongGroup).toEqual([]);
+
+    const lowClearance = await service.searchKeyword('alpha', kbId, 10, {
+      aclGroupIds: [aclGroupA],
+      maxClassification: 1,
+    });
+    expect(lowClearance).toEqual([]);
+
+    const noGroups = await service.searchKeyword('alpha', kbId, 10, {
+      aclGroupIds: [],
+      maxClassification: 2,
+    });
+    expect(noGroups).toEqual([]);
+
+    const beta = await service.searchKeyword('beta', kbId, 10, {
+      aclGroupIds: [aclGroupB],
+      maxClassification: 1,
+    });
+    expect(beta.map((result) => result.chunkId)).toEqual([aclChunkBId]);
+  });
+
+  it('matches document codes and proper nouns by keyword', async () => {
+    const results = await service.searchKeyword('CMP-HR-001', kbId, 10);
+
+    expect(results.map((result) => result.chunkId)).toContain(codeChunkId);
+    expect(results[0]?.documentId).toBe(codeDocumentId);
+  });
+
+  it('filters keyword results by the requested score threshold', async () => {
+    const matches = await service.searchKeyword('年假', kbId, 10);
+    expect(matches.length).toBeGreaterThan(0);
+
+    // The default 0.3 is asserted in the unit test; a high threshold proves the
+    // SQL actually applies the cutoff to real matches instead of discarding it.
+    const filtered = await service.searchKeyword('年假', kbId, 10, undefined, 100);
+    expect(filtered).toEqual([]);
   });
 });

@@ -124,7 +124,7 @@ describe('RetrievalService', () => {
     await expect(service.search('annual', 'kb-1', 1.5)).rejects.toThrowError(/limit/);
   });
 
-  it('delegates keyword search with a clamped limit', async () => {
+  it('delegates keyword search with a clamped limit and the BM25 threshold', async () => {
     const { service, searchByKeyword } = createService();
 
     await service.searchKeyword(' 年假 ', 'kb-1', 99);
@@ -133,8 +133,43 @@ describe('RetrievalService', () => {
       query: '年假',
       kbId: 'kb-1',
       dimension: 3,
-      limit: 10,
+      limit: 50,
+      minScore: 0.3,
+      scope: undefined,
     });
+  });
+
+  it('rejects a negative keyword score threshold', async () => {
+    const { service, searchByKeyword } = createService();
+
+    await expect(service.searchKeyword('年假', 'kb-1', 10, undefined, -0.1)).rejects.toThrowError(
+      /minScore/,
+    );
+    expect(searchByKeyword).not.toHaveBeenCalled();
+  });
+
+  it('passes the ACL scope down to keyword search', async () => {
+    const { service, searchByKeyword } = createService();
+    const scope = {
+      aclGroupIds: ['00000000-0000-4000-8000-000000000002'],
+      maxClassification: 2,
+    };
+
+    await service.searchKeyword('年假', 'kb-1', 10, scope);
+
+    expect(searchByKeyword).toHaveBeenCalledWith(expect.objectContaining({ scope }));
+  });
+
+  it('rejects an invalid ACL scope before keyword search', async () => {
+    const { service, searchByKeyword } = createService();
+
+    await expect(
+      service.searchKeyword('年假', 'kb-1', 10, {
+        aclGroupIds: ['not-a-uuid'],
+        maxClassification: 2,
+      }),
+    ).rejects.toThrowError(/acl group/i);
+    expect(searchByKeyword).not.toHaveBeenCalled();
   });
 
   it('rejects an empty keyword query', async () => {

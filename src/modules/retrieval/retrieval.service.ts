@@ -14,6 +14,7 @@ import {
 } from './retrieval.repository';
 
 export const VECTOR_MIN_SIMILARITY = 0.15;
+export const KEYWORD_MIN_SCORE = 0.3;
 const MAX_LIMIT = 50;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -58,7 +59,17 @@ export class RetrievalService {
     });
   }
 
-  async searchKeyword(query: string, kbId: string, limit = 3): Promise<KeywordSearchResult[]> {
+  /**
+   * `scope` follows the same fail-open contract as `search` until T-035.
+   * `minScore` defaults to the SPEC baseline and is overridable for T-032 tuning.
+   */
+  async searchKeyword(
+    query: string,
+    kbId: string,
+    limit = 3,
+    scope?: RetrievalScope,
+    minScore = KEYWORD_MIN_SCORE,
+  ): Promise<KeywordSearchResult[]> {
     if (query.trim().length === 0) {
       throw new Error('query is empty');
     }
@@ -68,13 +79,19 @@ export class RetrievalService {
     if (!Number.isInteger(limit)) {
       throw new Error('limit must be an integer');
     }
+    if (!Number.isFinite(minScore) || minScore < 0) {
+      throw new Error('minScore must be a non-negative number');
+    }
+    assertScope(scope);
 
-    const safeLimit = Math.min(Math.max(limit, 1), 10);
+    const safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
     return this.repository.searchByKeyword({
       query: query.trim(),
       kbId,
       dimension: this.config.embeddingDim,
       limit: safeLimit,
+      minScore,
+      scope,
     });
   }
 

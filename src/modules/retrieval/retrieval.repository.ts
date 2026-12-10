@@ -39,6 +39,8 @@ export interface KeywordSearchInput {
   kbId: string;
   dimension: number;
   limit: number;
+  minScore: number;
+  scope?: RetrievalScope;
 }
 
 export interface KeywordSearchResult {
