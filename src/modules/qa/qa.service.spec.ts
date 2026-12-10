@@ -2,10 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AppConfigService } from '../../config/app-config.service';
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
+import type { QueryService } from '../query/query.service';
+import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
 import type { VectorSearchResult } from '../retrieval/retrieval.repository';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 import type { QaRepository } from './qa.repository';
-import { NO_ANSWER, QaService, UnknownEmployeeError } from './qa.service';
+import {
+  FOLLOW_UP_REPLY,
+  GREETING_REPLY,
+  NO_ANSWER,
+  OUT_OF_SCOPE_REPLY,
+  QaService,
+  UnknownEmployeeError,
+} from './qa.service';
 
 const config = { qaKbId: 'kb-1' } as unknown as AppConfigService;
 
@@ -19,20 +28,34 @@ const results: VectorSearchResult[] = [
   },
 ];
 
+const DEFAULT_UNDERSTANDING: QueryUnderstanding = {
+  rewriteQuery: '年假有几天？',
+  intent: 'kb_search',
+  keywords: [],
+};
+
 function createService(
   options: {
     employee?: { id: string } | null;
     results?: VectorSearchResult[];
     chat?: ChatProvider;
+    understanding?: QueryUnderstanding;
+    history?: QueryHistoryMessage[];
   } = {},
 ) {
   const employee = options.employee === undefined ? { id: 'employee-1' } : options.employee;
   const findActiveEmployeeByUnionId = vi.fn().mockResolvedValue(employee);
+  const findRecentMessages = vi.fn().mockResolvedValue(options.history ?? []);
   const saveExchange = vi.fn().mockResolvedValue(undefined);
-  const repository: QaRepository = { findActiveEmployeeByUnionId, saveExchange };
+  const repository: QaRepository = {
+    findActiveEmployeeByUnionId,
+    findRecentMessages,
+    saveExchange,
+  };
   const search = vi.fn().mockResolvedValue(options.results ?? results);
   const retrieval = { search } as unknown as RetrievalService;
   const chat: ChatProvider = options.chat ?? {
+    complete: () => Promise.resolve('{}'),
     stream: () =>
       (async function* () {
         await Promise.resolve();
@@ -42,13 +65,17 @@ function createService(
         yield '<ref id="c9"/>';
       })(),
   };
+  const understand = vi.fn().mockResolvedValue(options.understanding ?? DEFAULT_UNDERSTANDING);
+  const query = { understand } as unknown as QueryService;
 
   return {
-    service: new QaService(repository, retrieval, chat, config),
+    service: new QaService(repository, retrieval, chat, query, config),
     repository,
     retrieval,
     search,
+    understand,
     saveExchange,
+    findRecentMessages,
     findActiveEmployeeByUnionId,
   };
 }
@@ -96,6 +123,7 @@ describe('QaService', () => {
   it('passes the retrieved title, content and question to the model', async () => {
     let captured: ChatMessage[] = [];
     const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
       stream: (messages) => {
         captured = messages;
         return (async function* () {
@@ -122,6 +150,7 @@ describe('QaService', () => {
 
   it('strips paired and malformed ref tags fail-closed', async () => {
     const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
       stream: () =>
         (async function* () {
           await Promise.resolve();
@@ -145,6 +174,7 @@ describe('QaService', () => {
 
   it('attaches retrieval sources when the model omits citations', async () => {
     const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
       stream: () =>
         (async function* () {
           await Promise.resolve();
@@ -197,6 +227,7 @@ describe('QaService', () => {
 
   it('does not persist when the model fails', async () => {
     const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
       stream: () => ({
         [Symbol.asyncIterator]: () => ({
           next: () => Promise.reject(new Error('model down')),
@@ -227,5 +258,107 @@ describe('QaService', () => {
         question: '   ',
       }),
     ).rejects.toThrowError(/question is empty/);
+  });
+
+  it('answers a greeting without retrieving or calling the model', async () => {
+    const { service, search, saveExchange } = createService({
+      understanding: { rewriteQuery: '你好', intent: 'greeting', keywords: [] },
+    });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '你好',
+    });
+
+    expect(search).not.toHaveBeenCalled();
+    expect(answer).toEqual({ answer: GREETING_REPLY, references: [] });
+    expect(saveExchange).toHaveBeenCalledWith(
+      expect.objectContaining({ question: '你好', answer: GREETING_REPLY, references: [] }),
+    );
+  });
+
+  it('routes out-of-scope questions to a fixed reply without retrieval', async () => {
+    const { service, search } = createService({
+      understanding: { rewriteQuery: '帮我查工资', intent: 'out_of_scope', keywords: [] },
+    });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '帮我查工资',
+    });
+
+    expect(search).not.toHaveBeenCalled();
+    expect(answer).toEqual({ answer: OUT_OF_SCOPE_REPLY, references: [] });
+  });
+
+  it('answers a non-knowledge follow-up without retrieval', async () => {
+    const { service, search } = createService({
+      understanding: { rewriteQuery: '谢谢', intent: 'follow_up', keywords: [] },
+    });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '谢谢',
+    });
+
+    expect(search).not.toHaveBeenCalled();
+    expect(answer).toEqual({ answer: FOLLOW_UP_REPLY, references: [] });
+  });
+
+  it('passes recent history to query understanding', async () => {
+    const history: QueryHistoryMessage[] = [
+      { role: 'user', content: '年假有几天？' },
+      { role: 'assistant', content: '年假 5 天。[1]' },
+    ];
+    const { service, understand, findRecentMessages } = createService({ history });
+
+    await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '那病假呢？',
+    });
+
+    expect(findRecentMessages).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f-]{36}$/), 6);
+    expect(understand).toHaveBeenCalledWith('那病假呢？', history);
+  });
+
+  it('retrieves with the rewritten query and generates from the original question', async () => {
+    let captured: ChatMessage[] = [];
+    const chat: ChatProvider = {
+      complete: () => Promise.resolve('{}'),
+      stream: (messages) => {
+        captured = messages;
+        return (async function* () {
+          await Promise.resolve();
+          yield '年假 5 天。';
+          yield '<ref id="c1"/>';
+        })();
+      },
+    };
+    const { service, search } = createService({
+      chat,
+      understanding: {
+        rewriteQuery: '员工带薪年假天数 制度',
+        intent: 'kb_search',
+        keywords: ['年假', '带薪'],
+      },
+    });
+
+    await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假能休几天啊',
+    });
+
+    expect(search).toHaveBeenCalledWith('员工带薪年假天数 制度', 'kb-1', 3);
+    expect(captured[1]?.content).toContain('问题：年假能休几天啊');
   });
 });

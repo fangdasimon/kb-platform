@@ -3,6 +3,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
+import { QueryService } from '../query/query.service';
+import type { QueryIntent } from '../query/query.types';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { type QaAnswer, renderAnswer } from './answer-renderer';
 import { stableConversationId } from './conversation-id';
@@ -10,7 +12,19 @@ import { QA_REPOSITORY, type QaRepository, type SaveExchangeInput } from './qa.r
 
 const MAX_QUESTION_LENGTH = 1000;
 const TOP_K = 3;
+const HISTORY_LIMIT = 6;
 export const NO_ANSWER = '制度中没有找到相关规定。建议换个问法，或联系人力资源部确认。';
+export const GREETING_REPLY =
+  '你好！我是企业制度问答助手，可以问我公司制度、流程和规定方面的问题。';
+export const FOLLOW_UP_REPLY = '如果还想了解其他制度，可以直接告诉我具体问题，我来帮你查。';
+export const OUT_OF_SCOPE_REPLY = '我只能回答公司制度、流程和规定相关的问题，暂不提供其他服务。';
+
+const NON_RETRIEVAL_REPLIES: Partial<Record<QueryIntent, string>> = {
+  greeting: GREETING_REPLY,
+  chitchat: GREETING_REPLY,
+  follow_up: FOLLOW_UP_REPLY,
+  out_of_scope: OUT_OF_SCOPE_REPLY,
+};
 
 export class UnknownEmployeeError extends Error {
   constructor() {
@@ -36,6 +50,7 @@ export class QaService {
     @Inject(QA_REPOSITORY) private readonly repository: QaRepository,
     private readonly retrieval: RetrievalService,
     @Inject(CHAT_PROVIDER) private readonly chat: ChatProvider,
+    private readonly query: QueryService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -57,39 +72,53 @@ export class QaService {
       throw new UnknownEmployeeError();
     }
 
-    const results = await this.retrieval.search(question, this.config.qaKbId, TOP_K);
+    const conversationId = stableConversationId(
+      `${request.channel}:${request.conversationKey}:${employee.id}`,
+    );
+    const history = await this.repository.findRecentMessages(conversationId, HISTORY_LIMIT);
+    const understanding = await this.query.understand(question, history);
+    const fixedReply = NON_RETRIEVAL_REPLIES[understanding.intent];
+
     let rendered: QaAnswer;
 
-    if (results.length === 0) {
-      rendered = { answer: NO_ANSWER, references: [] };
+    if (fixedReply) {
+      rendered = { answer: fixedReply, references: [] };
     } else {
-      const messages = buildQaMessages(
-        question,
-        results.map((result) => ({
-          title: result.documentTitle,
-          content: result.content,
-        })),
+      const results = await this.retrieval.search(
+        understanding.rewriteQuery,
+        this.config.qaKbId,
+        TOP_K,
       );
 
-      let raw = '';
-      for await (const token of this.chat.stream(messages)) {
-        raw += token;
-        await onToken(token);
-      }
+      if (results.length === 0) {
+        rendered = { answer: NO_ANSWER, references: [] };
+      } else {
+        const messages = buildQaMessages(
+          question,
+          results.map((result) => ({
+            title: result.documentTitle,
+            content: result.content,
+          })),
+        );
 
-      rendered = renderAnswer(raw, results);
-      if (rendered.answer.length === 0) {
-        throw new Error('chat returned an empty answer');
-      }
-      if (!/<ref\b/.test(raw) && !rendered.answer.includes('制度中没有规定')) {
-        this.logger.warn('Model answer had no citation tags; attaching all retrieved sources');
+        let raw = '';
+        for await (const token of this.chat.stream(messages)) {
+          raw += token;
+          await onToken(token);
+        }
+
+        rendered = renderAnswer(raw, results);
+        if (rendered.answer.length === 0) {
+          throw new Error('chat returned an empty answer');
+        }
+        if (!/<ref\b/.test(raw) && !rendered.answer.includes('制度中没有规定')) {
+          this.logger.warn('Model answer had no citation tags; attaching all retrieved sources');
+        }
       }
     }
 
     const exchange: SaveExchangeInput = {
-      conversationId: stableConversationId(
-        `${request.channel}:${request.conversationKey}:${employee.id}`,
-      ),
+      conversationId,
       employeeId: employee.id,
       channel: request.channel,
       question,

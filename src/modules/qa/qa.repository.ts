@@ -4,6 +4,11 @@ export interface EmployeeIdentity {
   id: string;
 }
 
+export interface ConversationMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface QaReference {
   chunkId: string;
   documentId: string;
@@ -22,5 +27,6 @@ export interface SaveExchangeInput {
 
 export interface QaRepository {
   findActiveEmployeeByUnionId(unionId: string): Promise<EmployeeIdentity | null>;
+  findRecentMessages(conversationId: string, limit: number): Promise<ConversationMessage[]>;
   saveExchange(input: SaveExchangeInput): Promise<void>;
 }

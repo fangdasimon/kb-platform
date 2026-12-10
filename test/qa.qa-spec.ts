@@ -11,7 +11,7 @@ import { EmbeddingModule } from '../src/infrastructure/model/embedding.module';
 import { EMBEDDING_PROVIDER } from '../src/infrastructure/model/embedding-provider.port';
 import { stableConversationId } from '../src/modules/qa/conversation-id';
 import { QaModule } from '../src/modules/qa/qa.module';
-import { QaService } from '../src/modules/qa/qa.service';
+import { GREETING_REPLY, QaService } from '../src/modules/qa/qa.service';
 import { RetrievalModule } from '../src/modules/retrieval/retrieval.module';
 import { RetrievalService } from '../src/modules/retrieval/retrieval.service';
 
@@ -39,6 +39,7 @@ describe('Q&A exchange', () => {
   let qa: QaService;
   let retrieval: RetrievalService;
   let conversationId: string;
+  let greetingConversationId: string;
   let capturedMessages: ChatMessage[] = [];
 
   beforeAll(async () => {
@@ -56,6 +57,16 @@ describe('Q&A exchange', () => {
       .useValue({ embed: (text: string) => Promise.resolve(embeddingFor(text)) })
       .overrideProvider(CHAT_PROVIDER)
       .useValue({
+        complete: (messages: ChatMessage[]) => {
+          const isGreeting = (messages.at(-1)?.content ?? '').includes('你好');
+          return Promise.resolve(
+            JSON.stringify({
+              rewrite_query: isGreeting ? '你好' : '年假 天数',
+              intent: isGreeting ? 'greeting' : 'kb_search',
+              keywords: isGreeting ? [] : ['年假', '天数'],
+            }),
+          );
+        },
         stream: async function* (messages: ChatMessage[]) {
           capturedMessages = messages;
           await Promise.resolve();
@@ -72,9 +83,14 @@ describe('Q&A exchange', () => {
     qa = moduleRef.get(QaService);
     retrieval = moduleRef.get(RetrievalService);
     conversationId = stableConversationId(`feishu:chat:oc_qa:${EMPLOYEE_ID}`);
+    greetingConversationId = stableConversationId(`feishu:chat:oc_greeting:${EMPLOYEE_ID}`);
 
-    await prisma.message.deleteMany({ where: { conversationId } });
-    await prisma.conversation.deleteMany({ where: { id: conversationId } });
+    await prisma.message.deleteMany({
+      where: { conversationId: { in: [conversationId, greetingConversationId] } },
+    });
+    await prisma.conversation.deleteMany({
+      where: { id: { in: [conversationId, greetingConversationId] } },
+    });
     await prisma.document.deleteMany({
       where: { id: { in: [DOCUMENT_ID, OTHER_DOCUMENT_ID] } },
     });
@@ -204,8 +220,12 @@ describe('Q&A exchange', () => {
   });
 
   afterAll(async () => {
-    await prisma.message.deleteMany({ where: { conversationId } }).catch(() => undefined);
-    await prisma.conversation.deleteMany({ where: { id: conversationId } }).catch(() => undefined);
+    await prisma.message
+      .deleteMany({ where: { conversationId: { in: [conversationId, greetingConversationId] } } })
+      .catch(() => undefined);
+    await prisma.conversation
+      .deleteMany({ where: { id: { in: [conversationId, greetingConversationId] } } })
+      .catch(() => undefined);
     await prisma.document
       .deleteMany({ where: { id: { in: [DOCUMENT_ID, OTHER_DOCUMENT_ID] } } })
       .catch(() => undefined);
@@ -259,6 +279,32 @@ describe('Q&A exchange', () => {
     expect(messages[1]?.references).toEqual(
       expect.arrayContaining([expect.objectContaining({ chunkId: CHUNK_ID })]),
     );
+  });
+
+  it('answers a greeting without retrieval and persists the exchange', async () => {
+    const searchSpy = vi.spyOn(retrieval, 'search');
+
+    try {
+      const answer = await qa.answer({
+        unionId: UNION_ID,
+        channel: 'feishu',
+        conversationKey: 'chat:oc_greeting',
+        question: '你好',
+      });
+
+      expect(searchSpy).not.toHaveBeenCalled();
+      expect(answer).toEqual({ answer: GREETING_REPLY, references: [] });
+
+      const messages = await prisma.message.findMany({
+        where: { conversationId: greetingConversationId },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(messages).toHaveLength(2);
+      expect(messages[0]?.role).toBe('user');
+      expect(messages[1]?.content).toBe(GREETING_REPLY);
+    } finally {
+      searchSpy.mockRestore();
+    }
   });
 
   it('does not retrieve or persist anything for an unknown employee', async () => {
