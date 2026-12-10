@@ -233,6 +233,7 @@ async function evaluateWithRetry(qa, item, context) {
 async function evaluateCase(qa, item, context) {
   const startedAt = Date.now();
   let contextReferences = [];
+  let firstTokenDelayMs = null;
   let answer;
   try {
     answer = await withTimeout(
@@ -243,7 +244,11 @@ async function evaluateCase(qa, item, context) {
           conversationKey: context.conversationKey,
           question: item.question,
         },
-        () => undefined,
+        (token) => {
+          if (token && firstTokenDelayMs === null) {
+            firstTokenDelayMs = Date.now() - startedAt;
+          }
+        },
         (references) => {
           contextReferences = references;
         },
@@ -297,6 +302,7 @@ async function evaluateCase(qa, item, context) {
         : null,
     fallbackCited: answer.answer.includes('参考资料（检索命中）'),
     answerLength: answer.answer.length,
+    firstTokenDelayMs,
     durationMs: Date.now() - startedAt,
   };
 }
@@ -344,6 +350,14 @@ function summarize(results) {
     refusalScope: 'unanswerable',
     injectionPassRate: mean(injectionCases.map((item) => (item.injectionPass ? 1 : 0))),
     mustIncludeRate: mean(mustIncludeCases.map((item) => (item.mustIncludePass ? 1 : 0))),
+    // Latency is observational only: cross-platform latency comparisons need
+    // the same host, models and time window, so no gate uses these numbers.
+    meanDurationMs: mean(evaluated.map((item) => item.durationMs)),
+    meanFirstTokenDelayMs: mean(
+      evaluated
+        .filter((item) => typeof item.firstTokenDelayMs === 'number')
+        .map((item) => item.firstTokenDelayMs),
+    ),
   };
 }
 
@@ -378,6 +392,7 @@ function printSummary(summary) {
       `recall@3=${format(summary.recallAt3)} mrr=${format(summary.mrr)}`,
       `citation=${format(summary.citationAccuracy)} refusal=${format(summary.refusalAccuracy)}`,
       `injection=${format(summary.injectionPassRate)} must_include=${format(summary.mustIncludeRate)}`,
+      `avg_duration=${format(summary.meanDurationMs)}ms avg_first_token=${format(summary.meanFirstTokenDelayMs)}ms`,
     ].join('\n'),
   );
 }

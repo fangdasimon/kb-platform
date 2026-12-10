@@ -109,6 +109,8 @@ WEKNORA_TOKEN=... pnpm eval:weknora:answers -- --kb-id <weknora-kb-id> --cases d
 
 输出：每条用例的检索文档编号、recall@3、MRR、引用准确率、拒答/注入/要点命中；末尾汇总表。默认不记录答案全文。
 
+- 每次运行同时记录每题 `durationMs`（我方另记 `firstTokenDelayMs`，WeKnora 另记 `firstAnswerDelayMs`），汇总为均值；**仅作观测、不设门禁**。跨平台延迟对比须双方同机、同模型、同时段，否则只作参考。
+
 指标口径：
 
 - `recall@3` / `MRR`：按**检索上下文**（送入模型的文档，去重后）计算，不按模型引用计算；模型引用只用于引用指标。
