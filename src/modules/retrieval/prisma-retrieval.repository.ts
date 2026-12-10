@@ -59,21 +59,34 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
   }
 
   async searchByKeyword(input: KeywordSearchInput): Promise<KeywordSearchResult[]> {
+    const aclFilter = buildAclFilter(input.scope);
+
     const rows = await this.prisma.$queryRaw<KeywordRow[]>`
       SELECT
-        e.chunk_id AS "chunkId",
-        c.doc_id AS "documentId",
-        d.title AS "documentTitle",
-        e.content,
-        paradedb.score(e.id) AS score
-      FROM embeddings e
-      JOIN chunks c ON c.id = e.chunk_id
-      JOIN documents d ON d.id = c.doc_id
-      WHERE e.kb_id = ${input.kbId}::uuid
-        AND e.dimension = ${input.dimension}
-        AND e.id @@@ paradedb.match('content', ${input.query})
-      ORDER BY score DESC
-      LIMIT ${input.limit}
+        ranked."chunkId",
+        ranked."documentId",
+        ranked."documentTitle",
+        ranked.content,
+        ranked.score
+      FROM (
+        SELECT
+          e.chunk_id AS "chunkId",
+          c.doc_id AS "documentId",
+          d.title AS "documentTitle",
+          e.content,
+          paradedb.score(e.id) AS score
+        FROM embeddings e
+        JOIN chunks c ON c.id = e.chunk_id
+        JOIN documents d ON d.id = c.doc_id
+        WHERE e.kb_id = ${input.kbId}::uuid
+          AND e.dimension = ${input.dimension}
+          AND e.id @@@ paradedb.match('content', ${input.query})
+          ${aclFilter}
+        ORDER BY score DESC
+        LIMIT ${input.limit}
+      ) AS ranked
+      WHERE ranked.score >= ${input.minScore}
+      ORDER BY ranked.score DESC
     `;
 
     return rows.map((row) => ({
