@@ -11,6 +11,7 @@ ALTER TABLE acl_groups
 
 -- A personal group must never grant clearance; clearance comes from dept or
 -- manual groups. Enforce the invariant in the database, not only in the mapper.
+UPDATE acl_groups SET classification = 0 WHERE type = 'user';
 ALTER TABLE acl_groups DROP CONSTRAINT IF EXISTS ck_acl_groups_user_classification;
 ALTER TABLE acl_groups
     ADD CONSTRAINT ck_acl_groups_user_classification
