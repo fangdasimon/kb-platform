@@ -59,6 +59,22 @@ export class AppConfigService {
     return this.config.get('QA_KB_ID', { infer: true });
   }
 
+  get hrMockFixturePath(): Env['HR_MOCK_FIXTURE_PATH'] {
+    return this.config.get('HR_MOCK_FIXTURE_PATH', { infer: true });
+  }
+
+  get orgSyncEnabled(): Env['ORG_SYNC_ENABLED'] {
+    return this.config.get('ORG_SYNC_ENABLED', { infer: true });
+  }
+
+  get orgSyncIntervalMs(): Env['ORG_SYNC_INTERVAL_MS'] {
+    return this.config.get('ORG_SYNC_INTERVAL_MS', { infer: true });
+  }
+
+  get orgFullSyncIntervalMs(): Env['ORG_FULL_SYNC_INTERVAL_MS'] {
+    return this.config.get('ORG_FULL_SYNC_INTERVAL_MS', { infer: true });
+  }
+
   get s3Endpoint(): Env['S3_ENDPOINT'] {
     return this.config.get('S3_ENDPOINT', { infer: true });
   }

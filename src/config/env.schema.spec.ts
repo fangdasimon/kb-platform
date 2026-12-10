@@ -73,6 +73,9 @@ describe('validateEnv', () => {
       FEISHU_ENABLED: false,
       EMBEDDING_DIM: 1024,
       RERANK_MODEL: 'qwen3-rerank',
+      ORG_SYNC_ENABLED: true,
+      ORG_SYNC_INTERVAL_MS: 60_000,
+      ORG_FULL_SYNC_INTERVAL_MS: 300_000,
     });
   });
 

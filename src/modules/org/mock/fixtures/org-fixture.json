@@ -1,0 +1,415 @@
+{
+  "source": "hr-mock",
+  "revision": 1,
+  "capturedAt": "2026-12-10T08:00:00.000Z",
+  "departments": [
+    { "code": "company", "parentCode": null, "name": "云启科技", "classification": 1 },
+    { "code": "rd-center", "parentCode": "company", "name": "研发中心", "classification": 1 },
+    { "code": "rd", "parentCode": "rd-center", "name": "研发部", "classification": 1 },
+    { "code": "security", "parentCode": "rd-center", "name": "信息安全部", "classification": 1 },
+    { "code": "product", "parentCode": "rd-center", "name": "产品部", "classification": 1 },
+    { "code": "biz-center", "parentCode": "company", "name": "业务中心", "classification": 1 },
+    { "code": "sales", "parentCode": "biz-center", "name": "销售部", "classification": 1 },
+    { "code": "procurement", "parentCode": "biz-center", "name": "采购部", "classification": 1 },
+    { "code": "fn-center", "parentCode": "company", "name": "职能中心", "classification": 1 },
+    { "code": "finance", "parentCode": "fn-center", "name": "财务部", "classification": 1 },
+    { "code": "hr", "parentCode": "fn-center", "name": "人力资源部", "classification": 1 },
+    { "code": "admin", "parentCode": "fn-center", "name": "行政部", "classification": 1 },
+    {
+      "code": "internal-audit",
+      "parentCode": "fn-center",
+      "name": "内部审计部",
+      "classification": 1
+    },
+    { "code": "legal", "parentCode": "fn-center", "name": "法务合规部", "classification": 1 }
+  ],
+  "employees": [
+    {
+      "unionId": "mock-001",
+      "employeeNo": "YQ-0001",
+      "name": "陈一",
+      "email": "mock-001@example.com",
+      "title": "后端工程师",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-002",
+      "employeeNo": "YQ-0002",
+      "name": "林二",
+      "email": "mock-002@example.com",
+      "title": "前端工程师",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-003",
+      "employeeNo": "YQ-0003",
+      "name": "黄三",
+      "email": "mock-003@example.com",
+      "title": "测试工程师",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-004",
+      "employeeNo": "YQ-0004",
+      "name": "周一",
+      "email": "mock-004@example.com",
+      "title": "架构师",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-005",
+      "employeeNo": "YQ-0005",
+      "name": "吴二",
+      "email": "mock-005@example.com",
+      "title": "安全工程师（兼）",
+      "status": "active",
+      "departments": [
+        { "code": "rd", "isPrimary": true },
+        { "code": "security", "isPrimary": false }
+      ]
+    },
+    {
+      "unionId": "mock-006",
+      "employeeNo": "YQ-0006",
+      "name": "郑三",
+      "email": "mock-006@example.com",
+      "title": "技术经理",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-007",
+      "employeeNo": "YQ-0007",
+      "name": "王五",
+      "email": "mock-007@example.com",
+      "title": "前端工程师",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-008",
+      "employeeNo": "YQ-0008",
+      "name": "冯五",
+      "email": "mock-008@example.com",
+      "title": "数据工程师",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-009",
+      "employeeNo": "YQ-0009",
+      "name": "陈六",
+      "email": "mock-009@example.com",
+      "title": "SRE",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-010",
+      "employeeNo": "YQ-0010",
+      "name": "褚七",
+      "email": "mock-010@example.com",
+      "title": "研发总监",
+      "status": "active",
+      "departments": [{ "code": "rd", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-011",
+      "employeeNo": "YQ-0011",
+      "name": "卫八",
+      "email": "mock-011@example.com",
+      "title": "安全工程师",
+      "status": "active",
+      "departments": [{ "code": "security", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-012",
+      "employeeNo": "YQ-0012",
+      "name": "蒋九",
+      "email": "mock-012@example.com",
+      "title": "安全运营",
+      "status": "active",
+      "departments": [{ "code": "security", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-013",
+      "employeeNo": "YQ-0013",
+      "name": "沈十",
+      "email": "mock-013@example.com",
+      "title": "安全负责人",
+      "status": "active",
+      "departments": [{ "code": "security", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-014",
+      "employeeNo": "YQ-0014",
+      "name": "韩一",
+      "email": "mock-014@example.com",
+      "title": "产品经理",
+      "status": "active",
+      "departments": [{ "code": "product", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-015",
+      "employeeNo": "YQ-0015",
+      "name": "杨二",
+      "email": "mock-015@example.com",
+      "title": "产品总监",
+      "status": "active",
+      "departments": [{ "code": "product", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-016",
+      "employeeNo": "YQ-0016",
+      "name": "朱三",
+      "email": "mock-016@example.com",
+      "title": "交互设计师",
+      "status": "active",
+      "departments": [{ "code": "product", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-017",
+      "employeeNo": "YQ-0017",
+      "name": "秦四",
+      "email": "mock-017@example.com",
+      "title": "产品运营",
+      "status": "active",
+      "departments": [{ "code": "product", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-018",
+      "employeeNo": "YQ-0018",
+      "name": "尤五",
+      "email": "mock-018@example.com",
+      "title": "销售代表",
+      "status": "left",
+      "departments": [{ "code": "sales", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-019",
+      "employeeNo": "YQ-0019",
+      "name": "许六",
+      "email": "mock-019@example.com",
+      "title": "客户经理",
+      "status": "active",
+      "departments": [{ "code": "sales", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-020",
+      "employeeNo": "YQ-0020",
+      "name": "何七",
+      "email": "mock-020@example.com",
+      "title": "解决方案顾问",
+      "status": "active",
+      "departments": [
+        { "code": "sales", "isPrimary": true },
+        { "code": "product", "isPrimary": false }
+      ]
+    },
+    {
+      "unionId": "mock-021",
+      "employeeNo": "YQ-0021",
+      "name": "吕八",
+      "email": "mock-021@example.com",
+      "title": "销售总监",
+      "status": "active",
+      "departments": [{ "code": "sales", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-022",
+      "employeeNo": "YQ-0022",
+      "name": "施九",
+      "email": "mock-022@example.com",
+      "title": "销售助理",
+      "status": "active",
+      "departments": [{ "code": "sales", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-023",
+      "employeeNo": "YQ-0023",
+      "name": "张一",
+      "email": "mock-023@example.com",
+      "title": "采购专员",
+      "status": "active",
+      "departments": [{ "code": "procurement", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-024",
+      "employeeNo": "YQ-0024",
+      "name": "孔二",
+      "email": "mock-024@example.com",
+      "title": "采购经理",
+      "status": "active",
+      "departments": [{ "code": "procurement", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-025",
+      "employeeNo": "YQ-0025",
+      "name": "曹三",
+      "email": "mock-025@example.com",
+      "title": "会计",
+      "status": "active",
+      "departments": [{ "code": "finance", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-026",
+      "employeeNo": "YQ-0026",
+      "name": "严四",
+      "email": "mock-026@example.com",
+      "title": "财务分析师",
+      "status": "active",
+      "departments": [{ "code": "finance", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-027",
+      "employeeNo": "YQ-0027",
+      "name": "华五",
+      "email": "mock-027@example.com",
+      "title": "财务经理",
+      "status": "active",
+      "departments": [{ "code": "finance", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-028",
+      "employeeNo": "YQ-0028",
+      "name": "金六",
+      "email": "mock-028@example.com",
+      "title": "出纳",
+      "status": "active",
+      "departments": [{ "code": "finance", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-029",
+      "employeeNo": "YQ-0029",
+      "name": "张三",
+      "email": "mock-029@example.com",
+      "title": "HRBP",
+      "status": "active",
+      "departments": [{ "code": "hr", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-030",
+      "employeeNo": "YQ-0030",
+      "name": "李四",
+      "email": "mock-030@example.com",
+      "title": "招聘专员",
+      "status": "active",
+      "departments": [{ "code": "hr", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-031",
+      "employeeNo": "YQ-0031",
+      "name": "赵六",
+      "email": "mock-031@example.com",
+      "title": "薪酬绩效专员",
+      "status": "active",
+      "departments": [{ "code": "hr", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-032",
+      "employeeNo": "YQ-0032",
+      "name": "钱七",
+      "email": "mock-032@example.com",
+      "title": "HR 总监",
+      "status": "active",
+      "departments": [{ "code": "hr", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-033",
+      "employeeNo": "YQ-0033",
+      "name": "孙八",
+      "email": "mock-033@example.com",
+      "title": "行政专员",
+      "status": "active",
+      "departments": [{ "code": "admin", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-034",
+      "employeeNo": "YQ-0034",
+      "name": "李九",
+      "email": "mock-034@example.com",
+      "title": "行政经理",
+      "status": "active",
+      "departments": [{ "code": "admin", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-035",
+      "employeeNo": "YQ-0035",
+      "name": "周十",
+      "email": "mock-035@example.com",
+      "title": "审计专员",
+      "status": "active",
+      "departments": [{ "code": "internal-audit", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-036",
+      "employeeNo": "YQ-0036",
+      "name": "吴十一",
+      "email": "mock-036@example.com",
+      "title": "审计经理",
+      "status": "active",
+      "departments": [{ "code": "internal-audit", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-037",
+      "employeeNo": "YQ-0037",
+      "name": "郑十二",
+      "email": "mock-037@example.com",
+      "title": "法务专员",
+      "status": "active",
+      "departments": [{ "code": "legal", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-038",
+      "employeeNo": "YQ-0038",
+      "name": "王十三",
+      "email": "mock-038@example.com",
+      "title": "法务经理",
+      "status": "active",
+      "departments": [{ "code": "legal", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-039",
+      "employeeNo": "YQ-0039",
+      "name": "冯十四",
+      "email": "mock-039@example.com",
+      "title": "合规专员",
+      "status": "active",
+      "departments": [{ "code": "legal", "isPrimary": true }]
+    },
+    {
+      "unionId": "mock-040",
+      "employeeNo": "YQ-0040",
+      "name": "陈十五",
+      "email": "mock-040@example.com",
+      "title": "法务总监",
+      "status": "active",
+      "departments": [{ "code": "legal", "isPrimary": true }]
+    }
+  ],
+  "groups": [
+    {
+      "name": "项目 A 组",
+      "classification": 1,
+      "employeeUnionIds": ["mock-001", "mock-002", "mock-014"],
+      "departmentCodes": ["product"]
+    },
+    {
+      "name": "项目 B 组",
+      "classification": 1,
+      "employeeUnionIds": ["mock-019", "mock-020"],
+      "departmentCodes": []
+    },
+    {
+      "name": "HRBP 组",
+      "classification": 2,
+      "employeeUnionIds": ["mock-029", "mock-031"],
+      "departmentCodes": []
+    }
+  ],
+  "changes": []
+}

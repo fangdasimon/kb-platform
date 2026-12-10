@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
   "parentCount": 13,
-  "childCount": 46,
+  "childCount": 49,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -126,8 +126,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
-      "contentLength": 3375,
-      "contentDigest": "96ebfb60a0c4b3a9501ffbe40aa9c75cbdd5a1802a8e939a62e9791a8b9445be",
+      "contentLength": 4051,
+      "contentDigest": "4cd300da21308556e14667b2f92d809fee287815325f14cc71aea4faa527f556",
       "children": [
         {
           "contentLength": 358,
@@ -146,20 +146,32 @@
           "contentDigest": "b6eb00ff16c51d3e2797d5e6178b6080f471d71ecf0e3fdab0233540cc95b76a"
         },
         {
-          "contentLength": 327,
-          "contentDigest": "52a3d6af691b8136ff64bd5ab7869391460b8e975b281a6d61bc0fd49ea39045"
+          "contentLength": 376,
+          "contentDigest": "a4ac13734ebfe60282478c2ed5b355954e34b844f5571bd061a0fb21d2a5faf1"
         },
         {
-          "contentLength": 333,
-          "contentDigest": "02a1bdd282e15da680b5c60501c4ef3beacce4a93ea047dca6dc2d37925fbf83"
+          "contentLength": 329,
+          "contentDigest": "98694b9b5a0e3d8352658794809c14c58f6cbdf5786f2858f94f6e4ed47d1f1e"
         },
         {
           "contentLength": 319,
           "contentDigest": "134ceee8ee7c2efc9a5779db48e632fe306e73b084e5dd300ec81a5dec6f7df6"
         },
         {
-          "contentLength": 374,
-          "contentDigest": "daabd35b06dfec2d44d42cac697898772e30fe9cccd76f7fdfe1a8fd70d8edcc"
+          "contentLength": 314,
+          "contentDigest": "4135a0375911cd95dc6e9962acfc275b2fba99458498022d6ca13f22e6dd016d"
+        },
+        {
+          "contentLength": 335,
+          "contentDigest": "2a6e5840a1678c0ffa078b47f813e4bbefe7ecb394d3d9764695ca61c9025191"
+        },
+        {
+          "contentLength": 271,
+          "contentDigest": "71226befe237d3a9d395ee04b22f7f98bbf52572730f8ba7f818b617893d190e"
+        },
+        {
+          "contentLength": 221,
+          "contentDigest": "39665148cdb0423bcde2bc19ac5c0a43dfba0859ebf0976ccd9e7def71cb0c7e"
         },
         {
           "contentLength": 322,

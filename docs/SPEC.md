@@ -263,16 +263,24 @@
 departments(id, parent_id, path, name, source, synced_at)
 employees(id, union_id, name, status, employee_no, email, title, source, synced_at)
 employee_departments(employee_id, dept_id, is_primary)
-acl_groups(id, type, ref_id, name)                 -- 手工组
+acl_groups(id, type, ref_id, name, classification)  -- dept / dept_subtree / group / user
 acl_group_members(group_id, subject_type, subject_id)
-knowledge_bases(id, name, owner_dept_id, default_permission, classification, created_by)
+knowledge_bases(id, name, owner_dept_id, default_permission, classification, acl_group_ids[], created_by)
 documents(id, kb_id, title, source_uri, classification, acl_group_ids[], derived_from[], status, progress, error_code, error_message, content_md5, size_bytes, page_count)
 chunks(id, doc_id, kb_id, parent_id, chunk_index, content, acl_group_ids[], classification)
 embeddings(id, chunk_id, kb_id, dimension, embedding halfvec, content, acl_group_ids[], classification)
 conversations(id, user_id, channel, created_at)
 messages(id, conversation_id, role, content, rendered_content, references jsonb, created_at)
-audit_logs(id, actor_id, action, resource_type, resource_id, result, ip, created_at)
+audit_logs(id, actor_id, action, resource_type, resource_id, result, reason, ip, created_at)
 ```
+
+权限字段口径（P3 / ADR-009）：
+
+- `acl_groups.classification` 三档 `public(0)` / `internal(1)` / `confidential(2)`；用户密级 = 其所属组（含部门、子树、手工组、个人组）的最高值。个人组固定 0，不会抬高密级。
+- 部门同步时为每个部门物化 `dept` 与 `dept_subtree` 两个组；用户组集合 = 本人 + 主/兼岗部门 + 所有祖先部门 + 这些部门的 `dept_subtree` 组 + 手工组。手工组可包含员工或部门（部门表示该部门及其子树）。
+- 库的有效 ACL = `dept_subtree(owner_dept)` ∪ `knowledge_bases.acl_group_ids`；文档 `acl_group_ids` 为空时默认继承库的有效 ACL（发布时写入），有值时以文档为准（v1.1 文档级例外）。
+- `knowledge_bases.acl_group_ids` 是库额外绑定的组；v1 的 `dept_subtree(owner_dept)` 由库所有者部门自动派生，不需要逐库配置。
+- 检索仍只按文档 / 分块 / embedding 上的 `acl_group_ids[]` 与 `classification` 下推过滤；库级 ACL 只影响默认继承与发布校验，不在检索时二次拦截。
 
 索引要点：
 
