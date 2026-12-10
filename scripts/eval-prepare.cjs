@@ -216,7 +216,10 @@ async function main() {
     const aclPath = join(resolve(args.dir), 'acl.json');
     const aclMap = existsSync(aclPath) ? JSON.parse(readFileSync(aclPath, 'utf8')) : null;
 
-    const adminUnionId = process.env.EVAL_UNION_ID || 'eval-all-001';
+    const personaMap = existsSync(PERSONAS_PATH)
+      ? JSON.parse(readFileSync(PERSONAS_PATH, 'utf8'))
+      : {};
+    const adminUnionId = personaMap['employee:any'] ?? process.env.EVAL_UNION_ID ?? 'eval-all-001';
     const admin = await prisma.employee.upsert({
       where: { unionId: adminUnionId },
       update: { status: 'active' },
