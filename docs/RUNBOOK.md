@@ -152,6 +152,23 @@ curl 'http://localhost:3000/admin/permissions/preview?unionId=<union>&documentId
 - 非管理员或跨部门预览返回 403；未知文档 404。
 - 预览访问的审计在 T-038 接入。
 
+### 2.2.4 审计日志（T-038）
+
+```bash
+# 仅平台管理员
+curl 'http://localhost:3000/admin/audit-logs?actorId=<employee>&result=denied&limit=50' \
+  -H 'x-union-id: <platform-admin-union>'
+# 资源维度 + 时间窗 + 分页
+curl 'http://localhost:3000/admin/audit-logs?resourceType=document&resourceId=<doc>&from=2026-12-01T00:00:00Z&cursor=<nextCursor>' \
+  -H 'x-union-id: <platform-admin-union>'
+```
+
+- 记录：`auth.login`（每次 HTTP 鉴权，成功/失败）、`qa.answer`（权限拒绝/越权探测）、`document.upload`（成功/策略拒绝）、`kb.create`/`kb.update`、`permission.preview`。
+- 字段：actor、action、resource_type/id、result（allowed/denied）、reason、ip、created_at；拒绝必带 reason。
+- 查询过滤：`actorId` / `action` / `resourceType` / `resourceId` / `result` / `from` / `to` / `limit`（1–100）/ `cursor`；按时间倒序，keyset 分页。
+- 审计写入 best-effort：审计库故障不会阻断问答/管理请求，但会打 error 日志；上线前需接告警（P4）。
+- 保留 365 天（SPEC §6），清理任务在 P4 接入。
+
 ### 2.3 组织同步（T-034）
 
 - 数据源：`src/modules/org/mock/fixtures/org-fixture.json`（14 个部门 / 3 层、40 人、1 离职、2 项目组 + HRBP）。用 `HR_MOCK_FIXTURE_PATH` 指向自定义 JSON 可在不改镜像的情况下演练调岗/离职。

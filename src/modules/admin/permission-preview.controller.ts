@@ -23,26 +23,31 @@ export class PermissionPreviewController {
 
   @Get('preview')
   async getPreview(
-    @Query('unionId') unionId: string | undefined,
-    @Query('documentId') documentId: string | undefined,
+    @Query('unionId') unionId: string | string[] | undefined,
+    @Query('documentId') documentId: string | string[] | undefined,
     @Req() request: AuthenticatedRequest,
   ): Promise<PermissionPreviewDto> {
-    const normalizedUnionId = unionId?.trim() ?? '';
+    const normalizedUnionId = firstValue(unionId)?.trim() ?? '';
+    const normalizedDocumentId = firstValue(documentId) ?? '';
     if (normalizedUnionId.length === 0 || normalizedUnionId.length > MAX_UNION_ID_LENGTH) {
       throw new BadRequestException(
         envelope('INVALID_UNION_ID', `unionId must be 1..${MAX_UNION_ID_LENGTH} characters`),
       );
     }
-    if (!documentId || !UUID_PATTERN.test(documentId)) {
+    if (!UUID_PATTERN.test(normalizedDocumentId)) {
       throw new BadRequestException(envelope('INVALID_DOCUMENT_ID', 'documentId must be a UUID'));
     }
 
     try {
-      return await this.preview.preview(request.access!, normalizedUnionId, documentId);
+      return await this.preview.preview(request.access!, normalizedUnionId, normalizedDocumentId);
     } catch (error) {
       throw mapPreviewError(error);
     }
   }
+}
+
+function firstValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 function mapPreviewError(error: unknown): unknown {

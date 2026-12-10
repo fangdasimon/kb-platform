@@ -5,6 +5,7 @@ import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/cha
 import { buildQaMessages } from '../../prompts/qa.prompt';
 import { AclService } from '../acl/acl.service';
 import type { UserAccess } from '../acl/acl.types';
+import { AuditService } from '../audit/audit.service';
 import { buildContextItems } from '../context/context-bundle';
 import { QueryService } from '../query/query.service';
 import { type QueryIntent, RETRIEVAL_INTENTS } from '../query/query.types';
@@ -86,6 +87,7 @@ export class QaService {
     private readonly mmr: MmrService,
     private readonly context: ContextService,
     private readonly acl: AclService,
+    private readonly audit: AuditService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -110,6 +112,14 @@ export class QaService {
     if (!access || access.status !== 'active') {
       // Unknown or left employees get a permission answer, not a 500 and not a
       // normal "no answer"; nothing is persisted for them.
+      await this.audit.record({
+        actorId: access?.employeeId ?? null,
+        action: 'qa.answer',
+        resourceType: 'knowledge_base',
+        resourceId: this.config.qaKbId,
+        result: 'denied',
+        reason: access ? 'EMPLOYEE_INACTIVE' : 'EMPLOYEE_NOT_FOUND',
+      });
       await onReferences([]);
       return { answer: INACTIVE_EMPLOYEE_REPLY, references: [] };
     }
@@ -148,6 +158,16 @@ export class QaService {
           understanding.rewriteQuery,
           this.config.qaKbId,
         );
+        if (denied.length > 0) {
+          await this.audit.record({
+            actorId: access.employeeId,
+            action: 'qa.answer',
+            resourceType: 'document',
+            resourceId: denied[0]?.documentId ?? null,
+            result: 'denied',
+            reason: 'ACL_DENIED',
+          });
+        }
         rendered =
           denied.length > 0
             ? permissionDenialAnswer(denied.map((match) => match.title))

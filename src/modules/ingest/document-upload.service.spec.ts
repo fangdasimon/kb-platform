@@ -48,7 +48,14 @@ function createService() {
   const queue = { enqueueDocument } as unknown as IngestQueueService;
 
   const adminAccess = { canManageKnowledgeBase: () => true };
-  const service = new DocumentUploadService(storage, repository, queue, adminAccess as never);
+  const auditRecord = vi.fn().mockResolvedValue(undefined);
+  const service = new DocumentUploadService(
+    storage,
+    repository,
+    queue,
+    adminAccess as never,
+    { record: auditRecord } as never,
+  );
   return {
     service,
     upload,
@@ -58,6 +65,7 @@ function createService() {
     createPendingDocument,
     deleteDocument,
     enqueueDocument,
+    auditRecord,
   };
 }
 

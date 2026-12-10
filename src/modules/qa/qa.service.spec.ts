@@ -4,6 +4,7 @@ import type { AppConfigService } from '../../config/app-config.service';
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import type { AclService } from '../acl/acl.service';
 import type { UserAccess } from '../acl/acl.types';
+import type { AuditService } from '../audit/audit.service';
 import type { QueryService } from '../query/query.service';
 import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
 import type { ContextService } from '../retrieval/context.service';
@@ -139,9 +140,22 @@ function createService(
     ),
   );
   const context = options.context ?? ({ expand } as unknown as ContextService);
+  const auditRecord = vi.fn().mockResolvedValue(undefined);
+  const audit = { record: auditRecord } as unknown as AuditService;
 
   return {
-    service: new QaService(repository, retrieval, chat, query, rerank, mmr, context, acl, config),
+    service: new QaService(
+      repository,
+      retrieval,
+      chat,
+      query,
+      rerank,
+      mmr,
+      context,
+      acl,
+      audit,
+      config,
+    ),
     repository,
     retrieval,
     search,
@@ -154,6 +168,7 @@ function createService(
     saveExchange,
     findRecentMessages,
     getUserAccessByUnionId,
+    auditRecord,
   };
 }
 
@@ -295,7 +310,7 @@ describe('QaService', () => {
   });
 
   it('returns a permission answer for unknown or inactive employees before retrieval', async () => {
-    const { service, search, saveExchange } = createService({ access: null });
+    const { service, search, saveExchange, auditRecord } = createService({ access: null });
 
     const answer = await service.answer({
       unionId: 'union-1',
@@ -308,10 +323,17 @@ describe('QaService', () => {
     expect(answer.answer).toContain('权限');
     expect(search).not.toHaveBeenCalled();
     expect(saveExchange).not.toHaveBeenCalled();
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'qa.answer',
+        result: 'denied',
+        reason: 'EMPLOYEE_NOT_FOUND',
+      }),
+    );
   });
 
   it('returns a permission answer when the only matching documents are denied', async () => {
-    const { service, search, probeDeniedDocuments, saveExchange } = createService({
+    const { service, search, probeDeniedDocuments, saveExchange, auditRecord } = createService({
       results: [],
       denied: [{ documentId: 'doc-rd', title: '代码评审规范' }],
     });
@@ -330,6 +352,9 @@ describe('QaService', () => {
     expect(answer.references).toEqual([]);
     expect(saveExchange).toHaveBeenCalledWith(
       expect.objectContaining({ answer: answer.answer, references: [] }),
+    );
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'qa.answer', result: 'denied', reason: 'ACL_DENIED' }),
     );
   });
 

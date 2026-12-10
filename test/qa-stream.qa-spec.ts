@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { AppConfigModule } from '../src/config/app-config.module';
 import type { UserAccess } from '../src/modules/acl/acl.types';
+import { AuditService } from '../src/modules/audit/audit.service';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { EmployeeAuthGuard } from '../src/modules/auth/employee-auth.guard';
 import { QaService, UnknownEmployeeError } from '../src/modules/qa/qa.service';
@@ -107,6 +108,7 @@ describe('Q&A SSE stream', () => {
           },
         },
         EmployeeAuthGuard,
+        { provide: AuditService, useValue: { record: vi.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

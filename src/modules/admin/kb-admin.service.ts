@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { UserAccess } from '../acl/acl.types';
+import { AuditService } from '../audit/audit.service';
 import { AdminAccessService } from './admin-access.service';
 import { KbAdminError } from './kb-admin.errors';
 import {
@@ -47,6 +48,7 @@ export class KbAdminService {
   constructor(
     @Inject(KB_ADMIN_REPOSITORY) private readonly repository: KbAdminRepository,
     private readonly adminAccess: AdminAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(actor: UserAccess, input: CreateKnowledgeBaseDto): Promise<KnowledgeBaseDto> {
@@ -75,6 +77,13 @@ export class KbAdminService {
       classification,
       aclGroupIds,
       createdBy: actor.employeeId,
+    });
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'kb.create',
+      resourceType: 'knowledge_base',
+      resourceId: row.id,
+      result: 'allowed',
     });
     return this.toDto(row);
   }
@@ -119,6 +128,13 @@ export class KbAdminService {
     }
 
     const row = await this.repository.update(knowledgeBaseId, normalized);
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'kb.update',
+      resourceType: 'knowledge_base',
+      resourceId: row.id,
+      result: 'allowed',
+    });
     return this.toDto(row);
   }
 

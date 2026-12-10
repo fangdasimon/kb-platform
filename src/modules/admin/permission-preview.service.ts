@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { AclService } from '../acl/acl.service';
 import type { AccessGroup, AccessReason, UserAccess } from '../acl/acl.types';
+import { AuditService } from '../audit/audit.service';
 import { AdminAccessService } from './admin-access.service';
 import { KbAdminError } from './kb-admin.errors';
 import {
@@ -52,6 +53,7 @@ export class PermissionPreviewService {
     private readonly repository: PermissionPreviewRepository,
     private readonly acl: AclService,
     private readonly adminAccess: AdminAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async preview(
@@ -75,6 +77,14 @@ export class PermissionPreviewService {
     };
 
     if (!target) {
+      await this.audit.record({
+        actorId: actor.employeeId,
+        action: 'permission.preview',
+        resourceType: 'document',
+        resourceId: document.id,
+        result: 'denied',
+        reason: 'EMPLOYEE_NOT_FOUND',
+      });
       return {
         actor: { found: false, unionId: targetUnionId },
         document: documentView,
@@ -92,6 +102,14 @@ export class PermissionPreviewService {
     }
 
     const decision = this.acl.canReadDocument(target, documentView);
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'permission.preview',
+      resourceType: 'document',
+      resourceId: document.id,
+      result: decision.allowed ? 'allowed' : 'denied',
+      reason: decision.reasons[0]?.code ?? null,
+    });
     return {
       actor: {
         found: true,
