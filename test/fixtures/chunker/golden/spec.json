@@ -42,8 +42,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 3. 权限矩阵",
-      "contentLength": 2669,
-      "contentDigest": "235ab1ae64dd7727bf7e9c233b0c699c69e3c38862b92f1747fe1c66e217b8f2",
+      "contentLength": 2671,
+      "contentDigest": "ccb9e8470375f40dddfc7a9a0d205c04ba8e043fcf6d79dd97a56fa80fef8c04",
       "children": [
         {
           "contentLength": 287,
@@ -82,8 +82,8 @@
           "contentDigest": "800201a35127615c38d0747b0ccaabada2f470f0d0c30651ba554fcaf6c22d21"
         },
         {
-          "contentLength": 215,
-          "contentDigest": "276d4b8835d215cb8607e396a18f5f07a4d749e9b00841222865101a415aec35"
+          "contentLength": 217,
+          "contentDigest": "80230edd85a497ee15c110492831c54f3f62160ab2d227c7c2698e50b8f66083"
         }
       ]
     },
