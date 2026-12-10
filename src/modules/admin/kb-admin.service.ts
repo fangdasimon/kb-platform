@@ -62,7 +62,7 @@ export class KbAdminService {
       // Do not let a non-platform admin distinguish "no such department" from
       // "not your department".
       if (!this.adminAccess.isPlatformAdmin(actor)) {
-        throw new KbAdminError('FORBIDDEN', 'not allowed to create a KB in this department');
+        await this.deny(actor, null);
       }
       throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
     }
@@ -118,7 +118,7 @@ export class KbAdminService {
       const department = await this.repository.findDepartment(ownerDeptId);
       if (!department) {
         if (!this.adminAccess.isPlatformAdmin(actor)) {
-          throw new KbAdminError('FORBIDDEN', 'not allowed to move a KB to this department');
+          await this.deny(actor, knowledgeBaseId);
         }
         throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
       }
@@ -155,11 +155,23 @@ export class KbAdminService {
       }
       await this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
     } else if (!this.adminAccess.isPlatformAdmin(actor)) {
-      throw new KbAdminError('FORBIDDEN', 'ownerDeptId is required for knowledge admins');
+      await this.deny(actor, null);
     }
 
     const rows = await this.repository.list(ownerDeptId);
     return Promise.all(rows.map((row) => this.toDto(row)));
+  }
+
+  private async deny(actor: UserAccess, resourceId: string | null): Promise<never> {
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'admin.denied',
+      resourceType: 'knowledge_base',
+      resourceId,
+      result: 'denied',
+      reason: 'FORBIDDEN',
+    });
+    throw new KbAdminError('FORBIDDEN', 'not allowed to manage this knowledge base');
   }
 
   private async assertDeptAclConfigured(departmentId: string): Promise<void> {

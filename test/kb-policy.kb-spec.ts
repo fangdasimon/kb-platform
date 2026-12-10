@@ -353,6 +353,12 @@ describe('KB ACL management and publish classification', () => {
     await expect(
       kbAdmin.update(hrAdmin, rootKbId, { name: 'ancestor only' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(kbAdmin.list(hrAdmin)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    const denied = await prisma.auditLog.findMany({
+      where: { actorId: HR_ADMIN, action: 'admin.denied', result: 'denied' },
+    });
+    expect(denied.length).toBeGreaterThanOrEqual(3);
   });
 
   it('rejects unknown ACL groups and departments', async () => {

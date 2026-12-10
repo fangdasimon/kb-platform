@@ -20,6 +20,7 @@ import {
 } from '@nestjs/common';
 
 import { AdminAccessService } from '../admin/admin-access.service';
+import { AuditService } from '../audit/audit.service';
 import { type AuthenticatedRequest, EmployeeAuthGuard } from '../auth/employee-auth.guard';
 import { DocumentStatusService } from './document-status.service';
 import { DocumentUploadService } from './document-upload.service';
@@ -38,6 +39,7 @@ export class IngestController {
     private readonly uploadService: DocumentUploadService,
     private readonly statusService: DocumentStatusService,
     private readonly adminAccess: AdminAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   @Post()
@@ -128,6 +130,14 @@ export class IngestController {
       !ownerDeptPath ||
       !this.adminAccess.canManageKnowledgeBase(request.access!, ownerDeptPath)
     ) {
+      await this.audit.record({
+        actorId: request.access!.employeeId,
+        action: 'document.status',
+        resourceType: 'document',
+        resourceId: documentId,
+        result: 'denied',
+        reason: 'FORBIDDEN',
+      });
       throw new ForbiddenException(
         envelope(
           'FORBIDDEN',
