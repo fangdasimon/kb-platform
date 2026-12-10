@@ -4,7 +4,7 @@ import type { AppConfigService } from '../../config/app-config.service';
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import type { QueryService } from '../query/query.service';
 import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
-import type { VectorSearchResult } from '../retrieval/retrieval.repository';
+import type { FusedSearchResult } from '../retrieval/fusion';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 import type { QaRepository } from './qa.repository';
 import {
@@ -18,13 +18,13 @@ import {
 
 const config = { qaKbId: 'kb-1' } as unknown as AppConfigService;
 
-const results: VectorSearchResult[] = [
+const results: FusedSearchResult[] = [
   {
     chunkId: 'chunk-1',
     documentId: 'doc-1',
     documentTitle: '员工手册',
     content: '年假 5 天。',
-    similarity: 0.95,
+    rrfScore: 0.95,
   },
 ];
 
@@ -37,7 +37,7 @@ const DEFAULT_UNDERSTANDING: QueryUnderstanding = {
 function createService(
   options: {
     employee?: { id: string } | null;
-    results?: VectorSearchResult[];
+    results?: FusedSearchResult[];
     chat?: ChatProvider;
     understanding?: QueryUnderstanding;
     history?: QueryHistoryMessage[];
@@ -53,7 +53,7 @@ function createService(
     saveExchange,
   };
   const search = vi.fn().mockResolvedValue(options.results ?? results);
-  const retrieval = { search } as unknown as RetrievalService;
+  const retrieval = { hybridSearch: search } as unknown as RetrievalService;
   const chat: ChatProvider = options.chat ?? {
     complete: () => Promise.resolve('{}'),
     stream: () =>

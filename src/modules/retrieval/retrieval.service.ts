@@ -5,6 +5,7 @@ import {
   EMBEDDING_PROVIDER,
   type EmbeddingProvider,
 } from '../../infrastructure/model/embedding-provider.port';
+import { type FusedSearchResult, fuseResults } from './fusion';
 import {
   type KeywordSearchResult,
   RETRIEVAL_REPOSITORY,
@@ -16,6 +17,7 @@ import {
 export const VECTOR_MIN_SIMILARITY = 0.15;
 export const KEYWORD_MIN_SCORE = 0.3;
 const MAX_LIMIT = 50;
+const HYBRID_CANDIDATE_LIMIT = 50;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface IndexChunkInput {
@@ -129,6 +131,54 @@ export class RetrievalService {
       minSimilarity: VECTOR_MIN_SIMILARITY,
       scope,
     });
+  }
+
+  /**
+   * Runs vector and BM25 recall in parallel over the same scope, then fuses the
+   * two ranked lists with RRF. The query embedding is computed once for both
+   * recall paths; later rerank/MMR steps operate on text and stored vectors.
+   */
+  async hybridSearch(
+    query: string,
+    kbId: string,
+    limit = 10,
+    scope?: RetrievalScope,
+  ): Promise<FusedSearchResult[]> {
+    if (query.trim().length === 0) {
+      throw new Error('query is empty');
+    }
+    if (kbId.trim().length === 0) {
+      throw new Error('kbId is required');
+    }
+    if (!Number.isInteger(limit)) {
+      throw new Error('limit must be an integer');
+    }
+    assertScope(scope);
+
+    const safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
+    const embedding = await this.embedder.embed(query);
+    this.assertDimension(embedding);
+
+    const [vectorResults, keywordResults] = await Promise.all([
+      this.repository.searchByVector({
+        embedding,
+        dimension: this.config.embeddingDim,
+        kbId,
+        limit: HYBRID_CANDIDATE_LIMIT,
+        minSimilarity: VECTOR_MIN_SIMILARITY,
+        scope,
+      }),
+      this.repository.searchByKeyword({
+        query: query.trim(),
+        kbId,
+        dimension: this.config.embeddingDim,
+        limit: HYBRID_CANDIDATE_LIMIT,
+        minScore: KEYWORD_MIN_SCORE,
+        scope,
+      }),
+    ]);
+
+    return fuseResults(vectorResults, keywordResults).slice(0, safeLimit);
   }
 
   private assertDimension(embedding: number[]): void {

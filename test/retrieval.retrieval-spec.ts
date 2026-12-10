@@ -350,9 +350,21 @@ describe('Minimal retrieval', () => {
     downpushChunkZId = randomUUID();
 
     for (const [documentId, title, chunkId, content, aclGroupIds] of [
-      [downpushDocumentXId, 'ACL near X', downpushChunkXId, 'near-acl one', [downpushOtherGroup]],
-      [downpushDocumentYId, 'ACL near Y', downpushChunkYId, 'near-acl two', [downpushOtherGroup]],
-      [downpushDocumentZId, 'ACL far Z', downpushChunkZId, 'far-acl policy', [downpushUserGroup]],
+      [
+        downpushDocumentXId,
+        'ACL near X',
+        downpushChunkXId,
+        'near-acl 政策 政策 政策',
+        [downpushOtherGroup],
+      ],
+      [
+        downpushDocumentYId,
+        'ACL near Y',
+        downpushChunkYId,
+        'near-acl 政策 政策 政策',
+        [downpushOtherGroup],
+      ],
+      [downpushDocumentZId, 'ACL far Z', downpushChunkZId, 'far-acl 政策', [downpushUserGroup]],
     ] as const) {
       await prisma.document.create({
         data: {
@@ -647,9 +659,38 @@ describe('Minimal retrieval', () => {
     const matches = await service.searchKeyword('年假', kbId, 10);
     expect(matches.length).toBeGreaterThan(0);
 
-    // The default 0.3 is asserted in the unit test; a high threshold proves the
-    // SQL actually applies the cutoff to real matches instead of discarding it.
-    const filtered = await service.searchKeyword('年假', kbId, 10, undefined, 100);
+    // The default 0.3 is asserted in the unit test; a threshold just above the
+    // observed top score proves the SQL applies the cutoff to real matches.
+    const topScore = matches[0]?.score ?? 0;
+    const filtered = await service.searchKeyword('年假', kbId, 10, undefined, topScore + 1);
     expect(filtered).toEqual([]);
+  });
+
+  it('keeps a lower-scoring accessible chunk when the top keyword hits are inaccessible', async () => {
+    const inaccessible = await service.searchKeyword('政策', kbId, 2, {
+      aclGroupIds: [downpushOtherGroup],
+      maxClassification: 1,
+    });
+    expect([...inaccessible.map((result) => result.chunkId)].sort()).toEqual(
+      [downpushChunkXId, downpushChunkYId].sort(),
+    );
+
+    // A post-filter would take X/Y (higher term frequency), discard both, and
+    // return nothing; the down-pushed ACL filter must surface Z instead.
+    const accessible = await service.searchKeyword('政策', kbId, 2, {
+      aclGroupIds: [downpushUserGroup],
+      maxClassification: 1,
+    });
+    expect(accessible.map((result) => result.chunkId)).toEqual([downpushChunkZId]);
+  });
+
+  it('fuses vector and keyword recall inside the requested KB', async () => {
+    const fused = await service.hybridSearch('年假', kbId, 5);
+
+    expect(fused.map((result) => result.chunkId)).toEqual(
+      expect.arrayContaining([highRelevanceChunkId, chineseChunkId]),
+    );
+    expect(fused.map((result) => result.chunkId)).not.toContain(otherChineseChunkId);
+    expect(fused[0]?.rrfScore).toBeGreaterThan(0);
   });
 });

@@ -288,7 +288,7 @@ describe('Q&A exchange', () => {
   });
 
   it('answers a greeting without retrieval and persists the exchange', async () => {
-    const searchSpy = vi.spyOn(retrieval, 'search');
+    const searchSpy = vi.spyOn(retrieval, 'hybridSearch');
 
     try {
       const answer = await qa.answer({
@@ -343,7 +343,7 @@ describe('Q&A exchange', () => {
   });
 
   it('does not retrieve or persist anything for an unknown employee', async () => {
-    const searchSpy = vi.spyOn(retrieval, 'search');
+    const searchSpy = vi.spyOn(retrieval, 'hybridSearch');
     const beforeConversations = await prisma.conversation.count();
     const beforeMessages = await prisma.message.count();
 
@@ -366,7 +366,7 @@ describe('Q&A exchange', () => {
   });
 
   it('does not retrieve or persist anything for an inactive employee', async () => {
-    const searchSpy = vi.spyOn(retrieval, 'search');
+    const searchSpy = vi.spyOn(retrieval, 'hybridSearch');
     const beforeConversations = await prisma.conversation.count();
     const beforeMessages = await prisma.message.count();
 
