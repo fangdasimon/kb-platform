@@ -135,8 +135,8 @@ export class RetrievalService {
 
   /**
    * Runs vector and BM25 recall in parallel over the same scope, then fuses the
-   * two ranked lists with RRF. The embedding is computed once for both the
-   * candidate query and any later rerank/MMR step.
+   * two ranked lists with RRF. The query embedding is computed once for both
+   * recall paths; later rerank/MMR steps operate on text and stored vectors.
    */
   async hybridSearch(
     query: string,

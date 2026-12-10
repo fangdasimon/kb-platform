@@ -24,6 +24,12 @@ function keywordResult(chunkId: string, score = 2): KeywordSearchResult {
 }
 
 describe('fuseResults', () => {
+  it('locks the SPEC §7.4 baseline parameters', () => {
+    expect(RRF_K).toBe(60);
+    expect(RRF_VECTOR_WEIGHT).toBe(0.7);
+    expect(RRF_KEYWORD_WEIGHT).toBe(0.3);
+  });
+
   it('ranks a chunk that is high in both lists first', () => {
     const fused = fuseResults(
       [vectorResult('a'), vectorResult('b'), vectorResult('c')],
