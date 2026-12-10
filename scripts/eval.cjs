@@ -139,6 +139,7 @@ async function main() {
     }
 
     const casesToRun = args.limit ? cases.slice(0, Number(args.limit)) : cases;
+    const skipPermission = args.skipPermission || resolve(args.cases) === resolve(DEFAULT_CASES);
     const previous = args.resume
       ? JSON.parse(readFileSync(resolve(args.resume), 'utf8'))
       : undefined;
@@ -147,7 +148,7 @@ async function main() {
     let evaluatedInBatch = 0;
 
     for (const [index, item] of casesToRun.entries()) {
-      if (item.type === 'permission' && args.skipPermission) {
+      if (item.type === 'permission' && skipPermission) {
         results.push({ id: item.id, type: item.type, skipped: 'skip-permission' });
         continue;
       }
