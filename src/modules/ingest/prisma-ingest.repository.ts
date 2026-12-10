@@ -6,6 +6,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
 import type {
   ExistingIngestDocument,
+  IngestKnowledgeBase,
   IngestRepository,
   NewChunkRow,
   PendingDocumentInput,
@@ -23,8 +24,49 @@ export class PrismaIngestRepository implements IngestRepository {
     });
   }
 
-  async knowledgeBaseExists(kbId: string): Promise<boolean> {
-    return (await this.prisma.knowledgeBase.count({ where: { id: kbId } })) === 1;
+  async findKnowledgeBase(kbId: string): Promise<IngestKnowledgeBase | null> {
+    const row = await this.prisma.knowledgeBase.findUnique({
+      where: { id: kbId },
+      select: {
+        id: true,
+        classification: true,
+        aclGroupIds: true,
+        ownerDeptId: true,
+      },
+    });
+    if (!row) {
+      return null;
+    }
+    const department = await this.prisma.department.findUnique({
+      where: { id: row.ownerDeptId },
+      select: { path: true },
+    });
+    return {
+      id: row.id,
+      classification: row.classification,
+      aclGroupIds: row.aclGroupIds,
+      ownerDeptId: row.ownerDeptId,
+      ownerDeptPath: department?.path ?? '',
+    };
+  }
+
+  async findAclGroupIds(groupIds: string[]): Promise<string[]> {
+    if (groupIds.length === 0) {
+      return [];
+    }
+    const rows = await this.prisma.aclGroup.findMany({
+      where: { id: { in: groupIds } },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  async findDeptSubtreeGroup(departmentId: string): Promise<string | null> {
+    const row = await this.prisma.aclGroup.findFirst({
+      where: { type: 'dept_subtree', refId: departmentId },
+      select: { id: true },
+    });
+    return row?.id ?? null;
   }
 
   async createPendingDocument(input: PendingDocumentInput): Promise<void> {

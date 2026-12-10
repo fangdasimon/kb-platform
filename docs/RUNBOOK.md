@@ -109,6 +109,36 @@ curl -N http://localhost:3000/qa/stream/<messageId> \
 - 过滤后为空时，会做一次**仅标题**的无 ACL 探测，用于把拒绝说清楚（"该内容属于《X》，你暂无权限查看"）；探测结果不进入生成、不返回正文。
 - 飞书通道返回权限话术；HTTP SSE/上传接口由 `EmployeeAuthGuard` 返回 401/403。拒绝审计在 T-038 接入。
 
+### 2.2.2 KB 级 ACL 与发布密级（T-036）
+
+管理员来源（ACL 组）：
+
+| 组 | 能力 |
+|---|---|
+| `平台管理员` | 管理所有 KB、上传/改文档 |
+| `知识管理员` | 管理自己**直属部门（含子树）**名下的 KB；不含祖先部门 |
+
+```bash
+# 创建 KB（平台管理员，或 ownerDeptId 在知识管理员直属部门子树内）
+curl -X POST http://localhost:3000/admin/kbs \
+  -H 'content-type: application/json' -H 'x-union-id: <union>' \
+  -d '{"name":"研发库","ownerDeptId":"<dept-uuid>","defaultPermission":"read","classification":1,"aclGroupIds":[]}'
+
+# 更新 / 查看 / 按部门列出
+curl -X PATCH http://localhost:3000/admin/kbs/<kb> -H 'content-type: application/json' -H 'x-union-id: <union>' \
+  -d '{"classification":2,"aclGroupIds":["<group-uuid>"]}'
+curl http://localhost:3000/admin/kbs/<kb> -H 'x-union-id: <union>'
+curl 'http://localhost:3000/admin/kbs?ownerDeptId=<dept-uuid>' -H 'x-union-id: <union>'
+```
+
+规则：
+
+- 库的有效 ACL = `dept_subtree(owner_dept)` ∪ `knowledge_bases.acl_group_ids`；响应里的 `effectiveAclGroupIds` 就是它。
+- 上传未带 `x-acl-group-ids` 时，文档/分块/embedding 继承有效 ACL；带了则必须都是已存在的 ACL 组（否则 400 `INVALID_ACL_GROUP`）。
+- 发布密级校验：文档 `x-classification` 不得高于 KB `classification`，否则 422 `CLASSIFICATION_EXCEEDS_KB`。
+- 上传/状态接口现在要求「平台管理员或该库所属部门的知识管理员」；普通员工 403 `FORBIDDEN`。
+- KB 的 owner 部门没有 `dept_subtree` 组时返回 422 `KB_ACL_NOT_CONFIGURED`，先跑组织同步（§2.3）。
+
 ### 2.3 组织同步（T-034）
 
 - 数据源：`src/modules/org/mock/fixtures/org-fixture.json`（14 个部门 / 3 层、40 人、1 离职、2 项目组 + HRBP）。用 `HR_MOCK_FIXTURE_PATH` 指向自定义 JSON 可在不改镜像的情况下演练调岗/离职。

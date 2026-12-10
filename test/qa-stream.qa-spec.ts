@@ -43,6 +43,7 @@ function accessFor(unionId: string, employeeId: string): UserAccess {
     name: employeeId,
     status: 'active',
     departments: [],
+    directDepartments: [],
     groups: [],
     clearance: 0,
   };

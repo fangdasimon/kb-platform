@@ -116,6 +116,9 @@ jobs:
       - name: ACL integration
         run: pnpm test:acl
 
+      - name: KB policy integration
+        run: pnpm test:kb
+
       - name: Retrieval integration
         run: pnpm test:retrieval
 

@@ -11,6 +11,7 @@ const ACCESS: UserAccess = {
   name: 'Test User',
   status: 'active',
   departments: [],
+  directDepartments: [],
   groups: [],
   clearance: 0,
 };

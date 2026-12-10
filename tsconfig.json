@@ -33,6 +33,7 @@
     "vitest.queue.config.mts",
     "vitest.org.config.mts",
     "vitest.acl.config.mts",
+    "vitest.kb.config.mts",
     "prisma7.config.ts"
   ],
   "exclude": ["node_modules", "dist"]

@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpException,
@@ -18,10 +19,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { EmployeeAuthGuard } from '../auth/employee-auth.guard';
+import { type AuthenticatedRequest, EmployeeAuthGuard } from '../auth/employee-auth.guard';
 import { DocumentStatusService } from './document-status.service';
 import { DocumentUploadService } from './document-upload.service';
 import { DocumentValidationError, MAX_DOCUMENT_SIZE_BYTES } from './document-validation';
+import { UploadPolicyError } from './upload-policy';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SUPPORTED_FILE_TYPES = new Set(['pdf', 'md', 'txt', 'docx']);
@@ -38,7 +40,7 @@ export class IngestController {
 
   @Post()
   async upload(
-    @Req() request: IncomingMessage,
+    @Req() request: AuthenticatedRequest,
     @Headers() headers: Record<string, string | undefined>,
   ): Promise<{ documentId: string; taskId: string }> {
     const contentType = (headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase();
@@ -86,15 +88,18 @@ export class IngestController {
         throw new BadRequestException(envelope('EMPTY_BODY', 'request body is empty'));
       }
 
-      return await this.uploadService.upload({
-        kbId,
-        title: headers['x-title'] ? decodeHeader(headers, 'x-title') : undefined,
-        fileName,
-        fileType,
-        buffer,
-        classification,
-        aclGroupIds,
-      });
+      return await this.uploadService.upload(
+        {
+          kbId,
+          title: headers['x-title'] ? decodeHeader(headers, 'x-title') : undefined,
+          fileName,
+          fileType,
+          buffer,
+          classification,
+          aclGroupIds,
+        },
+        request.access!,
+      );
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
@@ -223,6 +228,16 @@ function tooLarge(): PayloadTooLargeException {
 }
 
 function mapUploadError(error: unknown): unknown {
+  if (error instanceof UploadPolicyError) {
+    const body = envelope(error.code, error.message);
+    if (error.code === 'FORBIDDEN') {
+      return new ForbiddenException(body);
+    }
+    if (error.code === 'INVALID_ACL_GROUP') {
+      return new BadRequestException(body);
+    }
+    return new UnprocessableEntityException(body);
+  }
   if (!(error instanceof DocumentValidationError)) {
     return error;
   }

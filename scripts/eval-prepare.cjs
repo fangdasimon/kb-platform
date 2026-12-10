@@ -63,6 +63,25 @@ async function main() {
     });
     console.log(`eval employee union_id: ${evalUnionId}`);
 
+    let platformGroup = await prisma.aclGroup.findFirst({
+      where: { type: 'group', refId: null, name: '平台管理员' },
+    });
+    if (!platformGroup) {
+      platformGroup = await prisma.aclGroup.create({
+        data: { type: 'group', refId: null, name: '平台管理员', classification: 1 },
+      });
+    }
+    await prisma.aclGroupMember.deleteMany({
+      where: {
+        groupId: platformGroup.id,
+        subjectType: 'employee',
+        subjectId: employee.id,
+      },
+    });
+    await prisma.aclGroupMember.create({
+      data: { groupId: platformGroup.id, subjectType: 'employee', subjectId: employee.id },
+    });
+
     let kb = await prisma.knowledgeBase.findFirst({
       where: { ownerDeptId: department.id, name: args.name },
     });

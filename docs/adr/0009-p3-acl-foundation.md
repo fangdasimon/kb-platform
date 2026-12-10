@@ -73,6 +73,14 @@ Accepted
 - **重放归属**：SSE `messageId` 不再等同 bearer；注册时写 owner（Redis），重放必须同员工，否则 403。
 - **评估工具**：`eval-tune` 用"KB 全量组并集 + 最高密级"构造 scope，仅用于离线调参；生产路径不允许这样构造。
 
+## T-036 库级 ACL 与发布校验补充（2026-12-11）
+
+- **有效 ACL**：库的有效组 = `dept_subtree(owner_dept)` ∪ `knowledge_bases.acl_group_ids`。新文档默认继承；显式 `acl_groups` 优先，且必须是已存在的组。
+- **发布校验**：文档密级不得高于库密级；否则 422 `CLASSIFICATION_EXCEEDS_KB`，不创建 pending 行。
+- **管理员范围**：`平台管理员` 组全局；`知识管理员` 组按**直属部门**（`UserAccess.directDepartments`，不含仅作为祖先的部门）及其子树授权。这样 HR 员工不会因为挂在根部门下而管理全公司。
+- **管理 API**：`/admin/kbs` 的创建/更新/查询都走同一 `KbAdminService` 校验（字段、部门、组存在性、管理员范围）；上传/状态接口复用同一管理员判断。
+- **失败关闭**：owner 部门缺少 `dept_subtree` 组时拒绝发布/管理（`KB_ACL_NOT_CONFIGURED`），要求先跑组织同步。
+
 ## 参考
 
 - SPEC §3.1~§3.7、§7.3；PLAN T-033~T-038；ADR-005

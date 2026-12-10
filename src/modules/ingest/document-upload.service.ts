@@ -7,13 +7,20 @@ import {
   OBJECT_STORAGE,
   type ObjectStorage,
 } from '../../infrastructure/storage/object-storage.port';
+import type { UserAccess } from '../acl/acl.types';
+import { AdminAccessService } from '../admin/admin-access.service';
 import {
   assertDocumentSize,
   computeContentMd5,
   DocumentValidationError,
   isDuplicateViolation,
 } from './document-validation';
-import { INGEST_REPOSITORY, type IngestRepository } from './ingest.repository';
+import {
+  INGEST_REPOSITORY,
+  type IngestKnowledgeBase,
+  type IngestRepository,
+} from './ingest.repository';
+import { UploadPolicyError } from './upload-policy';
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
@@ -43,9 +50,10 @@ export class DocumentUploadService {
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     @Inject(INGEST_REPOSITORY) private readonly repository: IngestRepository,
     private readonly queue: IngestQueueService,
+    private readonly adminAccess: AdminAccessService,
   ) {}
 
-  async upload(input: UploadDocumentInput): Promise<UploadResult> {
+  async upload(input: UploadDocumentInput, actor: UserAccess): Promise<UploadResult> {
     if (!input.kbId) {
       throw new Error('kbId is required');
     }
@@ -64,9 +72,24 @@ export class DocumentUploadService {
     }
 
     assertDocumentSize(input.buffer.length);
-    if (!(await this.repository.knowledgeBaseExists(input.kbId))) {
+    const knowledgeBase = await this.repository.findKnowledgeBase(input.kbId);
+    if (!knowledgeBase) {
       throw new DocumentValidationError('KB_NOT_FOUND', `knowledge base not found: ${input.kbId}`);
     }
+    if (!this.adminAccess.canManageKnowledgeBase(actor, knowledgeBase.ownerDeptPath)) {
+      throw new UploadPolicyError(
+        'FORBIDDEN',
+        'platform admin or a knowledge admin of the owner department is required',
+      );
+    }
+    if (input.classification > knowledgeBase.classification) {
+      throw new UploadPolicyError(
+        'CLASSIFICATION_EXCEEDS_KB',
+        `document classification ${input.classification} exceeds the knowledge base ceiling ${knowledgeBase.classification}`,
+      );
+    }
+
+    const aclGroupIds = await this.resolveAclGroups(input.aclGroupIds, knowledgeBase);
 
     const contentMd5 = computeContentMd5(input.buffer);
     const existing = await this.repository.findByKbAndMd5(input.kbId, contentMd5);
@@ -80,7 +103,6 @@ export class DocumentUploadService {
 
     const documentId = randomUUID();
     const storageKey = `documents/${documentId}/${sanitizeFileName(input.fileName)}`;
-    const aclGroupIds = input.aclGroupIds ?? [];
     const contentType = CONTENT_TYPES[input.fileType.toLowerCase()] ?? 'application/octet-stream';
 
     await this.storage.upload(storageKey, input.buffer, contentType);
@@ -116,6 +138,40 @@ export class DocumentUploadService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Explicit document ACL wins (validated against acl_groups); otherwise the
+   * document inherits dept_subtree(owner) plus the KB-bound extra groups.
+   */
+  private async resolveAclGroups(
+    explicit: string[] | undefined,
+    knowledgeBase: IngestKnowledgeBase,
+  ): Promise<string[]> {
+    const unique = [...new Set(explicit ?? [])];
+    if (unique.length > 0) {
+      const existing = new Set(await this.repository.findAclGroupIds(unique));
+      const missing = unique.filter((groupId) => !existing.has(groupId));
+      if (missing.length > 0) {
+        throw new UploadPolicyError(
+          'INVALID_ACL_GROUP',
+          `ACL group not found: ${missing.join(',')}`,
+        );
+      }
+      return unique;
+    }
+
+    const subtreeGroupId = await this.repository.findDeptSubtreeGroup(knowledgeBase.ownerDeptId);
+    if (!subtreeGroupId) {
+      throw new UploadPolicyError(
+        'KB_ACL_NOT_CONFIGURED',
+        `owner department ${knowledgeBase.ownerDeptId} has no dept_subtree ACL group; run org sync`,
+      );
+    }
+    return [
+      subtreeGroupId,
+      ...knowledgeBase.aclGroupIds.filter((groupId) => groupId !== subtreeGroupId),
+    ];
   }
 }
 

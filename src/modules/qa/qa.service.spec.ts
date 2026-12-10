@@ -31,6 +31,7 @@ const DEFAULT_ACCESS: UserAccess = {
   name: 'Test User',
   status: 'active',
   departments: [],
+  directDepartments: [],
   groups: [
     {
       id: TEST_GROUP,

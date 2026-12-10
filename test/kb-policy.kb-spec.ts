@@ -1,0 +1,418 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { AppConfigModule } from '../src/config/app-config.module';
+import { PrismaModule } from '../src/infrastructure/db/prisma.module';
+import { PrismaService } from '../src/infrastructure/db/prisma.service';
+import type { ObjectStorage } from '../src/infrastructure/storage/object-storage.port';
+import { AclModule } from '../src/modules/acl/acl.module';
+import { AclService } from '../src/modules/acl/acl.service';
+import type { UserAccess } from '../src/modules/acl/acl.types';
+import { AdminModule } from '../src/modules/admin/admin.module';
+import { AdminAccessService } from '../src/modules/admin/admin-access.service';
+import { KbAdminService } from '../src/modules/admin/kb-admin.service';
+import { DocumentUploadService } from '../src/modules/ingest/document-upload.service';
+import { PrismaIngestRepository } from '../src/modules/ingest/prisma-ingest.repository';
+
+const SOURCE = 'kb-policy-test';
+const ROOT_DEPT = '00000000-0000-4000-8000-00000000bd10';
+const HR_DEPT = '00000000-0000-4000-8000-00000000bd11';
+const RD_DEPT = '00000000-0000-4000-8000-00000000bd12';
+const PLATFORM = '00000000-0000-4000-8000-00000000bd21';
+const HR_ADMIN = '00000000-0000-4000-8000-00000000bd22';
+const HR_USER = '00000000-0000-4000-8000-00000000bd23';
+const RD_USER = '00000000-0000-4000-8000-00000000bd24';
+const PLATFORM_GROUP_FALLBACK = '00000000-0000-4000-8000-00000000bd31';
+const KB_ADMIN_GROUP_FALLBACK = '00000000-0000-4000-8000-00000000bd32';
+const HR_SUBTREE = '00000000-0000-4000-8000-00000000bd33';
+const RD_SUBTREE = '00000000-0000-4000-8000-00000000bd34';
+const EXTRA_GROUP = '00000000-0000-4000-8000-00000000bd35';
+
+describe('KB ACL management and publish classification', () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  let acl: AclService;
+  let adminAccess: AdminAccessService;
+  let kbAdmin: KbAdminService;
+  let upload: DocumentUploadService;
+  let hrKbId: string;
+  let rdKbId: string;
+  let platform: UserAccess;
+  let hrAdmin: UserAccess;
+  let hrUser: UserAccess;
+  let rdUser: UserAccess;
+  let platformGroupId: string;
+  let kbAdminGroupId: string;
+  let createdPlatformGroup = false;
+  let createdKbAdminGroup = false;
+
+  async function cleanup(): Promise<void> {
+    await prisma.document
+      .deleteMany({ where: { kbId: { in: [hrKbId, rdKbId] } } })
+      .catch(() => undefined);
+    await prisma.knowledgeBase
+      .deleteMany({ where: { id: { in: [hrKbId, rdKbId] } } })
+      .catch(() => undefined);
+    await prisma.aclGroupMember
+      .deleteMany({ where: { subjectId: { in: [PLATFORM, HR_ADMIN, HR_USER, RD_USER] } } })
+      .catch(() => undefined);
+    const removableGroups = [HR_SUBTREE, RD_SUBTREE, EXTRA_GROUP];
+    if (createdPlatformGroup) {
+      removableGroups.push(platformGroupId);
+    }
+    if (createdKbAdminGroup) {
+      removableGroups.push(kbAdminGroupId);
+    }
+    await prisma.aclGroup
+      .deleteMany({ where: { id: { in: removableGroups } } })
+      .catch(() => undefined);
+    await prisma.employeeDepartment
+      .deleteMany({ where: { employeeId: { in: [PLATFORM, HR_ADMIN, HR_USER, RD_USER] } } })
+      .catch(() => undefined);
+    await prisma.employee
+      .deleteMany({ where: { id: { in: [PLATFORM, HR_ADMIN, HR_USER, RD_USER] } } })
+      .catch(() => undefined);
+    for (const id of [HR_DEPT, RD_DEPT]) {
+      await prisma.department
+        .updateMany({ where: { id }, data: { parentId: null } })
+        .catch(() => undefined);
+    }
+    await prisma.department
+      .deleteMany({ where: { id: { in: [HR_DEPT, RD_DEPT] } } })
+      .catch(() => undefined);
+    await prisma.department.deleteMany({ where: { id: ROOT_DEPT } }).catch(() => undefined);
+  }
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [AppConfigModule, PrismaModule, AclModule, AdminModule],
+    }).compile();
+
+    prisma = moduleRef.get(PrismaService);
+    acl = moduleRef.get(AclService);
+    adminAccess = moduleRef.get(AdminAccessService);
+    kbAdmin = moduleRef.get(KbAdminService);
+    upload = new DocumentUploadService(
+      {
+        upload: vi.fn().mockResolvedValue(undefined),
+        delete: vi.fn().mockResolvedValue(undefined),
+        download: vi.fn().mockResolvedValue(Buffer.from('')),
+      } as unknown as ObjectStorage,
+      new PrismaIngestRepository(prisma),
+      { enqueueDocument: vi.fn().mockResolvedValue({ taskId: 'task-1' }) } as never,
+      adminAccess,
+    );
+
+    await cleanup();
+
+    await prisma.department.createMany({
+      data: [
+        {
+          id: ROOT_DEPT,
+          parentId: null,
+          path: '/kb-root',
+          name: 'KB Root',
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+        {
+          id: HR_DEPT,
+          parentId: ROOT_DEPT,
+          path: '/kb-root/hr',
+          name: '人力资源部',
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+        {
+          id: RD_DEPT,
+          parentId: ROOT_DEPT,
+          path: '/kb-root/rd',
+          name: '研发部',
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+      ],
+    });
+    await prisma.employee.createMany({
+      data: [
+        {
+          id: PLATFORM,
+          unionId: 'kb-platform',
+          name: '平台管理员',
+          status: 'active',
+          employeeNo: 'KB-001',
+          email: 'platform@example.com',
+          title: null,
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+        {
+          id: HR_ADMIN,
+          unionId: 'kb-hr-admin',
+          name: 'HR 管理员',
+          status: 'active',
+          employeeNo: 'KB-002',
+          email: 'hr-admin@example.com',
+          title: null,
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+        {
+          id: HR_USER,
+          unionId: 'kb-hr-user',
+          name: 'HR 员工',
+          status: 'active',
+          employeeNo: 'KB-003',
+          email: 'hr-user@example.com',
+          title: null,
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+        {
+          id: RD_USER,
+          unionId: 'kb-rd-user',
+          name: 'RD 员工',
+          status: 'active',
+          employeeNo: 'KB-004',
+          email: 'rd-user@example.com',
+          title: null,
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+      ],
+    });
+    await prisma.employeeDepartment.createMany({
+      data: [
+        { employeeId: PLATFORM, deptId: ROOT_DEPT, isPrimary: true },
+        { employeeId: HR_ADMIN, deptId: HR_DEPT, isPrimary: true },
+        { employeeId: HR_USER, deptId: HR_DEPT, isPrimary: true },
+        { employeeId: RD_USER, deptId: RD_DEPT, isPrimary: true },
+      ],
+    });
+    await prisma.aclGroup.createMany({
+      data: [
+        {
+          id: HR_SUBTREE,
+          type: 'dept_subtree',
+          refId: HR_DEPT,
+          name: '人力资源部（含子部门）',
+          classification: 1,
+        },
+        {
+          id: RD_SUBTREE,
+          type: 'dept_subtree',
+          refId: RD_DEPT,
+          name: '研发部（含子部门）',
+          classification: 1,
+        },
+        { id: EXTRA_GROUP, type: 'group', refId: null, name: 'KB 机密组', classification: 2 },
+      ],
+    });
+
+    const ensureAdminGroup = async (
+      name: string,
+      fallbackId: string,
+    ): Promise<{ id: string; created: boolean }> => {
+      const existing = await prisma.aclGroup.findFirst({
+        where: { type: 'group', refId: null, name },
+        select: { id: true },
+      });
+      if (existing) {
+        return { id: existing.id, created: false };
+      }
+      await prisma.aclGroup.create({
+        data: { id: fallbackId, type: 'group', refId: null, name, classification: 1 },
+      });
+      return { id: fallbackId, created: true };
+    };
+    const platformGroup = await ensureAdminGroup('平台管理员', PLATFORM_GROUP_FALLBACK);
+    const kbAdminGroup = await ensureAdminGroup('知识管理员', KB_ADMIN_GROUP_FALLBACK);
+    platformGroupId = platformGroup.id;
+    kbAdminGroupId = kbAdminGroup.id;
+    createdPlatformGroup = platformGroup.created;
+    createdKbAdminGroup = kbAdminGroup.created;
+
+    await prisma.aclGroupMember.createMany({
+      data: [
+        { groupId: platformGroupId, subjectType: 'employee', subjectId: PLATFORM },
+        { groupId: kbAdminGroupId, subjectType: 'employee', subjectId: HR_ADMIN },
+      ],
+    });
+
+    platform = (await acl.getUserAccessByUnionId('kb-platform'))!;
+    hrAdmin = (await acl.getUserAccessByUnionId('kb-hr-admin'))!;
+    hrUser = (await acl.getUserAccessByUnionId('kb-hr-user'))!;
+    rdUser = (await acl.getUserAccessByUnionId('kb-rd-user'))!;
+
+    const hrKb = await kbAdmin.create(platform, {
+      name: 'HR 库',
+      ownerDeptId: HR_DEPT,
+      defaultPermission: 'read',
+      classification: 1,
+      aclGroupIds: [EXTRA_GROUP],
+    });
+    hrKbId = hrKb.id;
+    const rdKb = await kbAdmin.create(platform, {
+      name: 'RD 库',
+      ownerDeptId: RD_DEPT,
+      defaultPermission: 'read',
+      classification: 1,
+    });
+    rdKbId = rdKb.id;
+  });
+
+  afterAll(async () => {
+    if (prisma) {
+      await cleanup();
+    }
+    await moduleRef?.close();
+  });
+
+  it('detects platform and department-scoped knowledge admins', () => {
+    expect(adminAccess.isPlatformAdmin(platform)).toBe(true);
+    expect(adminAccess.isPlatformAdmin(hrAdmin)).toBe(false);
+    expect(adminAccess.canManageKnowledgeBase(platform, '/kb-root/hr')).toBe(true);
+    expect(adminAccess.canManageKnowledgeBase(hrAdmin, '/kb-root/hr')).toBe(true);
+    expect(adminAccess.canManageKnowledgeBase(hrAdmin, '/kb-root/rd')).toBe(false);
+    expect(adminAccess.canManageKnowledgeBase(hrUser, '/kb-root/hr')).toBe(false);
+  });
+
+  it('allows a knowledge admin to manage only their own department KB', async () => {
+    const updated = await kbAdmin.update(hrAdmin, hrKbId, { classification: 2 });
+    expect(updated.classification).toBe(2);
+
+    await expect(kbAdmin.update(hrAdmin, rdKbId, { name: 'not allowed' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(
+      kbAdmin.create(hrAdmin, {
+        name: '跨部门库',
+        ownerDeptId: RD_DEPT,
+        defaultPermission: 'read',
+        classification: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('rejects unknown ACL groups and departments', async () => {
+    await expect(
+      kbAdmin.create(platform, {
+        name: '坏库',
+        ownerDeptId: HR_DEPT,
+        defaultPermission: 'read',
+        classification: 1,
+        aclGroupIds: ['00000000-0000-4000-8000-00000000bdff'],
+      }),
+    ).rejects.toMatchObject({ code: 'GROUP_NOT_FOUND' });
+
+    await expect(
+      kbAdmin.create(platform, {
+        name: '坏库 2',
+        ownerDeptId: '00000000-0000-4000-8000-00000000bdff',
+        defaultPermission: 'read',
+        classification: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'DEPT_NOT_FOUND' });
+
+    await expect(
+      kbAdmin.create(platform, {
+        name: '无组库',
+        ownerDeptId: ROOT_DEPT,
+        defaultPermission: 'read',
+        classification: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'KB_ACL_NOT_CONFIGURED' });
+  });
+
+  it('inherits the KB effective ACL when the upload has no explicit groups', async () => {
+    const result = await upload.upload(
+      {
+        kbId: hrKbId,
+        fileName: 'leave.md',
+        fileType: 'md',
+        buffer: Buffer.from('年假规定'),
+        classification: 1,
+      },
+      hrAdmin,
+    );
+
+    const document = await prisma.document.findUniqueOrThrow({ where: { id: result.documentId } });
+    expect(document.aclGroupIds.sort()).toEqual([HR_SUBTREE, EXTRA_GROUP].sort());
+    expect(document.classification).toBe(1);
+  });
+
+  it('rejects a document whose classification exceeds the KB ceiling', async () => {
+    await kbAdmin.update(platform, hrKbId, { classification: 1 });
+
+    await expect(
+      upload.upload(
+        {
+          kbId: hrKbId,
+          fileName: 'secret.md',
+          fileType: 'md',
+          buffer: Buffer.from('机密规定'),
+          classification: 2,
+        },
+        platform,
+      ),
+    ).rejects.toMatchObject({ code: 'CLASSIFICATION_EXCEEDS_KB' });
+  });
+
+  it('rejects uploads from employees without a management role', async () => {
+    await expect(
+      upload.upload(
+        {
+          kbId: hrKbId,
+          fileName: 'employee.md',
+          fileType: 'md',
+          buffer: Buffer.from('员工上传'),
+          classification: 1,
+        },
+        hrUser,
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    await expect(
+      upload.upload(
+        {
+          kbId: hrKbId,
+          fileName: 'rd.md',
+          fileType: 'md',
+          buffer: Buffer.from('跨部门上传'),
+          classification: 1,
+        },
+        rdUser,
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('accepts an explicit document ACL after validating the group exists', async () => {
+    const result = await upload.upload(
+      {
+        kbId: hrKbId,
+        fileName: 'explicit.md',
+        fileType: 'md',
+        buffer: Buffer.from('显式 ACL'),
+        classification: 1,
+        aclGroupIds: [EXTRA_GROUP],
+      },
+      platform,
+    );
+    const document = await prisma.document.findUniqueOrThrow({ where: { id: result.documentId } });
+    expect(document.aclGroupIds).toEqual([EXTRA_GROUP]);
+
+    await expect(
+      upload.upload(
+        {
+          kbId: hrKbId,
+          fileName: 'bad-acl.md',
+          fileType: 'md',
+          buffer: Buffer.from('坏 ACL'),
+          classification: 1,
+          aclGroupIds: ['00000000-0000-4000-8000-00000000bdff'],
+        },
+        platform,
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_ACL_GROUP' });
+  });
+});
