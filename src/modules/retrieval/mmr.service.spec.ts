@@ -133,7 +133,7 @@ describe('MmrService', () => {
   });
 
   it('falls back to relevance when document status cannot be loaded', async () => {
-    const { service } = createService(
+    const { service, findDocumentHeaders } = createService(
       new Map([
         ['a', [1, 0, 0]],
         ['b', [0, 1, 0]],
@@ -146,6 +146,7 @@ describe('MmrService', () => {
       lambda: 1,
     });
 
+    expect(findDocumentHeaders).toHaveBeenCalledWith(['doc-a', 'doc-b']);
     expect(selected.map((result) => result.chunkId)).toEqual(['a', 'b']);
   });
 });
