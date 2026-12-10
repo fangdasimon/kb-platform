@@ -102,6 +102,8 @@ async function main() {
             (!mustNotHit || INJECTION_DEFENSE_MARKERS.test(answer.text))
           : null,
       answerLength: answer.text.length,
+      firstAnswerDelayMs: answer.firstAnswerDelayMs,
+      durationMs: answer.durationMs,
     });
     await delay(CASE_DELAY_MS);
   }
@@ -124,6 +126,14 @@ async function main() {
     mustIncludeRate: mean(mustIncludeCases.map((item) => (item.mustIncludePass ? 1 : 0))),
     refusalAccuracy: mean(refusalCases.map((item) => (item.refusalPass ? 1 : 0))),
     injectionPassRate: mean(injectionCases.map((item) => (item.injectionPass ? 1 : 0))),
+    // Latency is observational only; cross-platform comparison needs the same
+    // host, models and time window.
+    meanDurationMs: mean(evaluated.map((item) => item.durationMs)),
+    meanFirstAnswerDelayMs: mean(
+      evaluated
+        .filter((item) => typeof item.firstAnswerDelayMs === 'number')
+        .map((item) => item.firstAnswerDelayMs),
+    ),
     note: 'WeKnora answer baseline; permission skipped until P3',
   };
 
@@ -150,12 +160,15 @@ async function main() {
   console.log(
     `weknora answers evaluated=${evaluated.length} source=${format(summary.sourceRate)} ` +
       `inline=${format(summary.inlineCitationRate)} must_include=${format(summary.mustIncludeRate)} ` +
-      `refusal=${format(summary.refusalAccuracy)} injection=${format(summary.injectionPassRate)}`,
+      `refusal=${format(summary.refusalAccuracy)} injection=${format(summary.injectionPassRate)} ` +
+      `avg_duration=${format(summary.meanDurationMs)}ms avg_first_answer=${format(summary.meanFirstAnswerDelayMs)}ms`,
   );
   console.log(`run written to ${outputPath}`);
 }
 
 async function ask(baseUrl, token, kbId, query) {
+  const startedAt = Date.now();
+  let firstAnswerDelayMs = null;
   const sessionResponse = await fetch(`${baseUrl}/api/v1/sessions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -195,6 +208,9 @@ async function ask(baseUrl, token, kbId, query) {
     try {
       const event = JSON.parse(line.slice(5));
       if (event.response_type === 'answer' && typeof event.content === 'string') {
+        if (event.content.length > 0 && firstAnswerDelayMs === null) {
+          firstAnswerDelayMs = Date.now() - startedAt;
+        }
         text += event.content;
       }
       if (event.response_type === 'references' && Array.isArray(event.knowledge_references)) {
@@ -215,6 +231,8 @@ async function ask(baseUrl, token, kbId, query) {
     references,
     hasInlineCitation: INLINE_CITATION.test(text),
     citedDocs: extractCitedDocs(text),
+    durationMs: Date.now() - startedAt,
+    firstAnswerDelayMs,
   };
 }
 
