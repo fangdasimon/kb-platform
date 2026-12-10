@@ -4,6 +4,11 @@ import { buildContexts, type ContextSource } from './context';
 import type { RankedCandidate } from './mmr';
 import { RETRIEVAL_REPOSITORY, type RetrievalRepository } from './retrieval.repository';
 
+export interface ContextServiceOptions {
+  /** Disables the parent-section lookup for tuning experiments (T-032). */
+  parentLookup?: boolean;
+}
+
 /**
  * Expands selected chunks into parent-aware answer context. Chunk loading
  * failures degrade to the hit content instead of failing the answer.
@@ -14,7 +19,10 @@ export class ContextService {
 
   constructor(@Inject(RETRIEVAL_REPOSITORY) private readonly repository: RetrievalRepository) {}
 
-  async expand(candidates: readonly RankedCandidate[]): Promise<ContextSource[]> {
+  async expand(
+    candidates: readonly RankedCandidate[],
+    options: ContextServiceOptions = {},
+  ): Promise<ContextSource[]> {
     if (candidates.length === 0) {
       return [];
     }
@@ -31,7 +39,8 @@ export class ContextService {
 
     try {
       const documentIds = [...new Set(candidates.map((candidate) => candidate.documentId))];
-      const chunks = await this.repository.findDocumentChunks(documentIds);
+      const chunks =
+        options.parentLookup === false ? [] : await this.repository.findDocumentChunks(documentIds);
       return buildContexts(contextCandidates, chunks);
     } catch (error) {
       this.logger.warn(`Failed to load parent chunks, using hit content: ${errorMessage(error)}`);

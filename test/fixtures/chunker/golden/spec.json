@@ -126,8 +126,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
-      "contentLength": 3262,
-      "contentDigest": "b88b2efde9bc5f234b68552ffa4b81db8b74b970ae0cb3e3238cdff095d7c25e",
+      "contentLength": 3296,
+      "contentDigest": "a448d5a8a8dcdf2fa7efaf85ec095a75c160223c2d896c7a3ece9269e44bdb83",
       "children": [
         {
           "contentLength": 358,
@@ -162,12 +162,12 @@
           "contentDigest": "daabd35b06dfec2d44d42cac697898772e30fe9cccd76f7fdfe1a8fd70d8edcc"
         },
         {
-          "contentLength": 298,
-          "contentDigest": "0e4a86ecd8e45e2333a17cb593f24e6d7212d7da477d390af3282060e4a47787"
+          "contentLength": 322,
+          "contentDigest": "1488ad80cc996f9f8d1bf21a7a920e605081a79c40c0e600cafaf3a3dc0652c2"
         },
         {
-          "contentLength": 317,
-          "contentDigest": "aa82b1d8de4ea893caa869d8a5c46c09631f4cc10922fe9c6fd7b4b95e3eac27"
+          "contentLength": 325,
+          "contentDigest": "88864848570f540652a32062ca05b87376e5a912568e5bdc67d990c257aad4ee"
         },
         {
           "contentLength": 377,

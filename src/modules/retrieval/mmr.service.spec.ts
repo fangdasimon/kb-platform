@@ -62,4 +62,28 @@ describe('MmrService', () => {
     await expect(service.select([])).resolves.toEqual([]);
     expect(findEmbeddings).not.toHaveBeenCalled();
   });
+
+  it('honours a lambda override', async () => {
+    const { service } = createService(
+      new Map([
+        ['a', [1, 0, 0]],
+        ['b', [1, 0, 0]],
+        ['c', [0, 1, 0]],
+      ]),
+    );
+
+    // Pure relevance (λ=1) keeps the two near-duplicates ahead of c;
+    // λ=0.5 lets c pass b on the diversity term.
+    const byRelevance = await service.select(
+      [candidate('a', 0.01, 0.95), candidate('b', 0.01, 0.94), candidate('c', 0.01, 0.9)],
+      { topN: 3, lambda: 1 },
+    );
+    expect(byRelevance.map((result) => result.chunkId)).toEqual(['a', 'b', 'c']);
+
+    const mixed = await service.select(
+      [candidate('a', 0.01, 0.95), candidate('b', 0.01, 0.94), candidate('c', 0.01, 0.9)],
+      { topN: 3, lambda: 0.5 },
+    );
+    expect(mixed.map((result) => result.chunkId)).toEqual(['a', 'c', 'b']);
+  });
 });

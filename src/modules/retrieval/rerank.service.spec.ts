@@ -65,6 +65,37 @@ describe('RerankService', () => {
     expect(results[0]?.rerankScore).toBe(0.2);
   });
 
+  it('drops far-off candidates with a relative floor', async () => {
+    const { provider } = providerWith([
+      { index: 0, score: 0.9 },
+      { index: 1, score: 0.5 },
+      { index: 2, score: 0.3 },
+    ]);
+    const service = new RerankService(provider);
+
+    const results = await service.rerank('年假', [candidate('a'), candidate('b'), candidate('c')], {
+      minScore: 0.2,
+      relativeFloor: true,
+    });
+
+    expect(results.map((result) => result.chunkId)).toEqual(['a', 'b']);
+  });
+
+  it('does not empty a uniformly weak result set under a relative floor', async () => {
+    const { provider } = providerWith([
+      { index: 0, score: 0.25 },
+      { index: 1, score: 0.22 },
+    ]);
+    const service = new RerankService(provider);
+
+    const results = await service.rerank('年假', [candidate('a'), candidate('b')], {
+      minScore: 0.2,
+      relativeFloor: true,
+    });
+
+    expect(results.map((result) => result.chunkId)).toEqual(['a', 'b']);
+  });
+
   it('keeps only the single best candidate when every score is below the threshold', async () => {
     const { provider } = providerWith([
       { index: 0, score: 0.05 },

@@ -19,6 +19,14 @@ export interface RerankedSearchResult extends FusedSearchResult {
 export interface RerankOptions {
   topN?: number;
   minScore?: number;
+  /**
+   * When true, the effective threshold is max(minScore, topScore * factor), so
+   * low-scoring candidates next to a strong hit are dropped while a uniformly
+   * weak result set is not emptied (T-032 tuning).
+   */
+  relativeFloor?: boolean;
+  /** Fraction of the top score used by the relative floor; default 0.5. */
+  relativeFloorFactor?: number;
   /** Test hook; production uses the module default. */
   retryDelayMs?: number;
 }
@@ -46,6 +54,7 @@ export class RerankService {
 
     const topN = options.topN ?? RERANK_TOP_N;
     const minScore = options.minScore ?? RERANK_MIN_SCORE;
+    const relativeFloor = options.relativeFloor ?? false;
     const retryDelayMs = options.retryDelayMs ?? RERANK_RETRY_DELAY_MS;
     let lastError: unknown;
 
@@ -56,7 +65,14 @@ export class RerankService {
           candidates.map((candidate) => candidate.content),
           candidates.length,
         );
-        return this.applyScores(candidates, scores, topN, minScore);
+        return this.applyScores(
+          candidates,
+          scores,
+          topN,
+          minScore,
+          relativeFloor,
+          options.relativeFloorFactor ?? 0.5,
+        );
       } catch (error) {
         lastError = error;
         if (attempt < RERANK_MAX_ATTEMPTS) {
@@ -74,6 +90,8 @@ export class RerankService {
     scores: readonly RerankDocumentResult[],
     topN: number,
     minScore: number,
+    relativeFloor: boolean,
+    relativeFloorFactor: number,
   ): RerankedSearchResult[] {
     const scoreByIndex = new Map(scores.map((result) => [result.index, result.score]));
 
@@ -86,7 +104,10 @@ export class RerankService {
         (left, right) => right.rerankScore - left.rerankScore || right.rrfScore - left.rrfScore,
       );
 
-    const aboveThreshold = ranked.filter((candidate) => candidate.rerankScore >= minScore);
+    const threshold = relativeFloor
+      ? Math.max(minScore, (ranked[0]?.rerankScore ?? 0) * relativeFloorFactor)
+      : minScore;
+    const aboveThreshold = ranked.filter((candidate) => candidate.rerankScore >= threshold);
     const selected = aboveThreshold.length > 0 ? aboveThreshold : ranked.slice(0, 1);
 
     return selected.slice(0, topN);

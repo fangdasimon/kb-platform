@@ -251,6 +251,50 @@ describe('RetrievalService', () => {
     expect(fused[2]?.vectorSimilarity).toBeUndefined();
   });
 
+  it('forwards tuning overrides for thresholds and candidate limit', async () => {
+    const { service, searchByVector, searchByKeyword } = createService([1, 0, 0], {
+      vector: [
+        {
+          chunkId: 'a',
+          documentId: 'doc-a',
+          documentTitle: 'A',
+          content: 'a',
+          parentId: null,
+          chunkIndex: 0,
+          similarity: 0.9,
+        },
+      ],
+      keyword: [],
+    });
+
+    await service.hybridSearch('annual', 'kb-1', 5, undefined, {
+      candidateLimit: 20,
+      vectorMinSimilarity: 0.2,
+      keywordMinScore: 0.4,
+    });
+
+    expect(searchByVector).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 20, minSimilarity: 0.2 }),
+    );
+    expect(searchByKeyword).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 20, minScore: 0.4 }),
+    );
+  });
+
+  it('rejects invalid hybrid tuning options', async () => {
+    const { service } = createService();
+
+    await expect(
+      service.hybridSearch('annual', 'kb-1', 5, undefined, { candidateLimit: 0 }),
+    ).rejects.toThrowError(/candidateLimit/);
+    await expect(
+      service.hybridSearch('annual', 'kb-1', 5, undefined, { vectorMinSimilarity: 1.5 }),
+    ).rejects.toThrowError(/vectorMinSimilarity/);
+    await expect(
+      service.hybridSearch('annual', 'kb-1', 5, undefined, { keywordMinScore: -1 }),
+    ).rejects.toThrowError(/keywordMinScore/);
+  });
+
   it('rejects an empty keyword query', async () => {
     const { service, searchByKeyword } = createService();
 

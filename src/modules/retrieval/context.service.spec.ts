@@ -53,6 +53,18 @@ describe('ContextService', () => {
     expect(contexts[0]?.content).toBe('hit-child');
   });
 
+  it('skips the parent lookup when parentLookup is disabled', async () => {
+    const { service, findDocumentChunks } = createService([
+      { id: 'parent', docId: 'doc-1', parentId: null, chunkIndex: 0, content: 'P'.repeat(400) },
+      { id: 'child', docId: 'doc-1', parentId: 'parent', chunkIndex: 1, content: 'hit-child' },
+    ]);
+
+    const contexts = await service.expand([candidate('child')], { parentLookup: false });
+
+    expect(findDocumentChunks).not.toHaveBeenCalled();
+    expect(contexts[0]?.content).toBe('hit-child');
+  });
+
   it('returns an empty list without querying for no candidates', async () => {
     const { service, findDocumentChunks } = createService([]);
 

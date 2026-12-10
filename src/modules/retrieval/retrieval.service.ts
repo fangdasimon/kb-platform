@@ -18,6 +18,12 @@ export const VECTOR_MIN_SIMILARITY = 0.15;
 export const KEYWORD_MIN_SCORE = 0.3;
 const MAX_LIMIT = 50;
 const HYBRID_CANDIDATE_LIMIT = 50;
+
+export interface HybridSearchOptions {
+  candidateLimit?: number;
+  vectorMinSimilarity?: number;
+  keywordMinScore?: number;
+}
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface IndexChunkInput {
@@ -137,12 +143,15 @@ export class RetrievalService {
    * Runs vector and BM25 recall in parallel over the same scope, then fuses the
    * two ranked lists with RRF. The query embedding is computed once for both
    * recall paths; later rerank/MMR steps operate on text and stored vectors.
+   * `options` overrides the SPEC thresholds for tuning experiments (T-032);
+   * callers that omit it get the baseline values.
    */
   async hybridSearch(
     query: string,
     kbId: string,
     limit = 10,
     scope?: RetrievalScope,
+    options: HybridSearchOptions = {},
   ): Promise<FusedSearchResult[]> {
     if (query.trim().length === 0) {
       throw new Error('query is empty');
@@ -155,6 +164,19 @@ export class RetrievalService {
     }
     assertScope(scope);
 
+    const candidateLimit = options.candidateLimit ?? HYBRID_CANDIDATE_LIMIT;
+    const minSimilarity = options.vectorMinSimilarity ?? VECTOR_MIN_SIMILARITY;
+    const minScore = options.keywordMinScore ?? KEYWORD_MIN_SCORE;
+    if (!Number.isInteger(candidateLimit) || candidateLimit < 1 || candidateLimit > MAX_LIMIT) {
+      throw new Error(`candidateLimit must be an integer between 1 and ${MAX_LIMIT}`);
+    }
+    if (!Number.isFinite(minSimilarity) || minSimilarity < 0 || minSimilarity > 1) {
+      throw new Error('vectorMinSimilarity must be between 0 and 1');
+    }
+    if (!Number.isFinite(minScore) || minScore < 0) {
+      throw new Error('keywordMinScore must be a non-negative number');
+    }
+
     const safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
     const embedding = await this.embedder.embed(query);
     this.assertDimension(embedding);
@@ -164,16 +186,16 @@ export class RetrievalService {
         embedding,
         dimension: this.config.embeddingDim,
         kbId,
-        limit: HYBRID_CANDIDATE_LIMIT,
-        minSimilarity: VECTOR_MIN_SIMILARITY,
+        limit: candidateLimit,
+        minSimilarity,
         scope,
       }),
       this.repository.searchByKeyword({
         query: query.trim(),
         kbId,
         dimension: this.config.embeddingDim,
-        limit: HYBRID_CANDIDATE_LIMIT,
-        minScore: KEYWORD_MIN_SCORE,
+        limit: candidateLimit,
+        minScore,
         scope,
       }),
     ]);

@@ -558,7 +558,7 @@ describe('QaService', () => {
     expect(answer.references[0]?.similarity).toBe(0.9);
   });
 
-  it('passes the answer top-k to MMR and keeps only five sources', async () => {
+  it('passes the answer top-k to MMR and keeps only four sources', async () => {
     let captured: ChatMessage[] = [];
     const chat: ChatProvider = {
       complete: () => Promise.resolve('{}'),
@@ -589,9 +589,9 @@ describe('QaService', () => {
       question: '年假有几天？',
     });
 
-    expect(mmrSelect).toHaveBeenCalledWith(expect.any(Array), { topN: 5 });
-    expect(captured[1]?.content).toContain('[c5] 文档：制度 5');
-    expect(captured[1]?.content).not.toContain('[c6]');
+    expect(mmrSelect).toHaveBeenCalledWith(expect.any(Array), { topN: 4 });
+    expect(captured[1]?.content).toContain('[c4] 文档：制度 4');
+    expect(captured[1]?.content).not.toContain('[c5]');
   });
 
   it('retrieves with the rewritten query and generates from the original question', async () => {
