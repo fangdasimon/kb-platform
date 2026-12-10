@@ -101,8 +101,8 @@ export class QaService {
         rendered = { answer: NO_ANSWER, references: [] };
       } else {
         const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates);
-        const selected = await this.mmr.select(reranked);
-        const sources = selected.slice(0, ANSWER_TOP_K).map((result) => ({
+        const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
+        const sources = selected.map((result) => ({
           chunkId: result.chunkId,
           documentId: result.documentId,
           documentTitle: result.documentTitle,

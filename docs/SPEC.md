@@ -294,6 +294,8 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, ip, created
 | 复合分 | 0.6 模型 + 0.3 检索 + 0.1 来源 |
 | MMR | λ=0.7 |
 
+复合分口径：模型分为重排分数（0~1，缺失记 0）；检索分为本批候选的 `RRF / max(RRF)`；来源分 v1 固定 1（派生内容预留 0.5，v1 不生成派生内容）。最终进入上下文的条数由 `ANSWER_TOP_K`（当前 5）决定。
+
 ### 7.5 流式与引用
 
 - SSE 事件：`references`（先生成）→ `answer` 增量 → `complete`。

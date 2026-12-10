@@ -117,6 +117,24 @@ describe('mmrSelect', () => {
     expect(selected.every((result) => result.chunkId.startsWith('dup-'))).toBe(true);
   });
 
+  it('treats anti-correlated candidates as diverse', () => {
+    const embeddings = new Map<string, number[]>([
+      ['a', [1, 0]],
+      ['b', [0, 1]],
+      ['c', [-1, 0]],
+    ]);
+
+    const selected = mmrSelect(
+      [ranked('a', 0.9), ranked('b', 0.8), ranked('c', 0.79)],
+      embeddings,
+      {
+        topN: 3,
+      },
+    );
+
+    expect(selected.map((result) => result.chunkId)).toEqual(['a', 'c', 'b']);
+  });
+
   it('keeps composite order when embeddings are unavailable', () => {
     const selected = mmrSelect(candidates, new Map(), { topN: 3 });
 

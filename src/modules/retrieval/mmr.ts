@@ -58,8 +58,9 @@ export interface MmrOptions {
 
 /**
  * Maximal marginal relevance over composite relevance. Diversity is the maximum
- * cosine similarity to already-selected candidates; missing embeddings count as
- * zero similarity so ranking gracefully degrades to composite order.
+ * cosine similarity to already-selected candidates; negative cosine counts as
+ * diversity (standard MMR), and missing embeddings count as zero similarity so
+ * ranking gracefully degrades to composite order.
  */
 export function mmrSelect(
   candidates: readonly RankedCandidate[],
