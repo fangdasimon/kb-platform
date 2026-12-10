@@ -97,4 +97,57 @@ describe('OpenAiChatProvider', () => {
     const provider = new OpenAiChatProvider(config);
     await expect(collect(provider.stream([]))).rejects.toThrowError(/malformed JSON/);
   });
+
+  it('returns a non-streaming completion with the requested options', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ choices: [{ message: { content: '{"intent":"greeting"}' } }] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new OpenAiChatProvider(config);
+    const content = await provider.complete([{ role: 'user', content: '你好' }], {
+      temperature: 0,
+      maxTokens: 200,
+    });
+
+    expect(content).toBe('{"intent":"greeting"}');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://model.local/v1/chat/completions',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer secret-key' }),
+      }),
+    );
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      model: 'chat-model',
+      stream: false,
+      temperature: 0,
+      max_tokens: 200,
+    });
+  });
+
+  it('rejects a completion response without content', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ choices: [] }),
+      }),
+    );
+
+    const provider = new OpenAiChatProvider(config);
+    await expect(provider.complete([])).rejects.toThrowError(/no content/);
+  });
+
+  it('rejects a non-success completion response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+
+    const provider = new OpenAiChatProvider(config);
+    await expect(provider.complete([])).rejects.toThrowError(/503/);
+  });
 });

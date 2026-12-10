@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
-import type { ChatMessage, ChatProvider } from './chat-provider.port';
+import type { ChatCompletionOptions, ChatMessage, ChatProvider } from './chat-provider.port';
 
 const CHAT_TIMEOUT_MS = 60_000;
 const TEMPERATURE = 0.2;
@@ -9,6 +9,10 @@ const MAX_TOKENS = 1024;
 
 interface ChatCompletionChunk {
   choices?: Array<{ delta?: { content?: unknown } }>;
+}
+
+interface ChatCompletionResponse {
+  choices?: Array<{ message?: { content?: unknown } }>;
 }
 
 @Injectable()
@@ -21,6 +25,36 @@ export class OpenAiChatProvider implements ChatProvider {
     this.baseUrl = config.modelBaseUrl.replace(/\/$/, '');
     this.apiKey = config.modelApiKey;
     this.model = config.chatModel;
+  }
+
+  async complete(messages: ChatMessage[], options: ChatCompletionOptions = {}): Promise<string> {
+    const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: this.model,
+        messages,
+        temperature: options.temperature ?? TEMPERATURE,
+        max_tokens: options.maxTokens ?? MAX_TOKENS,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new Error(`chat request failed with status ${response.status}`);
+    }
+
+    const body = (await response.json()) as ChatCompletionResponse;
+    const content = body.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || content.length === 0) {
+      throw new Error('chat response has no content');
+    }
+
+    return content;
   }
 
   async *stream(messages: ChatMessage[]): AsyncIterable<string> {

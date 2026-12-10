@@ -7,6 +7,12 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface ChatCompletionOptions {
+  temperature?: number;
+  maxTokens?: number;
+}
+
 export interface ChatProvider {
   stream(messages: ChatMessage[]): AsyncIterable<string>;
+  complete(messages: ChatMessage[], options?: ChatCompletionOptions): Promise<string>;
 }

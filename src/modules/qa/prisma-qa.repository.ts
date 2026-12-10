@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/db/prisma.service';
-import type { EmployeeIdentity, QaRepository, SaveExchangeInput } from './qa.repository';
+import type {
+  ConversationMessage,
+  EmployeeIdentity,
+  QaRepository,
+  SaveExchangeInput,
+} from './qa.repository';
 
 @Injectable()
 export class PrismaQaRepository implements QaRepository {
@@ -13,6 +18,20 @@ export class PrismaQaRepository implements QaRepository {
       where: { unionId, status: 'active' },
       select: { id: true },
     });
+  }
+
+  async findRecentMessages(conversationId: string, limit: number): Promise<ConversationMessage[]> {
+    const messages = await this.prisma.message.findMany({
+      where: { conversationId, role: { in: ['user', 'assistant'] } },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: { role: true, content: true },
+    });
+
+    return messages.reverse().map((message) => ({
+      role: message.role as ConversationMessage['role'],
+      content: message.content,
+    }));
   }
 
   async saveExchange(input: SaveExchangeInput): Promise<void> {
