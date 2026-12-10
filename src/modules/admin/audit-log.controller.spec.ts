@@ -21,13 +21,15 @@ const ACCESS: UserAccess = {
 
 function createController(items: unknown[] = [], nextCursor = null) {
   const list = vi.fn().mockResolvedValue({ items, nextCursor });
+  const record = vi.fn().mockResolvedValue(undefined);
   const isPlatformAdmin = vi.fn().mockReturnValue(true);
   return {
     controller: new AuditLogController(
-      { list } as unknown as AuditService,
+      { list, record } as unknown as AuditService,
       { isPlatformAdmin } as unknown as AdminAccessService,
     ),
     list,
+    record,
     isPlatformAdmin,
   };
 }
@@ -61,12 +63,20 @@ describe('AuditLogController', () => {
     expect(page.nextCursor).toBeNull();
   });
 
-  it('requires a platform admin', async () => {
-    const { controller, isPlatformAdmin } = createController();
+  it('requires a platform admin and audits the denial', async () => {
+    const { controller, isPlatformAdmin, record } = createController();
     isPlatformAdmin.mockReturnValue(false);
 
     await expect(controller.list({}, { access: ACCESS } as never)).rejects.toBeInstanceOf(
       ForbiddenException,
+    );
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: ACCESS.employeeId,
+        action: 'audit.read',
+        result: 'denied',
+        reason: 'FORBIDDEN',
+      }),
     );
   });
 

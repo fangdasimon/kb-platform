@@ -65,7 +65,7 @@ export class PermissionPreviewService {
     if (!document) {
       throw new KbAdminError('DOCUMENT_NOT_FOUND', `document not found: ${documentId}`);
     }
-    this.adminAccess.assertCanManageKnowledgeBase(actor, document.ownerDeptPath);
+    await this.adminAccess.assertCanManageKnowledgeBase(actor, document.ownerDeptPath);
 
     const target = await this.acl.getUserAccessByUnionId(targetUnionId);
     const documentView = {

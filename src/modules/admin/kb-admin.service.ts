@@ -66,7 +66,7 @@ export class KbAdminService {
       }
       throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
     }
-    this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
+    await this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
     await this.assertDeptAclConfigured(department.id);
 
     const aclGroupIds = await this.assertGroups(input.aclGroupIds ?? []);
@@ -97,7 +97,7 @@ export class KbAdminService {
     if (!current) {
       throw new KbAdminError('KB_NOT_FOUND', `knowledge base not found: ${knowledgeBaseId}`);
     }
-    this.adminAccess.assertCanManageKnowledgeBase(actor, current.ownerDeptPath);
+    await this.adminAccess.assertCanManageKnowledgeBase(actor, current.ownerDeptPath);
     await this.assertDeptAclConfigured(current.ownerDeptId);
 
     const normalized: UpdateKnowledgeBaseDto = {};
@@ -122,7 +122,7 @@ export class KbAdminService {
         }
         throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
       }
-      this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
+      await this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
       await this.assertDeptAclConfigured(ownerDeptId);
       normalized.ownerDeptId = ownerDeptId;
     }
@@ -143,7 +143,7 @@ export class KbAdminService {
     if (!row) {
       throw new KbAdminError('KB_NOT_FOUND', `knowledge base not found: ${knowledgeBaseId}`);
     }
-    this.adminAccess.assertCanManageKnowledgeBase(actor, row.ownerDeptPath);
+    await this.adminAccess.assertCanManageKnowledgeBase(actor, row.ownerDeptPath);
     return this.toDto(row);
   }
 
@@ -153,7 +153,7 @@ export class KbAdminService {
       if (!department) {
         throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
       }
-      this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
+      await this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
     } else if (!this.adminAccess.isPlatformAdmin(actor)) {
       throw new KbAdminError('FORBIDDEN', 'ownerDeptId is required for knowledge admins');
     }

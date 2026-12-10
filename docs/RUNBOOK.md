@@ -163,7 +163,7 @@ curl 'http://localhost:3000/admin/audit-logs?resourceType=document&resourceId=<d
   -H 'x-union-id: <platform-admin-union>'
 ```
 
-- 记录：`auth.login`（每次 HTTP 鉴权，成功/失败）、`qa.answer`（权限拒绝/越权探测）、`document.upload`（成功/策略拒绝）、`kb.create`/`kb.update`、`permission.preview`。
+- 记录：`auth.login`（每次 HTTP 鉴权，成功/失败）、`qa.answer`（权限拒绝/越权探测/跨员工重放拒绝）、`document.upload`（成功/策略拒绝）、`kb.create`/`kb.update`、`admin.denied`（管理 API 403）、`audit.read`（非平台管理员查审计被拒）、`permission.preview`。
 - 字段：actor、action、resource_type/id、result（allowed/denied）、reason、ip、created_at；拒绝必带 reason。
 - 查询过滤：`actorId` / `action` / `resourceType` / `resourceId` / `result` / `from` / `to` / `limit`（1–100）/ `cursor`；按时间倒序，keyset 分页。
 - 审计写入 best-effort：审计库故障不会阻断问答/管理请求，但会打 error 日志；上线前需接告警（P4）。

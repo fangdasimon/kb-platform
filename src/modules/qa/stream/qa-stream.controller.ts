@@ -18,6 +18,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { AuditService } from '../../audit/audit.service';
 import { type AuthenticatedRequest, EmployeeAuthGuard } from '../../auth/employee-auth.guard';
 import { type QaRequest, QaService, UnknownEmployeeError } from '../qa.service';
 import { QA_EVENT_STORE, type QaEvent, type QaEventStore } from './qa-event.types';
@@ -41,6 +42,7 @@ export class QaStreamController {
   constructor(
     @Inject(QA_EVENT_STORE) private readonly events: QaEventStore,
     private readonly qa: QaService,
+    private readonly audit: AuditService,
   ) {}
 
   @Post('stream')
@@ -93,6 +95,14 @@ export class QaStreamController {
     // started the stream. Missing ownership fails closed.
     const owner = await this.events.getOwner(messageId);
     if (!owner || owner !== access.employeeId) {
+      await this.audit.record({
+        actorId: access.employeeId,
+        action: 'qa.answer',
+        resourceType: 'message',
+        resourceId: messageId,
+        result: 'denied',
+        reason: 'STREAM_OWNER_MISMATCH',
+      });
       throw new ForbiddenException(
         envelope('FORBIDDEN', 'stream does not belong to this employee'),
       );

@@ -59,6 +59,7 @@ describe('Q&A SSE stream', () => {
   let behavior: Behavior = 'ok';
   const messageIds: string[] = [];
   const requests: Array<{ channel: string; conversationKey: string }> = [];
+  const auditRecord = vi.fn().mockResolvedValue(undefined);
 
   beforeAll(async () => {
     const qa = {
@@ -108,7 +109,7 @@ describe('Q&A SSE stream', () => {
           },
         },
         EmployeeAuthGuard,
-        { provide: AuditService, useValue: { record: vi.fn().mockResolvedValue(undefined) } },
+        { provide: AuditService, useValue: { record: auditRecord } },
       ],
     }).compile();
 
@@ -273,6 +274,16 @@ describe('Q&A SSE stream', () => {
       headers: { 'x-union-id': 'union-2' },
     });
     expect(foreign.status).toBe(403);
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 'employee-2',
+        action: 'qa.answer',
+        resourceType: 'message',
+        resourceId: messageId,
+        result: 'denied',
+        reason: 'STREAM_OWNER_MISMATCH',
+      }),
+    );
 
     const owner = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
       headers: { 'x-union-id': 'union-1' },

@@ -50,6 +50,14 @@ export class AuditLogController {
     @Req() request: AuthenticatedRequest,
   ): Promise<AuditLogPage> {
     if (!this.adminAccess.isPlatformAdmin(request.access!)) {
+      await this.audit.record({
+        actorId: request.access!.employeeId,
+        action: 'audit.read',
+        resourceType: 'audit_log',
+        resourceId: null,
+        result: 'denied',
+        reason: 'FORBIDDEN',
+      });
       throw new ForbiddenException(envelope('FORBIDDEN', 'platform admin is required'));
     }
 
