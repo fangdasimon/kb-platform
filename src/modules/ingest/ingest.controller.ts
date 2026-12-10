@@ -19,6 +19,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { AdminAccessService } from '../admin/admin-access.service';
 import { type AuthenticatedRequest, EmployeeAuthGuard } from '../auth/employee-auth.guard';
 import { DocumentStatusService } from './document-status.service';
 import { DocumentUploadService } from './document-upload.service';
@@ -36,6 +37,7 @@ export class IngestController {
   constructor(
     private readonly uploadService: DocumentUploadService,
     private readonly statusService: DocumentStatusService,
+    private readonly adminAccess: AdminAccessService,
   ) {}
 
   @Post()
@@ -109,13 +111,29 @@ export class IngestController {
   }
 
   @Get(':id')
-  async status(@Param('id') documentId: string) {
+  async status(
+    @Param('id') documentId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<unknown> {
     if (!UUID_PATTERN.test(documentId)) {
       throw new BadRequestException(envelope('INVALID_DOCUMENT_ID', 'document id must be a UUID'));
     }
     const status = await this.statusService.getStatus(documentId);
     if (!status) {
       throw new NotFoundException(envelope('NOT_FOUND', 'document not found'));
+    }
+
+    const ownerDeptPath = await this.statusService.getKbOwnerPath(documentId);
+    if (
+      !ownerDeptPath ||
+      !this.adminAccess.canManageKnowledgeBase(request.access!, ownerDeptPath)
+    ) {
+      throw new ForbiddenException(
+        envelope(
+          'FORBIDDEN',
+          'platform admin or a knowledge admin of the owner department is required',
+        ),
+      );
     }
     return status;
   }

@@ -27,6 +27,9 @@ const KB_ADMIN_GROUP_FALLBACK = '00000000-0000-4000-8000-00000000bd32';
 const HR_SUBTREE = '00000000-0000-4000-8000-00000000bd33';
 const RD_SUBTREE = '00000000-0000-4000-8000-00000000bd34';
 const EXTRA_GROUP = '00000000-0000-4000-8000-00000000bd35';
+const ROOT_SUBTREE = '00000000-0000-4000-8000-00000000bd36';
+const NOACL_DEPT = '00000000-0000-4000-8000-00000000bd13';
+const BROKEN_KB = '00000000-0000-4000-8000-00000000bd41';
 
 describe('KB ACL management and publish classification', () => {
   let moduleRef: TestingModule;
@@ -37,6 +40,8 @@ describe('KB ACL management and publish classification', () => {
   let upload: DocumentUploadService;
   let hrKbId: string;
   let rdKbId: string;
+  let rootKbId: string;
+  let uploadObject: ReturnType<typeof vi.fn>;
   let platform: UserAccess;
   let hrAdmin: UserAccess;
   let hrUser: UserAccess;
@@ -47,16 +52,18 @@ describe('KB ACL management and publish classification', () => {
   let createdKbAdminGroup = false;
 
   async function cleanup(): Promise<void> {
-    await prisma.document
-      .deleteMany({ where: { kbId: { in: [hrKbId, rdKbId] } } })
-      .catch(() => undefined);
-    await prisma.knowledgeBase
-      .deleteMany({ where: { id: { in: [hrKbId, rdKbId] } } })
-      .catch(() => undefined);
+    const testDepts = [ROOT_DEPT, HR_DEPT, RD_DEPT, NOACL_DEPT];
+    await prisma.$executeRaw`
+        DELETE FROM documents
+        WHERE kb_id IN (SELECT id FROM knowledge_bases WHERE owner_dept_id = ANY(${testDepts}::uuid[]))
+      `.catch(() => 0);
+    await prisma.$executeRaw`
+        DELETE FROM knowledge_bases WHERE owner_dept_id = ANY(${testDepts}::uuid[])
+      `.catch(() => 0);
     await prisma.aclGroupMember
       .deleteMany({ where: { subjectId: { in: [PLATFORM, HR_ADMIN, HR_USER, RD_USER] } } })
       .catch(() => undefined);
-    const removableGroups = [HR_SUBTREE, RD_SUBTREE, EXTRA_GROUP];
+    const removableGroups = [HR_SUBTREE, RD_SUBTREE, EXTRA_GROUP, ROOT_SUBTREE];
     if (createdPlatformGroup) {
       removableGroups.push(platformGroupId);
     }
@@ -72,15 +79,16 @@ describe('KB ACL management and publish classification', () => {
     await prisma.employee
       .deleteMany({ where: { id: { in: [PLATFORM, HR_ADMIN, HR_USER, RD_USER] } } })
       .catch(() => undefined);
-    for (const id of [HR_DEPT, RD_DEPT]) {
-      await prisma.department
-        .updateMany({ where: { id }, data: { parentId: null } })
-        .catch(() => undefined);
+    for (let pass = 0; pass < 5; pass += 1) {
+      const deleted = await prisma.$executeRaw`
+          DELETE FROM departments d
+          WHERE d.source = ${SOURCE}
+            AND NOT EXISTS (SELECT 1 FROM departments child WHERE child.parent_id = d.id)
+        `.catch(() => 0);
+      if (deleted === 0) {
+        break;
+      }
     }
-    await prisma.department
-      .deleteMany({ where: { id: { in: [HR_DEPT, RD_DEPT] } } })
-      .catch(() => undefined);
-    await prisma.department.deleteMany({ where: { id: ROOT_DEPT } }).catch(() => undefined);
   }
 
   beforeAll(async () => {
@@ -92,9 +100,10 @@ describe('KB ACL management and publish classification', () => {
     acl = moduleRef.get(AclService);
     adminAccess = moduleRef.get(AdminAccessService);
     kbAdmin = moduleRef.get(KbAdminService);
+    uploadObject = vi.fn().mockResolvedValue(undefined);
     upload = new DocumentUploadService(
       {
-        upload: vi.fn().mockResolvedValue(undefined),
+        upload: uploadObject,
         delete: vi.fn().mockResolvedValue(undefined),
         download: vi.fn().mockResolvedValue(Buffer.from('')),
       } as unknown as ObjectStorage,
@@ -128,6 +137,14 @@ describe('KB ACL management and publish classification', () => {
           parentId: ROOT_DEPT,
           path: '/kb-root/rd',
           name: '研发部',
+          source: SOURCE,
+          syncedAt: new Date(),
+        },
+        {
+          id: NOACL_DEPT,
+          parentId: ROOT_DEPT,
+          path: '/kb-root/noacl',
+          name: '无组部门',
           source: SOURCE,
           syncedAt: new Date(),
         },
@@ -206,6 +223,13 @@ describe('KB ACL management and publish classification', () => {
           classification: 1,
         },
         { id: EXTRA_GROUP, type: 'group', refId: null, name: 'KB 机密组', classification: 2 },
+        {
+          id: ROOT_SUBTREE,
+          type: 'dept_subtree',
+          refId: ROOT_DEPT,
+          name: '根部门（含子部门）',
+          classification: 1,
+        },
       ],
     });
 
@@ -259,6 +283,23 @@ describe('KB ACL management and publish classification', () => {
       classification: 1,
     });
     rdKbId = rdKb.id;
+    const rootKb = await kbAdmin.create(platform, {
+      name: '根部门库',
+      ownerDeptId: ROOT_DEPT,
+      defaultPermission: 'read',
+      classification: 1,
+    });
+    rootKbId = rootKb.id;
+    await prisma.knowledgeBase.create({
+      data: {
+        id: BROKEN_KB,
+        name: '无 ACL 组库',
+        ownerDeptId: NOACL_DEPT,
+        defaultPermission: 'read',
+        classification: 1,
+        createdBy: PLATFORM,
+      },
+    });
   });
 
   afterAll(async () => {
@@ -292,6 +333,12 @@ describe('KB ACL management and publish classification', () => {
         classification: 1,
       }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    // ROOT is only an ancestor of HR, not a direct department, so it must not
+    // widen the HR knowledge admin's scope.
+    await expect(
+      kbAdmin.update(hrAdmin, rootKbId, { name: 'ancestor only' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
   it('rejects unknown ACL groups and departments', async () => {
@@ -317,7 +364,7 @@ describe('KB ACL management and publish classification', () => {
     await expect(
       kbAdmin.create(platform, {
         name: '无组库',
-        ownerDeptId: ROOT_DEPT,
+        ownerDeptId: NOACL_DEPT,
         defaultPermission: 'read',
         classification: 1,
       }),
@@ -341,8 +388,10 @@ describe('KB ACL management and publish classification', () => {
     expect(document.classification).toBe(1);
   });
 
-  it('rejects a document whose classification exceeds the KB ceiling', async () => {
+  it('rejects a document whose classification exceeds the KB ceiling without writing', async () => {
     await kbAdmin.update(platform, hrKbId, { classification: 1 });
+    const before = await prisma.document.count({ where: { kbId: hrKbId } });
+    uploadObject.mockClear();
 
     await expect(
       upload.upload(
@@ -356,6 +405,9 @@ describe('KB ACL management and publish classification', () => {
         platform,
       ),
     ).rejects.toMatchObject({ code: 'CLASSIFICATION_EXCEEDS_KB' });
+
+    expect(uploadObject).not.toHaveBeenCalled();
+    expect(await prisma.document.count({ where: { kbId: hrKbId } })).toBe(before);
   });
 
   it('rejects uploads from employees without a management role', async () => {
@@ -414,5 +466,19 @@ describe('KB ACL management and publish classification', () => {
         platform,
       ),
     ).rejects.toMatchObject({ code: 'INVALID_ACL_GROUP' });
+
+    await expect(
+      upload.upload(
+        {
+          kbId: BROKEN_KB,
+          fileName: 'broken.md',
+          fileType: 'md',
+          buffer: Buffer.from('无默认 ACL'),
+          classification: 1,
+          aclGroupIds: [EXTRA_GROUP],
+        },
+        platform,
+      ),
+    ).rejects.toMatchObject({ code: 'KB_ACL_NOT_CONFIGURED' });
   });
 });

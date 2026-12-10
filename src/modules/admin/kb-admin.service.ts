@@ -50,23 +50,30 @@ export class KbAdminService {
   ) {}
 
   async create(actor: UserAccess, input: CreateKnowledgeBaseDto): Promise<KnowledgeBaseDto> {
-    const normalized = {
-      name: assertName(input.name),
-      ownerDeptId: assertUuid(input.ownerDeptId, 'ownerDeptId'),
-      defaultPermission: assertPermission(input.defaultPermission),
-      classification: assertClassification(input.classification),
-      aclGroupIds: await this.assertGroups(input.aclGroupIds ?? []),
-    };
+    const name = assertName(input.name);
+    const ownerDeptId = assertUuid(input.ownerDeptId, 'ownerDeptId');
+    const defaultPermission = assertPermission(input.defaultPermission);
+    const classification = assertClassification(input.classification);
 
-    const department = await this.repository.findDepartment(normalized.ownerDeptId);
+    const department = await this.repository.findDepartment(ownerDeptId);
     if (!department) {
-      throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${normalized.ownerDeptId}`);
+      // Do not let a non-platform admin distinguish "no such department" from
+      // "not your department".
+      if (!this.adminAccess.isPlatformAdmin(actor)) {
+        throw new KbAdminError('FORBIDDEN', 'not allowed to create a KB in this department');
+      }
+      throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
     }
     this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
     await this.assertDeptAclConfigured(department.id);
 
+    const aclGroupIds = await this.assertGroups(input.aclGroupIds ?? []);
     const row = await this.repository.create({
-      ...normalized,
+      name,
+      ownerDeptId,
+      defaultPermission,
+      classification,
+      aclGroupIds,
       createdBy: actor.employeeId,
     });
     return this.toDto(row);
@@ -101,6 +108,9 @@ export class KbAdminService {
       const ownerDeptId = assertUuid(input.ownerDeptId, 'ownerDeptId');
       const department = await this.repository.findDepartment(ownerDeptId);
       if (!department) {
+        if (!this.adminAccess.isPlatformAdmin(actor)) {
+          throw new KbAdminError('FORBIDDEN', 'not allowed to move a KB to this department');
+        }
         throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
       }
       this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);

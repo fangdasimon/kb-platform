@@ -148,6 +148,16 @@ export class DocumentUploadService {
     explicit: string[] | undefined,
     knowledgeBase: IngestKnowledgeBase,
   ): Promise<string[]> {
+    // The KB must have a usable default ACL even when this document overrides
+    // it; otherwise the next document without an explicit ACL is invisible.
+    const subtreeGroupId = await this.repository.findDeptSubtreeGroup(knowledgeBase.ownerDeptId);
+    if (!subtreeGroupId) {
+      throw new UploadPolicyError(
+        'KB_ACL_NOT_CONFIGURED',
+        `owner department ${knowledgeBase.ownerDeptId} has no dept_subtree ACL group; run org sync`,
+      );
+    }
+
     const unique = [...new Set(explicit ?? [])];
     if (unique.length > 0) {
       const existing = new Set(await this.repository.findAclGroupIds(unique));
@@ -161,13 +171,6 @@ export class DocumentUploadService {
       return unique;
     }
 
-    const subtreeGroupId = await this.repository.findDeptSubtreeGroup(knowledgeBase.ownerDeptId);
-    if (!subtreeGroupId) {
-      throw new UploadPolicyError(
-        'KB_ACL_NOT_CONFIGURED',
-        `owner department ${knowledgeBase.ownerDeptId} has no dept_subtree ACL group; run org sync`,
-      );
-    }
     return [
       subtreeGroupId,
       ...knowledgeBase.aclGroupIds.filter((groupId) => groupId !== subtreeGroupId),
