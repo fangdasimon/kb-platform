@@ -18,11 +18,20 @@ export interface VectorSearchResult {
   similarity: number;
 }
 
+export interface RetrievalScope {
+  /** Groups the caller belongs to; empty means no document is visible. */
+  aclGroupIds: string[];
+  /** Highest classification (0..2) the caller may read. */
+  maxClassification: number;
+}
+
 export interface VectorSearchInput {
   embedding: number[];
   dimension: number;
   kbId: string;
   limit: number;
+  minSimilarity: number;
+  scope?: RetrievalScope;
 }
 
 export interface KeywordSearchInput {

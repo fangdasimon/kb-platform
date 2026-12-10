@@ -44,7 +44,7 @@ describe('RetrievalService', () => {
     });
   });
 
-  it('clamps the search limit to ten', async () => {
+  it('clamps the search limit to fifty and applies the vector threshold', async () => {
     const { service, searchByVector } = createService();
 
     await service.search('annual', 'kb-1', 99);
@@ -53,8 +53,40 @@ describe('RetrievalService', () => {
       embedding: [1, 0, 0],
       dimension: 3,
       kbId: 'kb-1',
-      limit: 10,
+      limit: 50,
+      minSimilarity: 0.15,
+      scope: undefined,
     });
+  });
+
+  it('passes the ACL scope down to the repository', async () => {
+    const { service, searchByVector } = createService();
+    const scope = {
+      aclGroupIds: ['00000000-0000-4000-8000-000000000001'],
+      maxClassification: 2,
+    };
+
+    await service.search('annual', 'kb-1', 10, scope);
+
+    expect(searchByVector).toHaveBeenCalledWith(expect.objectContaining({ scope }));
+  });
+
+  it('rejects an invalid ACL scope before embedding', async () => {
+    const { service, embed } = createService();
+
+    await expect(
+      service.search('annual', 'kb-1', 10, {
+        aclGroupIds: ['not-a-uuid'],
+        maxClassification: 2,
+      }),
+    ).rejects.toThrowError(/acl group/i);
+    await expect(
+      service.search('annual', 'kb-1', 10, {
+        aclGroupIds: [],
+        maxClassification: 3,
+      }),
+    ).rejects.toThrowError(/classification/i);
+    expect(embed).not.toHaveBeenCalled();
   });
 
   it('rejects an empty query', async () => {

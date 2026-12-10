@@ -9,8 +9,13 @@ import {
   type KeywordSearchResult,
   RETRIEVAL_REPOSITORY,
   type RetrievalRepository,
+  type RetrievalScope,
   type VectorSearchResult,
 } from './retrieval.repository';
+
+export const VECTOR_MIN_SIMILARITY = 0.15;
+const MAX_LIMIT = 50;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface IndexChunkInput {
   chunkId: string;
@@ -73,7 +78,17 @@ export class RetrievalService {
     });
   }
 
-  async search(query: string, kbId: string, limit = 3): Promise<VectorSearchResult[]> {
+  /**
+   * `scope` is optional during P2 because organisation sync does not exist yet;
+   * omitting it disables ACL filtering (fail-open). T-035 must make it required
+   * once groups are available so new callers cannot bypass ACL by accident.
+   */
+  async search(
+    query: string,
+    kbId: string,
+    limit = 3,
+    scope?: RetrievalScope,
+  ): Promise<VectorSearchResult[]> {
     if (query.trim().length === 0) {
       throw new Error('query is empty');
     }
@@ -83,8 +98,9 @@ export class RetrievalService {
     if (!Number.isInteger(limit)) {
       throw new Error('limit must be an integer');
     }
+    assertScope(scope);
 
-    const safeLimit = Math.min(Math.max(limit, 1), 10);
+    const safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
     const embedding = await this.embedder.embed(query);
     this.assertDimension(embedding);
 
@@ -93,12 +109,35 @@ export class RetrievalService {
       dimension: this.config.embeddingDim,
       kbId,
       limit: safeLimit,
+      minSimilarity: VECTOR_MIN_SIMILARITY,
+      scope,
     });
   }
 
   private assertDimension(embedding: number[]): void {
     if (embedding.length !== this.config.embeddingDim) {
       throw new Error('embedding dimension mismatch');
+    }
+  }
+}
+
+function assertScope(scope: RetrievalScope | undefined): void {
+  if (!scope) {
+    return;
+  }
+  if (
+    !Number.isInteger(scope.maxClassification) ||
+    scope.maxClassification < 0 ||
+    scope.maxClassification > 2
+  ) {
+    throw new Error('scope maxClassification must be an integer between 0 and 2');
+  }
+  if (!Array.isArray(scope.aclGroupIds)) {
+    throw new Error('scope aclGroupIds must be an array');
+  }
+  for (const groupId of scope.aclGroupIds) {
+    if (!UUID_PATTERN.test(groupId)) {
+      throw new Error('scope contains an invalid acl group id');
     }
   }
 }
