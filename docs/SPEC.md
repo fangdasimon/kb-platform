@@ -137,6 +137,8 @@
 
 权限预览（P3 / T-037）：`GET /admin/permissions/preview?unionId=&documentId=` 返回同一判定结果与原因（组不匹配/密级不足/离职/未知员工），仅平台管理员或该库所属部门的知识管理员可调用。
 
+审计（P3 / T-038）：鉴权成功/失败、问答拒绝、上传成功/拒绝、状态拒绝、KB 创建/更新、管理 API 403、权限预览都写 `audit_logs`（拒绝带 reason）；`GET /admin/audit-logs` 仅平台管理员可查，支持按人/动作/资源/结果/时间过滤与 keyset 分页。
+
 ---
 
 ## 4. 核心用例与验收

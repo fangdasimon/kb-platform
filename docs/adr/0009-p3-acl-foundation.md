@@ -88,6 +88,14 @@ Accepted
 - 未知员工返回 `EMPLOYEE_NOT_FOUND`（不抛 404），离职返回 `EMPLOYEE_INACTIVE`，文档不存在才 404。
 - 返回组、部门、密级等上下文，便于解释“为什么看不到”；不返回文档正文。
 
+## T-038 审计补充（2026-12-11）
+
+- 审计事件：`auth.login`、`qa.answer`（仅拒绝，含跨员工重放）、`document.upload`（成功/拒绝）、`document.status`（拒绝）、`kb.create`/`kb.update`、`admin.denied`、`audit.read`、`permission.preview`。
+- 拒绝必带 reason（机器码）：`EMPLOYEE_NOT_FOUND` / `EMPLOYEE_INACTIVE` / `ACL_DENIED` / `FORBIDDEN` / `CLASSIFICATION_EXCEEDS_KB` / `INVALID_ACL_GROUP` / `KB_ACL_NOT_CONFIGURED` 等。
+- 写入 best-effort，不阻断主流程；失败打 error 日志（P4 接告警）。
+- 查询仅平台管理员；按 `actorId/action/resourceType/resourceId/result/from/to` 过滤，时间倒序 keyset 分页，单页 ≤100。
+- `messageId` 重放归属、离职拒绝等安全事件都通过 `auth.login`/`qa.answer` 留痕。
+
 ## 参考
 
 - SPEC §3.1~§3.7、§7.3；PLAN T-033~T-038；ADR-005

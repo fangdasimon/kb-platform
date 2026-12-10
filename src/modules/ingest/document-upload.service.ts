@@ -9,6 +9,7 @@ import {
 } from '../../infrastructure/storage/object-storage.port';
 import type { UserAccess } from '../acl/acl.types';
 import { AdminAccessService } from '../admin/admin-access.service';
+import { AuditService } from '../audit/audit.service';
 import {
   assertDocumentSize,
   computeContentMd5,
@@ -51,6 +52,7 @@ export class DocumentUploadService {
     @Inject(INGEST_REPOSITORY) private readonly repository: IngestRepository,
     private readonly queue: IngestQueueService,
     private readonly adminAccess: AdminAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async upload(input: UploadDocumentInput, actor: UserAccess): Promise<UploadResult> {
@@ -74,22 +76,45 @@ export class DocumentUploadService {
     assertDocumentSize(input.buffer.length);
     const knowledgeBase = await this.repository.findKnowledgeBase(input.kbId);
     if (!knowledgeBase) {
+      await this.audit.record({
+        actorId: actor.employeeId,
+        action: 'document.upload',
+        resourceType: 'knowledge_base',
+        resourceId: input.kbId,
+        result: 'denied',
+        reason: 'KB_NOT_FOUND',
+      });
       throw new DocumentValidationError('KB_NOT_FOUND', `knowledge base not found: ${input.kbId}`);
     }
-    if (!this.adminAccess.canManageKnowledgeBase(actor, knowledgeBase.ownerDeptPath)) {
-      throw new UploadPolicyError(
-        'FORBIDDEN',
-        'platform admin or a knowledge admin of the owner department is required',
-      );
-    }
-    if (input.classification > knowledgeBase.classification) {
-      throw new UploadPolicyError(
-        'CLASSIFICATION_EXCEEDS_KB',
-        `document classification ${input.classification} exceeds the knowledge base ceiling ${knowledgeBase.classification}`,
-      );
-    }
 
-    const aclGroupIds = await this.resolveAclGroups(input.aclGroupIds, knowledgeBase);
+    let aclGroupIds: string[];
+    try {
+      if (!this.adminAccess.canManageKnowledgeBase(actor, knowledgeBase.ownerDeptPath)) {
+        throw new UploadPolicyError(
+          'FORBIDDEN',
+          'platform admin or a knowledge admin of the owner department is required',
+        );
+      }
+      if (input.classification > knowledgeBase.classification) {
+        throw new UploadPolicyError(
+          'CLASSIFICATION_EXCEEDS_KB',
+          `document classification ${input.classification} exceeds the knowledge base ceiling ${knowledgeBase.classification}`,
+        );
+      }
+      aclGroupIds = await this.resolveAclGroups(input.aclGroupIds, knowledgeBase);
+    } catch (error) {
+      if (error instanceof UploadPolicyError) {
+        await this.audit.record({
+          actorId: actor.employeeId,
+          action: 'document.upload',
+          resourceType: 'knowledge_base',
+          resourceId: input.kbId,
+          result: 'denied',
+          reason: error.code,
+        });
+      }
+      throw error;
+    }
 
     const contentMd5 = computeContentMd5(input.buffer);
     const existing = await this.repository.findByKbAndMd5(input.kbId, contentMd5);
@@ -122,6 +147,13 @@ export class DocumentUploadService {
       documentCreated = true;
 
       const { taskId } = await this.queue.enqueueDocument(documentId);
+      await this.audit.record({
+        actorId: actor.employeeId,
+        action: 'document.upload',
+        resourceType: 'document',
+        resourceId: documentId,
+        result: 'allowed',
+      });
       return { documentId, taskId };
     } catch (error) {
       await this.storage.delete(storageKey).catch(() => undefined);

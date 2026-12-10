@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { UserAccess } from '../acl/acl.types';
+import { AuditService } from '../audit/audit.service';
 import { AdminAccessService } from './admin-access.service';
 import { KbAdminError } from './kb-admin.errors';
 import {
@@ -47,6 +48,7 @@ export class KbAdminService {
   constructor(
     @Inject(KB_ADMIN_REPOSITORY) private readonly repository: KbAdminRepository,
     private readonly adminAccess: AdminAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(actor: UserAccess, input: CreateKnowledgeBaseDto): Promise<KnowledgeBaseDto> {
@@ -60,11 +62,11 @@ export class KbAdminService {
       // Do not let a non-platform admin distinguish "no such department" from
       // "not your department".
       if (!this.adminAccess.isPlatformAdmin(actor)) {
-        throw new KbAdminError('FORBIDDEN', 'not allowed to create a KB in this department');
+        await this.deny(actor, null);
       }
       throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
     }
-    this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
+    await this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
     await this.assertDeptAclConfigured(department.id);
 
     const aclGroupIds = await this.assertGroups(input.aclGroupIds ?? []);
@@ -75,6 +77,13 @@ export class KbAdminService {
       classification,
       aclGroupIds,
       createdBy: actor.employeeId,
+    });
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'kb.create',
+      resourceType: 'knowledge_base',
+      resourceId: row.id,
+      result: 'allowed',
     });
     return this.toDto(row);
   }
@@ -88,7 +97,7 @@ export class KbAdminService {
     if (!current) {
       throw new KbAdminError('KB_NOT_FOUND', `knowledge base not found: ${knowledgeBaseId}`);
     }
-    this.adminAccess.assertCanManageKnowledgeBase(actor, current.ownerDeptPath);
+    await this.adminAccess.assertCanManageKnowledgeBase(actor, current.ownerDeptPath);
     await this.assertDeptAclConfigured(current.ownerDeptId);
 
     const normalized: UpdateKnowledgeBaseDto = {};
@@ -109,16 +118,23 @@ export class KbAdminService {
       const department = await this.repository.findDepartment(ownerDeptId);
       if (!department) {
         if (!this.adminAccess.isPlatformAdmin(actor)) {
-          throw new KbAdminError('FORBIDDEN', 'not allowed to move a KB to this department');
+          await this.deny(actor, knowledgeBaseId);
         }
         throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
       }
-      this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
+      await this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
       await this.assertDeptAclConfigured(ownerDeptId);
       normalized.ownerDeptId = ownerDeptId;
     }
 
     const row = await this.repository.update(knowledgeBaseId, normalized);
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'kb.update',
+      resourceType: 'knowledge_base',
+      resourceId: row.id,
+      result: 'allowed',
+    });
     return this.toDto(row);
   }
 
@@ -127,7 +143,7 @@ export class KbAdminService {
     if (!row) {
       throw new KbAdminError('KB_NOT_FOUND', `knowledge base not found: ${knowledgeBaseId}`);
     }
-    this.adminAccess.assertCanManageKnowledgeBase(actor, row.ownerDeptPath);
+    await this.adminAccess.assertCanManageKnowledgeBase(actor, row.ownerDeptPath);
     return this.toDto(row);
   }
 
@@ -137,13 +153,25 @@ export class KbAdminService {
       if (!department) {
         throw new KbAdminError('DEPT_NOT_FOUND', `department not found: ${ownerDeptId}`);
       }
-      this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
+      await this.adminAccess.assertCanManageKnowledgeBase(actor, department.path);
     } else if (!this.adminAccess.isPlatformAdmin(actor)) {
-      throw new KbAdminError('FORBIDDEN', 'ownerDeptId is required for knowledge admins');
+      await this.deny(actor, null);
     }
 
     const rows = await this.repository.list(ownerDeptId);
     return Promise.all(rows.map((row) => this.toDto(row)));
+  }
+
+  private async deny(actor: UserAccess, resourceId: string | null): Promise<never> {
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'admin.denied',
+      resourceType: 'knowledge_base',
+      resourceId,
+      result: 'denied',
+      reason: 'FORBIDDEN',
+    });
+    throw new KbAdminError('FORBIDDEN', 'not allowed to manage this knowledge base');
   }
 
   private async assertDeptAclConfigured(departmentId: string): Promise<void> {

@@ -39,11 +39,15 @@ function createController() {
   const statusService = { getStatus, getKbOwnerPath } as unknown as DocumentStatusService;
   const canManageKnowledgeBase = vi.fn().mockReturnValue(true);
   const adminAccess = { canManageKnowledgeBase } as unknown as AdminAccessService;
+  const auditRecord = vi.fn().mockResolvedValue(undefined);
   return {
-    controller: new IngestController(uploadService, statusService, adminAccess),
+    controller: new IngestController(uploadService, statusService, adminAccess, {
+      record: auditRecord,
+    } as never),
     upload,
     getStatus,
     canManageKnowledgeBase,
+    auditRecord,
   };
 }
 
@@ -158,7 +162,7 @@ describe('IngestController', () => {
   });
 
   it('returns status only to admins of the document KB', async () => {
-    const { controller, getStatus, canManageKnowledgeBase } = createController();
+    const { controller, getStatus, canManageKnowledgeBase, auditRecord } = createController();
     getStatus.mockResolvedValue({
       id: DOCUMENT_ID,
       status: 'completed',
@@ -175,6 +179,14 @@ describe('IngestController', () => {
     canManageKnowledgeBase.mockReturnValue(false);
     await expect(controller.status(DOCUMENT_ID, request())).rejects.toBeInstanceOf(
       ForbiddenException,
+    );
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'document.status',
+        resourceId: DOCUMENT_ID,
+        result: 'denied',
+        reason: 'FORBIDDEN',
+      }),
     );
   });
 });

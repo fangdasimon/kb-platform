@@ -8,6 +8,7 @@ import { INGEST_JOB_PROCESSOR } from '../../infrastructure/queue/ingest-worker';
 import { QueueModule } from '../../infrastructure/queue/queue.module';
 import { StorageModule } from '../../infrastructure/storage/storage.module';
 import { AdminModule } from '../admin/admin.module';
+import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { DocumentIngestProcessor } from './document-ingest.processor';
 import { DOCUMENT_STATUS_REPOSITORY } from './document-status.repository';
@@ -31,6 +32,7 @@ import { PrismaIngestRepository } from './prisma-ingest.repository';
     QueueModule,
     AuthModule,
     AdminModule,
+    AuditModule,
   ],
   controllers: [IngestController],
   providers: [

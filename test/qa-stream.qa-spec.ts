@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { AppConfigModule } from '../src/config/app-config.module';
 import type { UserAccess } from '../src/modules/acl/acl.types';
+import { AuditService } from '../src/modules/audit/audit.service';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { EmployeeAuthGuard } from '../src/modules/auth/employee-auth.guard';
 import { QaService, UnknownEmployeeError } from '../src/modules/qa/qa.service';
@@ -58,6 +59,7 @@ describe('Q&A SSE stream', () => {
   let behavior: Behavior = 'ok';
   const messageIds: string[] = [];
   const requests: Array<{ channel: string; conversationKey: string }> = [];
+  const auditRecord = vi.fn().mockResolvedValue(undefined);
 
   beforeAll(async () => {
     const qa = {
@@ -107,6 +109,7 @@ describe('Q&A SSE stream', () => {
           },
         },
         EmployeeAuthGuard,
+        { provide: AuditService, useValue: { record: auditRecord } },
       ],
     }).compile();
 
@@ -271,6 +274,16 @@ describe('Q&A SSE stream', () => {
       headers: { 'x-union-id': 'union-2' },
     });
     expect(foreign.status).toBe(403);
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 'employee-2',
+        action: 'qa.answer',
+        resourceType: 'message',
+        resourceId: messageId,
+        result: 'denied',
+        reason: 'STREAM_OWNER_MISMATCH',
+      }),
+    );
 
     const owner = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
       headers: { 'x-union-id': 'union-1' },

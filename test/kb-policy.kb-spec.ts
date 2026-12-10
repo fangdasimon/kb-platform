@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +13,8 @@ import type { UserAccess } from '../src/modules/acl/acl.types';
 import { AdminModule } from '../src/modules/admin/admin.module';
 import { AdminAccessService } from '../src/modules/admin/admin-access.service';
 import { KbAdminService } from '../src/modules/admin/kb-admin.service';
+import { AuditModule } from '../src/modules/audit/audit.module';
+import { AuditService } from '../src/modules/audit/audit.service';
 import { DocumentUploadService } from '../src/modules/ingest/document-upload.service';
 import { PrismaIngestRepository } from '../src/modules/ingest/prisma-ingest.repository';
 
@@ -93,7 +97,7 @@ describe('KB ACL management and publish classification', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [AppConfigModule, PrismaModule, AclModule, AdminModule],
+      imports: [AppConfigModule, PrismaModule, AclModule, AdminModule, AuditModule],
     }).compile();
 
     prisma = moduleRef.get(PrismaService);
@@ -101,6 +105,7 @@ describe('KB ACL management and publish classification', () => {
     adminAccess = moduleRef.get(AdminAccessService);
     kbAdmin = moduleRef.get(KbAdminService);
     uploadObject = vi.fn().mockResolvedValue(undefined);
+    const audit = moduleRef.get(AuditService);
     upload = new DocumentUploadService(
       {
         upload: uploadObject,
@@ -110,6 +115,7 @@ describe('KB ACL management and publish classification', () => {
       new PrismaIngestRepository(prisma),
       { enqueueDocument: vi.fn().mockResolvedValue({ taskId: 'task-1' }) } as never,
       adminAccess,
+      audit,
     );
 
     await cleanup();
@@ -321,6 +327,16 @@ describe('KB ACL management and publish classification', () => {
   it('allows a knowledge admin to manage only their own department KB', async () => {
     const updated = await kbAdmin.update(hrAdmin, hrKbId, { classification: 2 });
     expect(updated.classification).toBe(2);
+    expect(
+      await prisma.auditLog.findFirst({
+        where: {
+          actorId: HR_ADMIN,
+          action: 'kb.update',
+          resourceId: hrKbId,
+          result: 'allowed',
+        },
+      }),
+    ).not.toBeNull();
 
     await expect(kbAdmin.update(hrAdmin, rdKbId, { name: 'not allowed' })).rejects.toMatchObject({
       code: 'FORBIDDEN',
@@ -339,6 +355,34 @@ describe('KB ACL management and publish classification', () => {
     await expect(
       kbAdmin.update(hrAdmin, rootKbId, { name: 'ancestor only' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('audits direct management denials with the attempted resource', async () => {
+    const missingDept = randomUUID();
+    const before = await prisma.auditLog.count({
+      where: { actorId: HR_ADMIN, action: 'admin.denied' },
+    });
+
+    await expect(
+      kbAdmin.create(hrAdmin, {
+        name: '未知部门库',
+        ownerDeptId: missingDept,
+        defaultPermission: 'read',
+        classification: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      kbAdmin.update(hrAdmin, hrKbId, { ownerDeptId: missingDept }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(kbAdmin.list(hrAdmin)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    const rows = await prisma.auditLog.findMany({
+      where: { actorId: HR_ADMIN, action: 'admin.denied' },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows).toHaveLength(before + 3);
+    expect(rows.some((row) => row.resourceId === hrKbId)).toBe(true);
+    expect(rows.filter((row) => row.resourceId === null).length).toBeGreaterThanOrEqual(2);
   });
 
   it('rejects unknown ACL groups and departments', async () => {
@@ -408,6 +452,16 @@ describe('KB ACL management and publish classification', () => {
 
     expect(uploadObject).not.toHaveBeenCalled();
     expect(await prisma.document.count({ where: { kbId: hrKbId } })).toBe(before);
+    expect(
+      await prisma.auditLog.findFirst({
+        where: {
+          action: 'document.upload',
+          resourceId: hrKbId,
+          result: 'denied',
+          reason: 'CLASSIFICATION_EXCEEDS_KB',
+        },
+      }),
+    ).not.toBeNull();
   });
 
   it('rejects uploads from employees without a management role', async () => {
@@ -436,6 +490,11 @@ describe('KB ACL management and publish classification', () => {
         rdUser,
       ),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    const denied = await prisma.auditLog.findMany({
+      where: { action: 'document.upload', resourceId: hrKbId, result: 'denied' },
+    });
+    expect(denied.length).toBeGreaterThanOrEqual(2);
   });
 
   it('accepts an explicit document ACL after validating the group exists', async () => {

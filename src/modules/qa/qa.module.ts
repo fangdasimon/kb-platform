@@ -4,6 +4,7 @@ import { AppConfigModule } from '../../config/app-config.module';
 import { PrismaModule } from '../../infrastructure/db/prisma.module';
 import { ChatModule } from '../../infrastructure/model/chat.module';
 import { AclModule } from '../acl/acl.module';
+import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { QueryModule } from '../query/query.module';
 import { RetrievalModule } from '../retrieval/retrieval.module';
@@ -23,6 +24,7 @@ import { RedisQaEventStore } from './stream/redis-qa-event.store';
     RetrievalModule,
     AclModule,
     AuthModule,
+    AuditModule,
   ],
   controllers: [QaStreamController],
   providers: [

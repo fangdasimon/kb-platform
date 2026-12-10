@@ -320,6 +320,16 @@ describe('Permission preview', () => {
     );
     expect(result.allowed).toBe(decision.allowed);
     expect(result.reasons).toEqual(decision.reasons);
+    expect(
+      await prisma.auditLog.findFirst({
+        where: {
+          actorId: PLATFORM,
+          action: 'permission.preview',
+          resourceId: SALARY_DOC,
+          result: 'allowed',
+        },
+      }),
+    ).not.toBeNull();
   });
 
   it('explains a classification denial for an HR employee', async () => {
