@@ -4,7 +4,7 @@ import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
 import { QueryService } from '../query/query.service';
-import type { QueryIntent } from '../query/query.types';
+import { type QueryIntent, RETRIEVAL_INTENTS } from '../query/query.types';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { type QaAnswer, renderAnswer } from './answer-renderer';
 import { stableConversationId } from './conversation-id';
@@ -77,12 +77,14 @@ export class QaService {
     );
     const history = await this.repository.findRecentMessages(conversationId, HISTORY_LIMIT);
     const understanding = await this.query.understand(question, history);
-    const fixedReply = NON_RETRIEVAL_REPLIES[understanding.intent];
 
     let rendered: QaAnswer;
 
-    if (fixedReply) {
-      rendered = { answer: fixedReply, references: [] };
+    if (!RETRIEVAL_INTENTS.has(understanding.intent)) {
+      rendered = {
+        answer: NON_RETRIEVAL_REPLIES[understanding.intent] ?? GREETING_REPLY,
+        references: [],
+      };
     } else {
       const results = await this.retrieval.search(
         understanding.rewriteQuery,

@@ -38,7 +38,7 @@ export class QueryService {
         buildQueryRewriteMessages(trimmed, history),
         COMPLETE_OPTIONS,
       );
-      return parseUnderstanding(raw);
+      return parseUnderstanding(raw, trimmed);
     } catch (error) {
       // Never log the question content: logs must not carry document or user
       // text (SPEC §6). The fallback keeps the pipeline usable when the model
@@ -51,9 +51,17 @@ export class QueryService {
   }
 }
 
-function parseUnderstanding(raw: string): QueryUnderstanding {
+function parseUnderstanding(raw: string, original: string): QueryUnderstanding {
   const json = extractJsonObject(raw);
-  const parsed: unknown = JSON.parse(json);
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    // Never surface the SyntaxError message: Node includes a snippet of the
+    // model output, which may echo the user's question (SPEC §6).
+    throw new Error('query understanding returned malformed JSON');
+  }
 
   if (!isRecord(parsed)) {
     throw new Error('query understanding is not a JSON object');
@@ -64,13 +72,13 @@ function parseUnderstanding(raw: string): QueryUnderstanding {
     throw new Error('query understanding returned an unknown intent');
   }
 
-  const rewriteQuery = typeof parsed.rewrite_query === 'string' ? parsed.rewrite_query.trim() : '';
-  if (rewriteQuery.length === 0) {
-    throw new Error('query understanding returned an empty rewrite');
-  }
+  // A valid intent must survive an empty rewrite: greetings and out-of-scope
+  // questions legitimately have nothing to search for. Only the rewrite falls
+  // back to the original question.
+  const rewrite = typeof parsed.rewrite_query === 'string' ? parsed.rewrite_query.trim() : '';
 
   return {
-    rewriteQuery: rewriteQuery.slice(0, MAX_REWRITE_LENGTH),
+    rewriteQuery: (rewrite.length > 0 ? rewrite : original).slice(0, MAX_REWRITE_LENGTH),
     intent,
     keywords: normalizeKeywords(parsed.keywords),
   };

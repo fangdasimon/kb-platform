@@ -311,6 +311,39 @@ describe('QaService', () => {
     expect(answer).toEqual({ answer: FOLLOW_UP_REPLY, references: [] });
   });
 
+  it('answers chit-chat without retrieval', async () => {
+    const { service, search } = createService({
+      understanding: { rewriteQuery: '今天天气不错', intent: 'chitchat', keywords: [] },
+    });
+
+    const answer = await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '今天天气不错',
+    });
+
+    expect(search).not.toHaveBeenCalled();
+    expect(answer).toEqual({ answer: GREETING_REPLY, references: [] });
+  });
+
+  it('retrieves for clarification and summarize intents', async () => {
+    for (const intent of ['clarification', 'summarize'] as const) {
+      const { service, search } = createService({
+        understanding: { rewriteQuery: '年假规定', intent, keywords: ['年假'] },
+      });
+
+      await service.answer({
+        unionId: 'union-1',
+        channel: 'feishu',
+        conversationKey: 'oc-1',
+        question: '那这个呢？',
+      });
+
+      expect(search).toHaveBeenCalledWith('年假规定', 'kb-1', 3);
+    }
+  });
+
   it('passes recent history to query understanding', async () => {
     const history: QueryHistoryMessage[] = [
       { role: 'user', content: '年假有几天？' },

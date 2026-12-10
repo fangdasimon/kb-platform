@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
@@ -102,20 +103,48 @@ describe('QueryService', () => {
     });
   });
 
-  it('falls back when the intent is unknown or the rewrite is empty', async () => {
-    const unknownIntent = createChat(
+  it('falls back completely when the intent is unknown', async () => {
+    const { chat } = createChat(
       JSON.stringify({ rewrite_query: '年假', intent: 'not_an_intent', keywords: [] }),
     );
-    await expect(
-      new QueryService(unknownIntent.chat).understand('年假有几天？', []),
-    ).resolves.toMatchObject({ rewriteQuery: '年假有几天？', intent: 'kb_search' });
 
-    const emptyRewrite = createChat(
-      JSON.stringify({ rewrite_query: '   ', intent: 'kb_search', keywords: [] }),
+    await expect(new QueryService(chat).understand('年假有几天？', [])).resolves.toEqual({
+      rewriteQuery: '年假有几天？',
+      intent: 'kb_search',
+      keywords: [],
+    });
+  });
+
+  it('keeps a valid intent when the rewrite is empty', async () => {
+    const { chat } = createChat(
+      JSON.stringify({ rewrite_query: '   ', intent: 'greeting', keywords: [] }),
     );
-    await expect(
-      new QueryService(emptyRewrite.chat).understand('年假有几天？', []),
-    ).resolves.toMatchObject({ rewriteQuery: '年假有几天？', intent: 'kb_search' });
+
+    await expect(new QueryService(chat).understand('你好', [])).resolves.toEqual({
+      rewriteQuery: '你好',
+      intent: 'greeting',
+      keywords: [],
+    });
+  });
+
+  it('does not log question text when the model returns malformed JSON', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+
+    try {
+      const { chat } = createChat('{"rewrite_query": 抱歉，年假有几天？}');
+      const service = new QueryService(chat);
+
+      await expect(service.understand('年假有几天？', [])).resolves.toMatchObject({
+        rewriteQuery: '年假有几天？',
+        intent: 'kb_search',
+      });
+
+      const logged = warn.mock.calls.map((call) => String(call[0])).join('\n');
+      expect(logged).toContain('malformed JSON');
+      expect(logged).not.toContain('年假有几天');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('rejects an empty question before calling the model', async () => {

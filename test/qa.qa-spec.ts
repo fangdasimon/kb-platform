@@ -40,7 +40,9 @@ describe('Q&A exchange', () => {
   let retrieval: RetrievalService;
   let conversationId: string;
   let greetingConversationId: string;
+  let historyConversationId: string;
   let capturedMessages: ChatMessage[] = [];
+  const rewriteMessages: ChatMessage[][] = [];
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -58,6 +60,7 @@ describe('Q&A exchange', () => {
       .overrideProvider(CHAT_PROVIDER)
       .useValue({
         complete: (messages: ChatMessage[]) => {
+          rewriteMessages.push(messages);
           const isGreeting = (messages.at(-1)?.content ?? '').includes('你好');
           return Promise.resolve(
             JSON.stringify({
@@ -84,12 +87,14 @@ describe('Q&A exchange', () => {
     retrieval = moduleRef.get(RetrievalService);
     conversationId = stableConversationId(`feishu:chat:oc_qa:${EMPLOYEE_ID}`);
     greetingConversationId = stableConversationId(`feishu:chat:oc_greeting:${EMPLOYEE_ID}`);
+    historyConversationId = stableConversationId(`feishu:chat:oc_history:${EMPLOYEE_ID}`);
 
+    const testConversationIds = [conversationId, greetingConversationId, historyConversationId];
     await prisma.message.deleteMany({
-      where: { conversationId: { in: [conversationId, greetingConversationId] } },
+      where: { conversationId: { in: testConversationIds } },
     });
     await prisma.conversation.deleteMany({
-      where: { id: { in: [conversationId, greetingConversationId] } },
+      where: { id: { in: testConversationIds } },
     });
     await prisma.document.deleteMany({
       where: { id: { in: [DOCUMENT_ID, OTHER_DOCUMENT_ID] } },
@@ -220,11 +225,12 @@ describe('Q&A exchange', () => {
   });
 
   afterAll(async () => {
+    const testConversationIds = [conversationId, greetingConversationId, historyConversationId];
     await prisma.message
-      .deleteMany({ where: { conversationId: { in: [conversationId, greetingConversationId] } } })
+      .deleteMany({ where: { conversationId: { in: testConversationIds } } })
       .catch(() => undefined);
     await prisma.conversation
-      .deleteMany({ where: { id: { in: [conversationId, greetingConversationId] } } })
+      .deleteMany({ where: { id: { in: testConversationIds } } })
       .catch(() => undefined);
     await prisma.document
       .deleteMany({ where: { id: { in: [DOCUMENT_ID, OTHER_DOCUMENT_ID] } } })
@@ -305,6 +311,35 @@ describe('Q&A exchange', () => {
     } finally {
       searchSpy.mockRestore();
     }
+  });
+
+  it('loads prior turns in chronological order for the rewrite prompt', async () => {
+    rewriteMessages.length = 0;
+
+    await qa.answer({
+      unionId: UNION_ID,
+      channel: 'feishu',
+      conversationKey: 'chat:oc_history',
+      question: '年假有几天？',
+    });
+    await qa.answer({
+      unionId: UNION_ID,
+      channel: 'feishu',
+      conversationKey: 'chat:oc_history',
+      question: '那病假呢？',
+    });
+
+    expect(rewriteMessages).toHaveLength(2);
+    const secondPrompt = rewriteMessages[1]?.at(-1)?.content ?? '';
+    expect(secondPrompt).toContain('用户：年假有几天？');
+    expect(secondPrompt).toContain('助手：年假 5 天。');
+    expect(secondPrompt).toContain('那病假呢？');
+
+    const messages = await prisma.message.findMany({
+      where: { conversationId: historyConversationId },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(messages).toHaveLength(4);
   });
 
   it('does not retrieve or persist anything for an unknown employee', async () => {
