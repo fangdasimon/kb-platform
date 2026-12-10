@@ -53,6 +53,7 @@ export class QaStreamController {
     }
 
     const messageId = randomUUID();
+    await this.events.register(messageId);
     void this.generate(messageId, {
       unionId: sender,
       channel: 'web',
@@ -74,12 +75,11 @@ export class QaStreamController {
     }
 
     const afterId = parseLastEventId(lastEventId);
-    const events = await this.events.list(messageId, 0);
-    if (events.length === 0) {
+    if (!(await this.events.exists(messageId))) {
       throw new NotFoundException(envelope('NOT_FOUND', 'stream not found'));
     }
 
-    await this.pipe(res, messageId, afterId, events);
+    await this.pipe(res, messageId, afterId);
   }
 
   private async generate(

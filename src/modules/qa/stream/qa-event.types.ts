@@ -10,6 +10,9 @@ export interface QaEvent {
 }
 
 export interface QaEventStore {
+  /** Registers the stream before generation starts so replay never races it. */
+  register(messageId: string): Promise<void>;
+  exists(messageId: string): Promise<boolean>;
   append(messageId: string, type: QaEventType, data: unknown): Promise<QaEvent>;
   list(messageId: string, afterId?: number): Promise<QaEvent[]>;
 }

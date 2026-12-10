@@ -317,7 +317,7 @@ describe('QaService', () => {
       {
         unionId: 'union-1',
         channel: 'web',
-        conversationKey: 'web:session-1',
+        conversationKey: 'session-1',
         question: '年假有几天？',
       },
       () => {
@@ -345,7 +345,7 @@ describe('QaService', () => {
       {
         unionId: 'union-1',
         channel: 'web',
-        conversationKey: 'web:session-1',
+        conversationKey: 'session-1',
         question: '你好',
       },
       () => undefined,

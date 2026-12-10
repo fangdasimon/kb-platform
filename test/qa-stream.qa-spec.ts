@@ -12,6 +12,7 @@ import { QaStreamController } from '../src/modules/qa/stream/qa-stream.controlle
 import {
   eventsKeyFor,
   RedisQaEventStore,
+  registeredKeyFor,
   sequenceKeyFor,
 } from '../src/modules/qa/stream/redis-qa-event.store';
 
@@ -21,7 +22,7 @@ interface SseEvent {
   data: unknown;
 }
 
-type Behavior = 'ok' | 'slow' | 'unknown';
+type Behavior = 'ok' | 'slow' | 'delayed' | 'unknown';
 
 const REFERENCE = {
   chunkId: 'chunk-1',
@@ -39,17 +40,22 @@ describe('Q&A SSE stream', () => {
   let redis: Redis;
   let behavior: Behavior = 'ok';
   const messageIds: string[] = [];
+  const requests: Array<{ channel: string; conversationKey: string }> = [];
 
   beforeAll(async () => {
     const qa = {
       answer: vi.fn(
         async (
-          _request: unknown,
+          request: { channel: string; conversationKey: string },
           onToken: (token: string) => Promise<void>,
           onReferences: (references: unknown[]) => Promise<void>,
         ) => {
+          requests.push(request);
           if (behavior === 'unknown') {
             throw new UnknownEmployeeError();
+          }
+          if (behavior === 'delayed') {
+            await delay(300);
           }
 
           await onReferences([REFERENCE]);
@@ -94,7 +100,11 @@ describe('Q&A SSE stream', () => {
 
   afterAll(async () => {
     for (const messageId of messageIds) {
-      await redis.del(eventsKeyFor(messageId), sequenceKeyFor(messageId));
+      await redis.del(
+        eventsKeyFor(messageId),
+        sequenceKeyFor(messageId),
+        registeredKeyFor(messageId),
+      );
     }
     await redis.quit();
     await app.close();
@@ -121,6 +131,31 @@ describe('Q&A SSE stream', () => {
       answer: '年假 5 天。[1]',
       references: [REFERENCE],
     });
+    expect(requests[0]).toMatchObject({
+      channel: 'web',
+      conversationKey: expect.stringMatching(/^session-/),
+    });
+    expect(requests[0]?.conversationKey.startsWith('web:')).toBe(false);
+    expect(await redis.ttl(eventsKeyFor(messageId))).toBeGreaterThan(0);
+    expect(await redis.ttl(registeredKeyFor(messageId))).toBeGreaterThan(0);
+  });
+
+  it('replays a stream registered before its first event', async () => {
+    behavior = 'delayed';
+    const abort = new AbortController();
+    const response = await startStream('年假有几天？', abort.signal);
+    const messageId = response.headers.get('x-message-id') ?? '';
+    messageIds.push(messageId);
+
+    const replay = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
+      headers: { 'last-event-id': '0' },
+    });
+    expect(replay.status).toBe(200);
+    const events = await readSse(replay);
+
+    expect(events[0]?.event).toBe('references');
+    expect(events.at(-1)?.event).toBe('complete');
+    abort.abort();
   });
 
   it('replays only events after Last-Event-ID without duplicating tokens', async () => {
@@ -169,6 +204,18 @@ describe('Q&A SSE stream', () => {
       body: JSON.stringify({ question: '', sessionId: 's1' }),
     });
     expect(invalidBody.status).toBe(400);
+
+    const completed = await startStream('年假有几天？');
+    const messageId = completed.headers.get('x-message-id') ?? '';
+    messageIds.push(messageId);
+    await readSse(completed);
+
+    for (const invalid of ['-1', 'abc']) {
+      const response = await fetch(`${baseUrl}/qa/stream/${messageId}`, {
+        headers: { 'last-event-id': invalid },
+      });
+      expect(response.status).toBe(400);
+    }
   });
 
   it('streams an error event for an unknown employee', async () => {
@@ -186,7 +233,7 @@ describe('Q&A SSE stream', () => {
     });
   });
 
-  async function startStream(question: string): Promise<Response> {
+  async function startStream(question: string, signal?: AbortSignal): Promise<Response> {
     const response = await fetch(`${baseUrl}/qa/stream`, {
       method: 'POST',
       headers: {
@@ -194,6 +241,7 @@ describe('Q&A SSE stream', () => {
         'x-union-id': 'union-1',
       },
       body: JSON.stringify({ question, sessionId: `session-${randomUUID()}` }),
+      signal,
     });
     expect(response.status).toBe(200);
     return response;

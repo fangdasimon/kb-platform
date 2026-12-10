@@ -24,15 +24,32 @@ export class RedisQaEventStore implements QaEventStore, OnModuleDestroy {
     });
   }
 
+  async register(messageId: string): Promise<void> {
+    await this.ensureConnected();
+    await this.redis.set(registeredKeyFor(messageId), '1', 'EX', QA_EVENT_TTL_SECONDS);
+  }
+
+  async exists(messageId: string): Promise<boolean> {
+    await this.ensureConnected();
+    const [registered, events] = await Promise.all([
+      this.redis.exists(registeredKeyFor(messageId)),
+      this.redis.exists(eventsKeyFor(messageId)),
+    ]);
+    return registered === 1 || events === 1;
+  }
+
   async append(messageId: string, type: QaEventType, data: unknown): Promise<QaEvent> {
     await this.ensureConnected();
     const eventsKey = eventsKeyFor(messageId);
     const sequenceKey = sequenceKeyFor(messageId);
+    // Single-writer assumption: one generation owns a messageId. `list` still
+    // sorts and de-duplicates by id so a retried write cannot duplicate replay.
     const id = await this.redis.incr(sequenceKey);
     const event: QaEvent = { id, type, data };
 
     await this.redis
       .multi()
+      .set(registeredKeyFor(messageId), '1', 'EX', QA_EVENT_TTL_SECONDS)
       .rpush(eventsKey, JSON.stringify(event))
       .expire(eventsKey, QA_EVENT_TTL_SECONDS)
       .expire(sequenceKey, QA_EVENT_TTL_SECONDS)
@@ -44,10 +61,18 @@ export class RedisQaEventStore implements QaEventStore, OnModuleDestroy {
   async list(messageId: string, afterId = 0): Promise<QaEvent[]> {
     await this.ensureConnected();
     const raw = await this.redis.lrange(eventsKeyFor(messageId), 0, -1);
+    const byId = new Map<number, QaEvent>();
 
-    return raw
-      .map((entry) => parseEvent(entry))
-      .filter((event): event is QaEvent => event !== null && event.id > afterId);
+    for (const entry of raw) {
+      const event = parseEvent(entry);
+      if (event && !byId.has(event.id)) {
+        byId.set(event.id, event);
+      }
+    }
+
+    return [...byId.values()]
+      .filter((event) => event.id > afterId)
+      .sort((left, right) => left.id - right.id);
   }
 
   onModuleDestroy(): void {
@@ -67,6 +92,10 @@ export function eventsKeyFor(messageId: string): string {
 
 export function sequenceKeyFor(messageId: string): string {
   return `qa:events:${messageId}:seq`;
+}
+
+export function registeredKeyFor(messageId: string): string {
+  return `qa:streams:${messageId}`;
 }
 
 function parseEvent(raw: string): QaEvent | null {
