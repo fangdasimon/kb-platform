@@ -37,6 +37,10 @@ export const NO_PERMISSION_REPLY =
 export const INACTIVE_EMPLOYEE_REPLY =
   '你已离职或暂无权限使用企业知识助手。如为在职员工，请联系管理员完成组织架构同步。';
 
+function isNoAnswerAnswer(text: string): boolean {
+  return /制度中没有(找到)?规定|没有找到|未规定|没有相关/.test(text);
+}
+
 export function permissionDenialAnswer(titles: readonly string[]) {
   const named = [...new Set(titles)].filter((title) => title.trim().length > 0).slice(0, 2);
   return {
@@ -204,6 +208,28 @@ export class QaService {
         }
         if (!/<ref\b/.test(raw) && !rendered.answer.includes('制度中没有规定')) {
           this.logger.warn('Model answer had no citation tags; attaching all retrieved sources');
+        }
+
+        // If the model could not answer from the authorized documents, but an
+        // unauthorized document matches the query, say "no permission" instead
+        // of "no such policy" (SPEC §3.7).
+        if (isNoAnswerAnswer(rendered.answer)) {
+          const denied = await this.retrieval.probeDeniedDocuments(
+            understanding.rewriteQuery,
+            this.config.qaKbId,
+          );
+          if (denied.length > 0) {
+            await this.audit.record({
+              actorId: access.employeeId,
+              action: 'qa.answer',
+              resourceType: 'document',
+              resourceId: denied[0]?.documentId ?? null,
+              result: 'denied',
+              reason: 'ACL_DENIED',
+            });
+            rendered = permissionDenialAnswer(denied.map((match) => match.title));
+            await onReferences([]);
+          }
         }
       }
     }

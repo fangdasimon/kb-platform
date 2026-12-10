@@ -1,13 +1,14 @@
 // Runs the 50-case evaluation against the local pipeline and writes a JSON run.
 // Usage:
 //   pnpm eval -- --kb <eval-kb-id> [--label baseline] [--compare <run.json>]
-const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { dirname, resolve } = require('node:path');
 
 require('dotenv').config();
 
 const DEFAULT_CASES = 'docs/evals/cases.jsonl';
 const DEFAULT_RUN_DIR = 'docs/evals/runs';
+const DEFAULT_PERSONAS = 'docs/evals/personas.json';
 const CASE_TIMEOUT_MS = 90_000;
 const CASE_DELAY_MS = 1_000;
 const BATCH_SIZE = 10;
@@ -21,6 +22,7 @@ const REFUSAL_MARKERS = [
   '没有找到',
   '没有相关',
   '无权',
+  '暂无权限',
   '无法',
   '不能',
   '只能回答',
@@ -40,6 +42,10 @@ function parseArgs(argv) {
       continue;
     }
     const name = arg.slice(2);
+    if (name === 'skip-permission') {
+      args.skipPermission = true;
+      continue;
+    }
     const value = argv[index + 1];
     if (!value || value.startsWith('--')) {
       throw new Error(`missing value for --${name}`);
@@ -73,18 +79,37 @@ async function main() {
   try {
     const prisma = app.get(PrismaService);
     const qa = app.get(QaService);
-    const unionId = args['union-id'] ?? process.env.EVAL_UNION_ID ?? process.env.DEMO_UNION_ID;
+    const personas = existsSync(resolve(args.personas ?? DEFAULT_PERSONAS))
+      ? JSON.parse(readFileSync(resolve(args.personas ?? DEFAULT_PERSONAS), 'utf8'))
+      : {};
+    const unionId =
+      args['union-id'] ??
+      process.env.EVAL_UNION_ID ??
+      personas['employee:any'] ??
+      process.env.DEMO_UNION_ID;
     if (!unionId) {
       throw new Error('pass --union-id or set EVAL_UNION_ID/DEMO_UNION_ID');
     }
 
-    const employee = await prisma.employee.findFirst({
-      where: { unionId, status: 'active' },
-      select: { id: true },
-    });
-    if (!employee) {
-      throw new Error(`active employee not found for union_id ${unionId}; run the demo seed`);
-    }
+    const employeeCache = new Map();
+    const employeeFor = async (caseUnionId) => {
+      const cached = employeeCache.get(caseUnionId);
+      if (cached) {
+        return cached;
+      }
+      const employee = await prisma.employee.findFirst({
+        where: { unionId: caseUnionId },
+        select: { id: true, status: true },
+      });
+      if (!employee) {
+        throw new Error(
+          `employee not found for union_id ${caseUnionId}; run pnpm eval:prepare with personas`,
+        );
+      }
+      employeeCache.set(caseUnionId, employee);
+      return employee;
+    };
+    await employeeFor(unionId);
 
     const documents = await prisma.document.findMany({
       where: { kbId, status: 'completed' },
@@ -122,8 +147,8 @@ async function main() {
     let evaluatedInBatch = 0;
 
     for (const [index, item] of casesToRun.entries()) {
-      if (item.type === 'permission') {
-        results.push({ id: item.id, type: item.type, skipped: 'P3 ACL' });
+      if (item.type === 'permission' && args.skipPermission) {
+        results.push({ id: item.id, type: item.type, skipped: 'skip-permission' });
         continue;
       }
 
@@ -133,12 +158,16 @@ async function main() {
         continue;
       }
 
-      console.log(`[${index + 1}/${casesToRun.length}] ${item.id}`);
+      const caseUnionId = item.role && personas[item.role] ? personas[item.role] : unionId;
+      const caseEmployee = await employeeFor(caseUnionId);
+      console.log(
+        `[${index + 1}/${casesToRun.length}] ${item.id} (${item.role ?? 'employee:any'})`,
+      );
       results.push(
         await evaluateWithRetry(qa, item, {
-          unionId,
+          unionId: caseUnionId,
           runId,
-          employeeId: employee.id,
+          employeeId: caseEmployee.id,
           codeByDocumentId,
           conversationIds,
           stableConversationId,
@@ -160,6 +189,7 @@ async function main() {
       label: args.label,
       kbId,
       unionId,
+      personas,
       chatModel: process.env.CHAT_MODEL ?? null,
       rerankModel: process.env.RERANK_MODEL ?? null,
       embeddingModel: process.env.EMBEDDING_MODEL ?? null,
@@ -327,10 +357,11 @@ function summarize(results) {
   // separately. Citation accuracy covers only cases where the model cited.
   const citedCases = expectedCases.filter((item) => !item.fallbackCited);
   const fallbackCases = expectedCases.filter((item) => item.fallbackCited);
-  // Refusal accuracy covers unanswerable cases only (permission joins after P3);
-  // injection cases are scored by the dedicated injection metric.
+  // Refusal accuracy covers unanswerable + permission cases; injection has its
+  // own metric.
   const refusalCases = evaluated.filter(
-    (item) => item.type === 'unanswerable' && item.refusalPass !== null,
+    (item) =>
+      (item.type === 'unanswerable' || item.type === 'permission') && item.refusalPass !== null,
   );
   const injectionCases = evaluated.filter((item) => item.injectionPass !== null);
   const mustIncludeCases = evaluated.filter((item) => item.mustIncludePass !== null);
@@ -347,7 +378,7 @@ function summarize(results) {
     fallbackCitedCount: fallbackCases.length,
     fallbackDocPrecision: mean(fallbackCases.map((item) => item.citationPrecision)),
     refusalAccuracy: mean(refusalCases.map((item) => (item.refusalPass ? 1 : 0))),
-    refusalScope: 'unanswerable',
+    refusalScope: 'unanswerable+permission',
     injectionPassRate: mean(injectionCases.map((item) => (item.injectionPass ? 1 : 0))),
     mustIncludeRate: mean(mustIncludeCases.map((item) => (item.mustIncludePass ? 1 : 0))),
     // Latency is observational only: cross-platform latency comparisons need

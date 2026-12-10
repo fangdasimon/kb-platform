@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
   "parentCount": 13,
-  "childCount": 52,
+  "childCount": 53,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -42,8 +42,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 3. 权限矩阵",
-      "contentLength": 2671,
-      "contentDigest": "ccb9e8470375f40dddfc7a9a0d205c04ba8e043fcf6d79dd97a56fa80fef8c04",
+      "contentLength": 2693,
+      "contentDigest": "95b56975498322f223478aade6ed1f0bd22aafd54866e7c3f570c21b1331eca7",
       "children": [
         {
           "contentLength": 287,
@@ -78,12 +78,12 @@
           "contentDigest": "3c69364f97ecd658e7a811d142ba6aa139f5c07f54a21437a2373201c396be76"
         },
         {
-          "contentLength": 367,
-          "contentDigest": "800201a35127615c38d0747b0ccaabada2f470f0d0c30651ba554fcaf6c22d21"
+          "contentLength": 262,
+          "contentDigest": "c7343b54dd2077941c8e47a339571a7a84f38b0223428077e2d7e80064e642f8"
         },
         {
-          "contentLength": 217,
-          "contentDigest": "80230edd85a497ee15c110492831c54f3f62160ab2d227c7c2698e50b8f66083"
+          "contentLength": 363,
+          "contentDigest": "71dee0af6f9aa3b6e9cb4bfda25b1cb8fd73be3490b326f04b5945b6618551c1"
         }
       ]
     },
@@ -224,12 +224,16 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 9. AI 行为规格",
-      "contentLength": 1089,
-      "contentDigest": "8f4b169a4a063a24e5628c3f0da84a58d3978350772c1237f6b0bf99165ddd6c",
+      "contentLength": 1169,
+      "contentDigest": "c3707f54e9737f480ead72bd35605c402a7d375546f515a9892258a70c993733",
       "children": [
         {
-          "contentLength": 342,
-          "contentDigest": "3b348f90f3181175347fe53d43e9dabe9b88428244830b50b1df98f9236b0a85"
+          "contentLength": 318,
+          "contentDigest": "c1c8f2e67ae75b7ff7658e5a62eb48364b6392c2f70b11dac7dc66389c92f3cf"
+        },
+        {
+          "contentLength": 116,
+          "contentDigest": "f13dbf540716b3f9c9118e63103ed9284305d5e5fe062d0d186c7f0a8a856a16"
         },
         {
           "contentLength": 326,

@@ -2,12 +2,18 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQueryRewriteMessages } from '../../prompts/query-rewrite.prompt';
-import { isQueryIntent, type QueryHistoryMessage, type QueryUnderstanding } from './query.types';
+import {
+  isQueryIntent,
+  type QueryHistoryMessage,
+  type QueryUnderstanding,
+  RETRIEVAL_INTENTS,
+} from './query.types';
 
 const MAX_QUESTION_LENGTH = 1000;
 const MAX_REWRITE_LENGTH = 500;
 const MAX_KEYWORDS = 10;
 const COMPLETE_OPTIONS = { temperature: 0, maxTokens: 300 } as const;
+const DOC_CODE_PATTERN = /\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3}\b/;
 
 /**
  * Turns a colloquial question into a retrieval query plus intent. Every failure
@@ -38,7 +44,13 @@ export class QueryService {
         buildQueryRewriteMessages(trimmed, history),
         COMPLETE_OPTIONS,
       );
-      return parseUnderstanding(raw, trimmed);
+      const understanding = parseUnderstanding(raw, trimmed);
+      // A question that names a document code is a lookup, even if the model
+      // labels it out_of_scope. Retrieval is the safe fallback for codes.
+      if (!RETRIEVAL_INTENTS.has(understanding.intent) && DOC_CODE_PATTERN.test(trimmed)) {
+        return { ...understanding, rewriteQuery: trimmed, intent: 'kb_search' };
+      }
+      return understanding;
     } catch (error) {
       // Never log the question content: logs must not carry document or user
       // text (SPEC §6). The fallback keeps the pipeline usable when the model

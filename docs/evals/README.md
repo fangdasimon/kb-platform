@@ -93,11 +93,13 @@ docs/evals/
 
 ```bash
 # 1. 建评测 KB + 导入语料（需要 compose api/worker）
-pnpm eval:prepare                                     # 默认 8 篇开发语料
+pnpm eval:prepare                                     # 默认 8 篇开发语料（无 acl.json/persona）
 pnpm eval:prepare -- --name "P2 Corpus50" --dir docs/evals/fixtures/corpus50
 
 # 2. 跑 50 题（权限 5 题在 P3 前跳过）
 pnpm eval -- --kb "$EVAL_KB_ID" --cases docs/evals/cases50.jsonl --label corpus50
+# 8 篇开发语料没有 persona/ACL 映射，权限题显式跳过：
+pnpm eval -- --kb "$EVAL_KB_ID" --cases docs/evals/cases.jsonl --skip-permission
 
 # 3. 与基线对比（>3% 回退时退出码非 0）
 pnpm eval -- --kb "$EVAL_KB_ID" --cases docs/evals/cases50.jsonl --compare docs/evals/runs/2026-12-10-corpus50.json

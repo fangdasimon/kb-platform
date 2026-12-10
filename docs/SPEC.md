@@ -133,7 +133,7 @@
 
 无权时不返回"未找到"，返回："该内容属于《薪酬管理制度》，你暂无权限。"并给出申请入口（v1 为固定文案 + 管理员联系方式）。
 
-实现口径（P3 / T-035）：ACL 过滤后的召回为空时，才做一次无 ACL 的**元数据探测**（只取命中文档的 id/标题，带向量/BM25 阈值），用于生成上述话术；探测结果不返回正文、不进入模型上下文。未知/离职员工不进入检索，直接返回权限话术；HTTP 接口由鉴权守卫返回 401/403。
+实现口径（P3 / T-035）：ACL 过滤后的召回为空，或模型判定"制度中没有规定"但存在未授权命中时，做一次无 ACL 的**元数据探测**（只取命中文档的 id/标题，带向量/BM25 阈值），用于生成上述话术；探测结果不返回正文、不进入模型上下文。未知/离职员工不进入检索，直接返回权限话术；HTTP 接口由鉴权守卫返回 401/403。
 
 权限预览（P3 / T-037）：`GET /admin/permissions/preview?unionId=&documentId=` 返回同一判定结果与原因（组不匹配/密级不足/离职/未知员工），仅平台管理员或该库所属部门的知识管理员可调用。
 
@@ -344,7 +344,7 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, reason, ip,
 
 `kb_search` / `greeting` / `chitchat` / `follow_up` / `summarize` / `clarification` / `out_of_scope`
 
-- 仅 `kb_search`、`clarification`、`summarize`、空值触发检索。
+- 仅 `kb_search`、`clarification`、`summarize`、空值触发检索。含文档编号（如 `CMP-HR-001`）的问题即使模型判为 `out_of_scope`，也强制按 `kb_search` 检索（防止把文档查询误判成闲聊）。
 - `out_of_scope`（如"帮我查工资"）回复固定引导，不检索、不承诺办理。
 
 ### 9.2 改写
