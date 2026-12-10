@@ -11,6 +11,7 @@ import {
   EMBEDDING_PROVIDER,
   type EmbeddingProvider,
 } from '../src/infrastructure/model/embedding-provider.port';
+import { MmrService } from '../src/modules/retrieval/mmr.service';
 import { RetrievalModule } from '../src/modules/retrieval/retrieval.module';
 import { RetrievalService } from '../src/modules/retrieval/retrieval.service';
 
@@ -51,6 +52,7 @@ describe('Minimal retrieval', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let service: RetrievalService;
+  let mmrService: MmrService;
   let departmentId: string;
   let employeeId: string;
   let kbId: string;
@@ -98,6 +100,7 @@ describe('Minimal retrieval', () => {
 
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(RetrievalService);
+    mmrService = moduleRef.get(MmrService);
 
     departmentId = randomUUID();
     employeeId = randomUUID();
@@ -692,5 +695,21 @@ describe('Minimal retrieval', () => {
     );
     expect(fused.map((result) => result.chunkId)).not.toContain(otherChineseChunkId);
     expect(fused[0]?.rrfScore).toBeGreaterThan(0);
+  });
+
+  it('scores and diversifies real candidates with stored embeddings', async () => {
+    const fused = await service.hybridSearch('年假', kbId, 5);
+    const reranked = fused.map((candidate, index) => ({
+      ...candidate,
+      rerankScore: 0.9 - index * 0.1,
+    }));
+
+    const selected = await mmrService.select(reranked, { topN: 5 });
+
+    expect(selected).toHaveLength(reranked.length);
+    expect(selected.map((candidate) => candidate.chunkId)).toEqual(
+      expect.arrayContaining(reranked.map((candidate) => candidate.chunkId)),
+    );
+    expect(selected[0]?.compositeScore).toBeGreaterThan(0);
   });
 });

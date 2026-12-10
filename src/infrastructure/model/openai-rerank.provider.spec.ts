@@ -72,6 +72,20 @@ describe('OpenAiRerankProvider', () => {
     await expect(provider.rerank('年假', ['a'])).rejects.toThrowError(/503/);
   });
 
+  it('rejects a response whose results cannot be mapped back to documents', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ results: [{ index: 99, relevance_score: 0.9 }] }),
+      }),
+    );
+
+    const provider = new OpenAiRerankProvider(config);
+    await expect(provider.rerank('年假', ['a'])).rejects.toThrowError(/no usable results/);
+  });
+
   it('rejects a response without a results array', async () => {
     vi.stubGlobal(
       'fetch',

@@ -76,6 +76,12 @@ export class OpenAiRerankProvider implements RerankProvider {
       }
     }
 
+    // An empty/unusable result set is a gateway failure, not "all scores zero":
+    // throwing lets RerankService retry and then fall back to the full RRF list.
+    if (best.size === 0) {
+      throw new Error('rerank response had no usable results');
+    }
+
     return [...best.entries()]
       .map(([index, score]) => ({ index, score }))
       .sort((left, right) => right.score - left.score || left.index - right.index);

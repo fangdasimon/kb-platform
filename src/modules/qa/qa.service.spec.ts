@@ -5,6 +5,8 @@ import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-
 import type { QueryService } from '../query/query.service';
 import type { QueryHistoryMessage, QueryUnderstanding } from '../query/query.types';
 import type { FusedSearchResult } from '../retrieval/fusion';
+import type { RankedCandidate } from '../retrieval/mmr';
+import type { MmrService } from '../retrieval/mmr.service';
 import type { RerankService } from '../retrieval/rerank.service';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 import type { QaRepository } from './qa.repository';
@@ -43,6 +45,7 @@ function createService(
     understanding?: QueryUnderstanding;
     history?: QueryHistoryMessage[];
     rerank?: RerankService;
+    mmr?: MmrService;
   } = {},
 ) {
   const employee = options.employee === undefined ? { id: 'employee-1' } : options.employee;
@@ -79,14 +82,24 @@ function createService(
       ),
   );
   const rerank = options.rerank ?? ({ rerank: rerankCall } as unknown as RerankService);
+  const mmrSelect = vi.fn((candidates: FusedSearchResult[]): Promise<RankedCandidate[]> =>
+    Promise.resolve(
+      candidates.map((candidate) => ({
+        ...candidate,
+        compositeScore: candidate.rrfScore,
+      })),
+    ),
+  );
+  const mmr = options.mmr ?? ({ select: mmrSelect } as unknown as MmrService);
 
   return {
-    service: new QaService(repository, retrieval, chat, query, rerank, config),
+    service: new QaService(repository, retrieval, chat, query, rerank, mmr, config),
     repository,
     retrieval,
     search,
     understand,
     rerank,
+    mmr,
     saveExchange,
     findRecentMessages,
     findActiveEmployeeByUnionId,

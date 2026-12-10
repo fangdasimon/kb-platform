@@ -13,7 +13,7 @@ export interface QaReference {
   chunkId: string;
   documentId: string;
   title: string;
-  /** Ranking score at answer time (currently the RRF score), not cosine similarity. */
+  /** Ranking score at answer time (rerank score when available, otherwise RRF), not cosine similarity. */
   similarity: number;
 }
 

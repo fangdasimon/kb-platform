@@ -50,6 +50,19 @@ describe('RerankService', () => {
     expect(results[1]?.rerankScore).toBe(0.5);
   });
 
+  it('includes a score exactly at the 0.2 threshold', async () => {
+    const { provider } = providerWith([
+      { index: 0, score: 0.2 },
+      { index: 1, score: 0.19 },
+    ]);
+    const service = new RerankService(provider);
+
+    const results = await service.rerank('年假', [candidate('a'), candidate('b')]);
+
+    expect(results.map((result) => result.chunkId)).toEqual(['a']);
+    expect(results[0]?.rerankScore).toBe(0.2);
+  });
+
   it('keeps only the single best candidate when every score is below the threshold', async () => {
     const { provider } = providerWith([
       { index: 0, score: 0.05 },

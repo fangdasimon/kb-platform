@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
   "parentCount": 13,
-  "childCount": 42,
+  "childCount": 43,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -188,20 +188,24 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 9. AI 行为规格",
-      "contentLength": 911,
-      "contentDigest": "d1757caac024135982c59e68c58a706c080ccb5c2729161e1d02433bf1ab02b6",
+      "contentLength": 1010,
+      "contentDigest": "3c56d82dd06a5e4a593c4413cc5c7a2af68d0163a6587165d0712434ce4134c6",
       "children": [
         {
           "contentLength": 342,
           "contentDigest": "3b348f90f3181175347fe53d43e9dabe9b88428244830b50b1df98f9236b0a85"
         },
         {
-          "contentLength": 314,
-          "contentDigest": "3b7b98d6f4493d6acc0fc8e954b46900b27050bf8f40469771a5bf985154c4f2"
+          "contentLength": 245,
+          "contentDigest": "552f1bacae68d3af4cf5e11dd60dfc357b0fc7f6a43a926e8a9c143e5f3ac8e4"
         },
         {
-          "contentLength": 336,
-          "contentDigest": "5a85d6c185ca583a26dc1908a86628299231c1797fabea1a7616c0c24eb5a3de"
+          "contentLength": 181,
+          "contentDigest": "e4ecb5271bf1eacc6a9eb480508d56966f8efb05cde36412a16e8ed90dd873cb"
+        },
+        {
+          "contentLength": 282,
+          "contentDigest": "355d966577b7fc1b17425baf16f39eefb0c5a2e7e80b131d66982571b8356fa2"
         }
       ]
     },
