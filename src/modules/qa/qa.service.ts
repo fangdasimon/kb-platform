@@ -86,7 +86,7 @@ export class QaService {
         references: [],
       };
     } else {
-      const results = await this.retrieval.search(
+      const results = await this.retrieval.hybridSearch(
         understanding.rewriteQuery,
         this.config.qaKbId,
         TOP_K,
@@ -95,9 +95,16 @@ export class QaService {
       if (results.length === 0) {
         rendered = { answer: NO_ANSWER, references: [] };
       } else {
+        const sources = results.map((result) => ({
+          chunkId: result.chunkId,
+          documentId: result.documentId,
+          documentTitle: result.documentTitle,
+          content: result.content,
+          similarity: result.rrfScore,
+        }));
         const messages = buildQaMessages(
           question,
-          results.map((result) => ({
+          sources.map((result) => ({
             title: result.documentTitle,
             content: result.content,
           })),
@@ -109,7 +116,7 @@ export class QaService {
           await onToken(token);
         }
 
-        rendered = renderAnswer(raw, results);
+        rendered = renderAnswer(raw, sources);
         if (rendered.answer.length === 0) {
           throw new Error('chat returned an empty answer');
         }

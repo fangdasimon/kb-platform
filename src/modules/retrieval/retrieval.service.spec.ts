@@ -5,11 +5,14 @@ import { RetrievalService } from './retrieval.service';
 
 const config = { embeddingDim: 3 } as unknown as AppConfigService;
 
-function createService(embedding: number[] = [1, 0, 0]) {
+function createService(
+  embedding: number[] = [1, 0, 0],
+  results: { vector?: unknown[]; keyword?: unknown[] } = {},
+) {
   const embed = vi.fn().mockResolvedValue(embedding);
   const indexEmbedding = vi.fn().mockResolvedValue(undefined);
-  const searchByVector = vi.fn().mockResolvedValue([]);
-  const searchByKeyword = vi.fn().mockResolvedValue([]);
+  const searchByVector = vi.fn().mockResolvedValue(results.vector ?? []);
+  const searchByKeyword = vi.fn().mockResolvedValue(results.keyword ?? []);
 
   const service = new RetrievalService(
     { embed, embedBatch: vi.fn().mockResolvedValue([embedding]) },
@@ -170,6 +173,54 @@ describe('RetrievalService', () => {
       }),
     ).rejects.toThrowError(/acl group/i);
     expect(searchByKeyword).not.toHaveBeenCalled();
+  });
+
+  it('embeds once and fuses vector and keyword results', async () => {
+    const vector = [
+      {
+        chunkId: 'a',
+        documentId: 'doc-a',
+        documentTitle: 'A',
+        content: 'a',
+        similarity: 0.9,
+      },
+      {
+        chunkId: 'b',
+        documentId: 'doc-b',
+        documentTitle: 'B',
+        content: 'b',
+        similarity: 0.8,
+      },
+    ];
+    const keyword = [
+      { chunkId: 'b', documentId: 'doc-b', documentTitle: 'B', content: 'b', score: 3 },
+      { chunkId: 'c', documentId: 'doc-c', documentTitle: 'C', content: 'c', score: 2 },
+    ];
+    const scope = {
+      aclGroupIds: ['00000000-0000-4000-8000-000000000003'],
+      maxClassification: 1,
+    };
+    const { service, embed, searchByVector, searchByKeyword } = createService([1, 0, 0], {
+      vector,
+      keyword,
+    });
+
+    const fused = await service.hybridSearch('annual', 'kb-1', 5, scope);
+
+    expect(embed).toHaveBeenCalledTimes(1);
+    expect(searchByVector).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 50, minSimilarity: 0.15, scope }),
+    );
+    expect(searchByKeyword).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 50, minScore: 0.3, scope }),
+    );
+    expect(fused.map((result) => result.chunkId)).toEqual(['b', 'a', 'c']);
+    expect(fused[0]).toMatchObject({
+      chunkId: 'b',
+      vectorSimilarity: 0.8,
+      keywordScore: 3,
+    });
+    expect(fused[2]?.vectorSimilarity).toBeUndefined();
   });
 
   it('rejects an empty keyword query', async () => {
