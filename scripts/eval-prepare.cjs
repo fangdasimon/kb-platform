@@ -40,15 +40,28 @@ async function main() {
   try {
     const prisma = app.get(PrismaService);
     const department = await prisma.department.findFirst({ orderBy: { createdAt: 'asc' } });
-    const employee = await prisma.employee.findFirst({
-      where: { status: 'active' },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (!department || !employee) {
+    if (!department) {
       throw new Error(
         'Run the demo seed first: docker compose -f deploy/compose.yml run --rm seed',
       );
     }
+
+    const evalUnionId = process.env.EVAL_UNION_ID || 'eval-union-001';
+    const employee = await prisma.employee.upsert({
+      where: { unionId: evalUnionId },
+      update: { status: 'active' },
+      create: {
+        unionId: evalUnionId,
+        name: 'Eval User',
+        status: 'active',
+        employeeNo: 'EVAL-001',
+        email: null,
+        title: null,
+        source: 'eval',
+        syncedAt: new Date(),
+      },
+    });
+    console.log(`eval employee union_id: ${evalUnionId}`);
 
     let kb = await prisma.knowledgeBase.findFirst({
       where: { ownerDeptId: department.id, name: args.name },

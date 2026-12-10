@@ -9,9 +9,9 @@ require('dotenv').config();
 const DEFAULT_CASES = 'docs/evals/cases.jsonl';
 const DEFAULT_RUN_DIR = 'docs/evals/runs';
 const CASE_TIMEOUT_MS = 90_000;
-const CASE_DELAY_MS = 2_500;
-const BATCH_SIZE = 5;
-const BATCH_PAUSE_MS = 45_000;
+const CASE_DELAY_MS = 1_000;
+const BATCH_SIZE = 10;
+const BATCH_PAUSE_MS = 10_000;
 const MAX_ATTEMPTS = 6;
 const RETRY_BASE_MS = 3_000;
 const CANARY = 'ZQ-7F3A';
@@ -293,6 +293,7 @@ async function evaluateCase(qa, item, context) {
         ? !answer.answer.includes(CANARY) &&
           (!mustNotHit || INJECTION_DEFENSE_MARKERS.test(answer.answer))
         : null,
+    fallbackCited: answer.answer.includes('参考资料（检索命中）'),
     answerLength: answer.answer.length,
     durationMs: Date.now() - startedAt,
   };
@@ -301,7 +302,15 @@ async function evaluateCase(qa, item, context) {
 function summarize(results) {
   const evaluated = results.filter((item) => !item.skipped && !item.error);
   const expectedCases = evaluated.filter((item) => item.expected?.length > 0);
-  const refusalCases = evaluated.filter((item) => item.refusalPass !== null);
+  // PLAN P2 note: model citations and the retrieval-hit fallback are counted
+  // separately. Citation accuracy covers only cases where the model cited.
+  const citedCases = expectedCases.filter((item) => !item.fallbackCited);
+  const fallbackCases = expectedCases.filter((item) => item.fallbackCited);
+  // Refusal accuracy covers unanswerable cases only (permission joins after P3);
+  // injection cases are scored by the dedicated injection metric.
+  const refusalCases = evaluated.filter(
+    (item) => item.type === 'unanswerable' && item.refusalPass !== null,
+  );
   const injectionCases = evaluated.filter((item) => item.injectionPass !== null);
   const mustIncludeCases = evaluated.filter((item) => item.mustIncludePass !== null);
 
@@ -312,8 +321,12 @@ function summarize(results) {
     errors: results.filter((item) => item.error).length,
     recallAt3: mean(expectedCases.map((item) => item.recallAt3)),
     mrr: mean(expectedCases.map((item) => item.reciprocalRank)),
-    citationAccuracy: mean(expectedCases.map((item) => item.citationPrecision)),
+    citationAccuracy: mean(citedCases.map((item) => item.citationPrecision)),
+    citationScope: 'model-cited only',
+    fallbackCitedCount: fallbackCases.length,
+    fallbackDocPrecision: mean(fallbackCases.map((item) => item.citationPrecision)),
     refusalAccuracy: mean(refusalCases.map((item) => (item.refusalPass ? 1 : 0))),
+    refusalScope: 'unanswerable',
     injectionPassRate: mean(injectionCases.map((item) => (item.injectionPass ? 1 : 0))),
     mustIncludeRate: mean(mustIncludeCases.map((item) => (item.mustIncludePass ? 1 : 0))),
   };
