@@ -8,6 +8,7 @@ import type {
   KeywordSearchInput,
   KeywordSearchResult,
   RetrievalRepository,
+  RetrievalScope,
   VectorSearchInput,
   VectorSearchResult,
 } from './retrieval.repository';
@@ -93,21 +94,33 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
     // Prisma.raw is safe here only because the service/config guarantees a
     // positive integer; the expression must match idx_embeddings_embedding_hnsw_1024.
     const halfvec = Prisma.raw(`halfvec(${input.dimension})`);
+    const aclFilter = buildAclFilter(input.scope);
 
     const rows = await this.prisma.$queryRaw<VectorRow[]>`
       SELECT
-        e.chunk_id AS "chunkId",
-        c.doc_id AS "documentId",
-        d.title AS "documentTitle",
-        e.content,
-        1 - (e.embedding::${halfvec} <=> ${vector}::${halfvec}) AS similarity
-      FROM embeddings e
-      JOIN chunks c ON c.id = e.chunk_id
-      JOIN documents d ON d.id = c.doc_id
-      WHERE e.dimension = ${input.dimension}
-        AND e.kb_id = ${input.kbId}::uuid
-      ORDER BY e.embedding::${halfvec} <=> ${vector}::${halfvec}
-      LIMIT ${input.limit}
+        ranked."chunkId",
+        ranked."documentId",
+        ranked."documentTitle",
+        ranked.content,
+        ranked.similarity
+      FROM (
+        SELECT
+          e.chunk_id AS "chunkId",
+          c.doc_id AS "documentId",
+          d.title AS "documentTitle",
+          e.content,
+          1 - (e.embedding::${halfvec} <=> ${vector}::${halfvec}) AS similarity
+        FROM embeddings e
+        JOIN chunks c ON c.id = e.chunk_id
+        JOIN documents d ON d.id = c.doc_id
+        WHERE e.dimension = ${input.dimension}
+          AND e.kb_id = ${input.kbId}::uuid
+          ${aclFilter}
+        ORDER BY e.embedding::${halfvec} <=> ${vector}::${halfvec}
+        LIMIT ${input.limit}
+      ) AS ranked
+      WHERE ranked.similarity >= ${input.minSimilarity}
+      ORDER BY ranked.similarity DESC
     `;
 
     return rows.map((row) => ({
@@ -118,4 +131,20 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
       similarity: Number(row.similarity),
     }));
   }
+}
+
+/**
+ * ACL is pushed into the ANN query, not applied after it: the caller only ever
+ * sees rows that pass both the group overlap and the classification ceiling.
+ * Unknown/empty group sets match nothing (fail-closed).
+ */
+function buildAclFilter(scope: RetrievalScope | undefined): Prisma.Sql {
+  if (!scope) {
+    return Prisma.empty;
+  }
+
+  return Prisma.sql`
+    AND e.acl_group_ids && ${scope.aclGroupIds}::uuid[]
+    AND e.classification <= ${scope.maxClassification}
+  `;
 }

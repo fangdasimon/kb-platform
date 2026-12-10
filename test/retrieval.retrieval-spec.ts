@@ -22,6 +22,12 @@ function fakeEmbedding(text: string): number[] {
     vector[1] = 1;
   } else if (text.includes('third')) {
     vector[2] = 1;
+  } else if (text.includes('alpha')) {
+    vector[4] = 1;
+  } else if (text.includes('beta')) {
+    vector[5] = 1;
+  } else if (text.includes('orthogonal')) {
+    vector[100] = 1;
   } else {
     vector[3] = 1;
   }
@@ -42,6 +48,12 @@ describe('Minimal retrieval', () => {
   let chineseChunkId: string;
   let highRelevanceChunkId: string;
   let otherChineseChunkId: string;
+  let aclGroupA: string;
+  let aclGroupB: string;
+  let aclDocumentAId: string;
+  let aclDocumentBId: string;
+  let aclChunkAId: string;
+  let aclChunkBId: string;
   const chunkIds: string[] = [];
 
   beforeAll(async () => {
@@ -242,9 +254,70 @@ describe('Minimal retrieval', () => {
       aclGroupIds: [],
       classification: 1,
     });
+
+    aclGroupA = randomUUID();
+    aclGroupB = randomUUID();
+    aclDocumentAId = randomUUID();
+    aclDocumentBId = randomUUID();
+    aclChunkAId = randomUUID();
+    aclChunkBId = randomUUID();
+
+    await prisma.document.create({
+      data: {
+        id: aclDocumentAId,
+        kbId,
+        title: 'ACL alpha document',
+        sourceUri: 'test/t023-alpha',
+        classification: 2,
+        aclGroupIds: [aclGroupA],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
+    await prisma.document.create({
+      data: {
+        id: aclDocumentBId,
+        kbId,
+        title: 'ACL beta document',
+        sourceUri: 'test/t023-beta',
+        classification: 1,
+        aclGroupIds: [aclGroupB],
+        derivedFrom: [],
+        status: 'completed',
+      },
+    });
+
+    for (const [chunkId, documentId, content, aclGroupIds, classification] of [
+      [aclChunkAId, aclDocumentAId, 'alpha confidential policy', [aclGroupA], 2],
+      [aclChunkBId, aclDocumentBId, 'beta policy', [aclGroupB], 1],
+    ] as const) {
+      await prisma.chunk.create({
+        data: {
+          id: chunkId,
+          docId: documentId,
+          kbId,
+          chunkIndex: 0,
+          content,
+          aclGroupIds: [...aclGroupIds],
+          classification,
+        },
+      });
+      await service.indexChunk({
+        chunkId,
+        kbId,
+        content,
+        aclGroupIds: [...aclGroupIds],
+        classification,
+      });
+    }
   });
 
   afterAll(async () => {
+    if (aclDocumentAId || aclDocumentBId) {
+      await prisma.document
+        .deleteMany({ where: { id: { in: [aclDocumentAId, aclDocumentBId] } } })
+        .catch(() => undefined);
+    }
     if (otherDocumentId) {
       await prisma.document.delete({ where: { id: otherDocumentId } }).catch(() => undefined);
     }
@@ -291,18 +364,58 @@ describe('Minimal retrieval', () => {
     expect(otherKbResults.map((result) => result.chunkId)).toEqual([otherChunkId]);
   });
 
-  it('returns the top three chunks for a query in the requested KB only', async () => {
+  it('returns only chunks above the similarity threshold in the requested KB', async () => {
     const results = await service.search('first', kbId, 3);
 
-    expect(results).toHaveLength(3);
+    // The other two chunks are orthogonal to the query (similarity 0), so the
+    // 0.15 threshold drops them instead of padding the list to topK.
+    expect(results).toHaveLength(1);
     expect(results[0]?.chunkId).toBe(chunkIds[0]);
     expect(results[0]?.documentId).toBe(documentId);
     expect(results[0]?.documentTitle).toBe('T-009 document');
     expect(results[0]?.similarity).toBeGreaterThan(0.99);
-    expect(results.map((result) => result.chunkId)).toEqual(expect.arrayContaining(chunkIds));
     expect(results.map((result) => result.chunkId)).not.toContain(otherChunkId);
 
     const otherResults = await service.search('first', otherKbId, 3);
     expect(otherResults[0]?.chunkId).toBe(otherChunkId);
+  });
+
+  it('pushes ACL groups and classification into vector search', async () => {
+    const allowed = await service.search('alpha', kbId, 10, {
+      aclGroupIds: [aclGroupA],
+      maxClassification: 2,
+    });
+    expect(allowed.map((result) => result.chunkId)).toEqual([aclChunkAId]);
+
+    const wrongGroup = await service.search('alpha', kbId, 10, {
+      aclGroupIds: [aclGroupB],
+      maxClassification: 2,
+    });
+    expect(wrongGroup).toEqual([]);
+
+    const lowClearance = await service.search('alpha', kbId, 10, {
+      aclGroupIds: [aclGroupA],
+      maxClassification: 1,
+    });
+    expect(lowClearance).toEqual([]);
+
+    const noGroups = await service.search('alpha', kbId, 10, {
+      aclGroupIds: [],
+      maxClassification: 2,
+    });
+    expect(noGroups).toEqual([]);
+
+    const beta = await service.search('beta', kbId, 10, {
+      aclGroupIds: [aclGroupB],
+      maxClassification: 1,
+    });
+    expect(beta.map((result) => result.chunkId)).toEqual([aclChunkBId]);
+    expect(beta[0]?.documentId).toBe(aclDocumentBId);
+  });
+
+  it('drops vector results below the similarity threshold', async () => {
+    const results = await service.search('orthogonal', kbId, 10);
+
+    expect(results).toEqual([]);
   });
 });
