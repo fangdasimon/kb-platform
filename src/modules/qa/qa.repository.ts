@@ -11,6 +11,8 @@ export interface ConversationMessage {
 
 export interface QaReference {
   chunkId: string;
+  /** All hit chunks merged into the cited context; absent on pre-T-029 rows. */
+  chunkIds?: string[];
   documentId: string;
   title: string;
   /** Ranking score at answer time (rerank score when available, otherwise RRF), not cosine similarity. */

@@ -6,6 +6,8 @@ export const QA_PROMPT = {
 } as const;
 
 export interface QaContext {
+  /** Model-facing alias assigned by the context bundle (`c1`..`cN`). */
+  alias: string;
   title: string;
   content: string;
 }
@@ -24,7 +26,7 @@ const SYSTEM_PROMPT = `你是企业制度问答助手。只依据 <context> 中�
 
 export function buildQaMessages(question: string, contexts: QaContext[]): ChatMessage[] {
   const context = contexts
-    .map((item, index) => `[c${index + 1}] 文档：${item.title}\n${item.content}`)
+    .map((item) => `[${item.alias}] 文档：${item.title}\n${item.content}`)
     .join('\n\n');
 
   return [

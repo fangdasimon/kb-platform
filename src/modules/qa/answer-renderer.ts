@@ -1,3 +1,4 @@
+import { type ContextItem, resolveContextAlias } from '../context/context-bundle';
 import type { QaReference } from './qa.repository';
 
 export interface QaAnswer {
@@ -5,39 +6,29 @@ export interface QaAnswer {
   references: QaReference[];
 }
 
-/** Minimal source shape the renderer needs; ranking score is persisted as-is. */
-export interface AnswerSource {
-  chunkId: string;
-  documentId: string;
-  documentTitle: string;
-  content: string;
-  similarity: number;
-}
-
 /**
  * Turns model citation aliases into user-facing `[n]` markers and collects the
- * matching chunk references. Unknown or malformed aliases are removed
- * fail-closed: a model must never be able to cite a chunk outside the retrieved
- * context. If the model produced no valid citation at all, the retrieved chunks
- * are appended as an explicitly labelled fallback so the answer still has a
- * traceable source list.
+ * matching chunk references. Aliases resolve only against the context bundle
+ * that was actually sent to the model; unknown or malformed aliases are removed
+ * fail-closed. If no valid citation remains, all context items are appended as
+ * an explicitly labelled fallback so the answer still has a traceable source
+ * list.
  */
-export function renderAnswer(raw: string, results: AnswerSource[]): QaAnswer {
+export function renderAnswer(raw: string, items: readonly ContextItem[]): QaAnswer {
   const references: QaReference[] = [];
-  const displayIndexes = new Map<number, number>();
+  const displayIndexes = new Map<string, number>();
 
-  let answer = raw.replace(/<ref\s+id="c(\d+)"\s*\/>/g, (_match, alias: string) => {
-    const index = Number(alias) - 1;
-    const result = results[index];
-    if (!result) {
+  let answer = raw.replace(/<ref\s+id="([^"]*)"\s*\/>/g, (_match, alias: string) => {
+    const item = resolveContextAlias(items, alias);
+    if (!item) {
       return '';
     }
 
-    let displayIndex = displayIndexes.get(index);
+    let displayIndex = displayIndexes.get(alias);
     if (displayIndex === undefined) {
       displayIndex = references.length + 1;
-      displayIndexes.set(index, displayIndex);
-      references.push(toReference(result));
+      displayIndexes.set(alias, displayIndex);
+      references.push(toReference(item));
     }
 
     return `[${displayIndex}]`;
@@ -51,7 +42,7 @@ export function renderAnswer(raw: string, results: AnswerSource[]): QaAnswer {
 
   const cited = references.length > 0;
   if (!cited && answer.length > 0 && !answer.includes('制度中没有规定')) {
-    references.push(...results.map(toReference));
+    references.push(...items.map(toReference));
   }
 
   if (references.length > 0) {
@@ -63,11 +54,12 @@ export function renderAnswer(raw: string, results: AnswerSource[]): QaAnswer {
   return { answer, references };
 }
 
-function toReference(result: AnswerSource): QaReference {
+function toReference(item: ContextItem): QaReference {
   return {
-    chunkId: result.chunkId,
-    documentId: result.documentId,
-    title: result.documentTitle,
-    similarity: result.similarity,
+    chunkId: item.chunkId,
+    chunkIds: item.chunkIds,
+    documentId: item.documentId,
+    title: item.documentTitle,
+    similarity: item.similarity,
   };
 }

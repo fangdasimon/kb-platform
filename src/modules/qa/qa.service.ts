@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
+import { buildContextItems } from '../context/context-bundle';
 import { QueryService } from '../query/query.service';
 import { type QueryIntent, RETRIEVAL_INTENTS } from '../query/query.types';
 import { ContextService } from '../retrieval/context.service';
@@ -105,20 +106,13 @@ export class QaService {
         const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates);
         const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
         const contexts = await this.context.expand(selected);
-        // A merged context cites its first hit chunk; T-029 carries the full
-        // chunkIds into the alias mapping.
-        const sources = contexts.map((context) => ({
-          chunkId: context.chunkId,
-          documentId: context.documentId,
-          documentTitle: context.documentTitle,
-          content: context.content,
-          similarity: context.similarity,
-        }));
+        const items = buildContextItems(contexts);
         const messages = buildQaMessages(
           question,
-          sources.map((result) => ({
-            title: result.documentTitle,
-            content: result.content,
+          items.map((item) => ({
+            alias: item.alias,
+            title: item.documentTitle,
+            content: item.content,
           })),
         );
 
@@ -128,7 +122,7 @@ export class QaService {
           await onToken(token);
         }
 
-        rendered = renderAnswer(raw, sources);
+        rendered = renderAnswer(raw, items);
         if (rendered.answer.length === 0) {
           throw new Error('chat returned an empty answer');
         }
