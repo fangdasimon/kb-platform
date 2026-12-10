@@ -22,7 +22,7 @@ describe('buildOrgDirectory', () => {
     expect(deptGroups).toHaveLength(snapshot.departments.length);
     expect(subtreeGroups).toHaveLength(snapshot.departments.length);
     expect(userGroups).toHaveLength(snapshot.employees.length);
-    expect(manualGroups).toHaveLength(2);
+    expect(manualGroups).toHaveLength(3);
   });
 
   it('uses the HRBP group clearance to model the SPEC 3.3 example', async () => {

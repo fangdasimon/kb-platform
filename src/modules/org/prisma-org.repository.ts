@@ -26,6 +26,7 @@ export class PrismaOrgRepository implements OrgSyncRepository {
         await this.retireMissingEmployees(tx, directory, syncedAt);
         const groupIds = await this.upsertGroups(tx, directory, departmentIds, employeeIds);
         await this.replaceGroupMembers(tx, directory, groupIds, departmentIds, employeeIds);
+        await this.pruneLeftEmployeeMemberships(tx, directory);
 
         return {
           source: directory.source,
@@ -206,6 +207,25 @@ export class PrismaOrgRepository implements OrgSyncRepository {
       data: { status: 'left', syncedAt },
     });
     await tx.employeeDepartment.deleteMany({ where: { employeeId: { in: staleIds } } });
+  }
+
+  /**
+   * Manual-group rows survive a transfer/leaver unless the fixture re-lists the
+   * group; delete employee subjects for every left employee of this source so
+   * a stale membership cannot outlive the employee's active status.
+   */
+  private async pruneLeftEmployeeMemberships(
+    tx: Prisma.TransactionClient,
+    directory: OrgDirectory,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      DELETE FROM acl_group_members m
+      USING employees e
+      WHERE m.subject_type = 'employee'
+        AND m.subject_id = e.id
+        AND e.source = ${directory.source}
+        AND e.status = 'left'
+    `;
   }
 
   private async upsertGroups(

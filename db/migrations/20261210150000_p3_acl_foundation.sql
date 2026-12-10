@@ -9,6 +9,13 @@ ALTER TABLE acl_groups DROP CONSTRAINT IF EXISTS ck_acl_groups_classification;
 ALTER TABLE acl_groups
     ADD CONSTRAINT ck_acl_groups_classification CHECK (classification BETWEEN 0 AND 2);
 
+-- A personal group must never grant clearance; clearance comes from dept or
+-- manual groups. Enforce the invariant in the database, not only in the mapper.
+ALTER TABLE acl_groups DROP CONSTRAINT IF EXISTS ck_acl_groups_user_classification;
+ALTER TABLE acl_groups
+    ADD CONSTRAINT ck_acl_groups_user_classification
+    CHECK (type <> 'user' OR classification = 0);
+
 ALTER TABLE knowledge_bases
     ADD COLUMN IF NOT EXISTS acl_group_ids uuid[] NOT NULL DEFAULT '{}';
 
@@ -75,5 +82,6 @@ WHERE e.kb_id = kb_group.kb_id
 ALTER TABLE audit_logs DROP COLUMN IF EXISTS reason;
 DROP INDEX IF EXISTS idx_knowledge_bases_acl_group_ids;
 ALTER TABLE knowledge_bases DROP COLUMN IF EXISTS acl_group_ids;
+ALTER TABLE acl_groups DROP CONSTRAINT IF EXISTS ck_acl_groups_user_classification;
 ALTER TABLE acl_groups DROP CONSTRAINT IF EXISTS ck_acl_groups_classification;
 ALTER TABLE acl_groups DROP COLUMN IF EXISTS classification;

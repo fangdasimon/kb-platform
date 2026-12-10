@@ -399,6 +399,12 @@
       "departmentCodes": ["product"]
     },
     {
+      "name": "项目 B 组",
+      "classification": 1,
+      "employeeUnionIds": ["mock-019", "mock-020"],
+      "departmentCodes": []
+    },
+    {
       "name": "HRBP 组",
       "classification": 2,
       "employeeUnionIds": ["mock-029", "mock-031"],

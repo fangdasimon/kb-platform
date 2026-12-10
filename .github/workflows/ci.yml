@@ -102,11 +102,16 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select extname from pg_extension where extname in ('vector', 'pg_search') order by 1" | grep -qx vector
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select extname from pg_extension where extname in ('vector', 'pg_search') order by 1" | grep -qx pg_search
-          test "$(psql "$DATABASE_URL" -tAc 'select count(*) from schema_migrations')" = "4"
+          test "$(psql "$DATABASE_URL" -tAc 'select count(*) from schema_migrations')" = "5"
           psql "$DATABASE_URL" -tAc "select pg_get_constraintdef(oid) from pg_constraint where conname = 'conversations_channel_check'" | grep -q "'web'"
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from information_schema.columns where table_name = 'documents' and column_name in ('content_md5', 'size_bytes', 'page_count', 'progress', 'error_code', 'error_message')")" = "6"
+          test "$(psql "$DATABASE_URL" -tAc "select count(*) from information_schema.columns where (table_name = 'acl_groups' and column_name = 'classification') or (table_name = 'knowledge_bases' and column_name = 'acl_group_ids') or (table_name = 'audit_logs' and column_name = 'reason')")" = "3"
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname = 'uq_documents_kb_md5'")" = "1"
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname in ('idx_documents_acl_group_ids', 'idx_chunks_acl_group_ids', 'idx_embeddings_acl_group_ids', 'idx_embeddings_bm25', 'idx_embeddings_embedding_hnsw_1024')")" = "5"
+          test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname = 'idx_knowledge_bases_acl_group_ids'")" = "1"
+
+      - name: Organisation sync integration
+        run: pnpm test:org
 
       - name: Retrieval integration
         run: pnpm test:retrieval

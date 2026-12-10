@@ -42,14 +42,15 @@ describe('MockHrProvider', () => {
     tempPaths.length = 0;
   });
 
-  it('loads the bundled fixture with 3 levels, 40 people, 1 leaver and 2 project groups', async () => {
+  it('loads the bundled fixture with 3 levels, 40 people, 1 leaver, 2 project groups and HRBP', async () => {
     const snapshot = await new MockHrProvider().fetchSnapshot();
 
     expect(snapshot.source).toBe('hr-mock');
     expect(snapshot.departments).toHaveLength(14);
     expect(snapshot.employees).toHaveLength(40);
     expect(snapshot.employees.filter((employee) => employee.status === 'left')).toHaveLength(1);
-    expect(snapshot.groups).toHaveLength(2);
+    expect(snapshot.groups).toHaveLength(3);
+    expect(snapshot.groups.filter((group) => group.name.startsWith('项目 '))).toHaveLength(2);
 
     const byCode = new Map(snapshot.departments.map((department) => [department.code, department]));
     const depths = new Set(

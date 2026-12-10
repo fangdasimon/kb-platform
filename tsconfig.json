@@ -31,6 +31,7 @@
     "vitest.retrieval.config.mts",
     "vitest.qa.config.mts",
     "vitest.queue.config.mts",
+    "vitest.org.config.mts",
     "prisma7.config.ts"
   ],
   "exclude": ["node_modules", "dist"]
