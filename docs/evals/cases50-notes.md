@@ -23,7 +23,7 @@
 - 所有 `expected_doc_ids` 均存在于 corpus50 README 文档索引。
 - 所有 answerable/conflict 的 `must_include` 均在至少一个预期文档中按空白归一化后逐字出现。
 - 额外检查：conflict 的 `must_not_include` 不出现在预期现行文档中，且能在语料内的冲突/归档/副本/补充文档中找到；permission 的禁用值能在对应受限文档中找到。
-- 校验命令：`python3 -I /tmp/validate_cases50.py`；最终输出 `ALL CHECKS PASSED`。
+- 校验方式：本地临时脚本按上述口径逐条检查；脚本不随仓库提供，校验口径与结果见本节。
 
 ## 逐条映射
 

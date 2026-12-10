@@ -22,7 +22,7 @@ function candidate(chunkId: string, rrfScore: number, rerankScore: number): Rera
 
 function createService(
   embeddings: Map<string, number[]> | Error,
-  headers: Map<string, string> = new Map(),
+  headers: Map<string, string> | Error = new Map(),
 ): {
   service: MmrService;
   findEmbeddings: ReturnType<typeof vi.fn>;
@@ -31,7 +31,9 @@ function createService(
   const findEmbeddings = vi.fn(() =>
     embeddings instanceof Error ? Promise.reject(embeddings) : Promise.resolve(embeddings),
   );
-  const findDocumentHeaders = vi.fn(() => Promise.resolve(headers));
+  const findDocumentHeaders = vi.fn(() =>
+    headers instanceof Error ? Promise.reject(headers) : Promise.resolve(headers),
+  );
   const repository = { findEmbeddings, findDocumentHeaders } as unknown as RetrievalRepository;
 
   return { service: new MmrService(repository, config), findEmbeddings, findDocumentHeaders };
@@ -128,5 +130,22 @@ describe('MmrService', () => {
 
     expect(findDocumentHeaders).toHaveBeenCalledWith(['doc-archived', 'doc-current']);
     expect(selected.map((result) => result.chunkId)).toEqual(['current', 'archived']);
+  });
+
+  it('falls back to relevance when document status cannot be loaded', async () => {
+    const { service } = createService(
+      new Map([
+        ['a', [1, 0, 0]],
+        ['b', [0, 1, 0]],
+      ]),
+      new Error('db down'),
+    );
+
+    const selected = await service.select([candidate('a', 0.02, 0.9), candidate('b', 0.01, 0.8)], {
+      topN: 2,
+      lambda: 1,
+    });
+
+    expect(selected.map((result) => result.chunkId)).toEqual(['a', 'b']);
   });
 });

@@ -81,6 +81,7 @@ docs/evals/
 ## 基线
 
 - `runs/2026-12-10-corpus50.json`：corpus50 主评测基线（本平台完整问答；50 篇语料 + 50 题）。
+- `runs/2026-12-10-corpus50-refusal-strict.json`：8 条不可回答题的严格拒答复测（8/8）。
 - `runs/2026-12-10-corpus50-weknora-retrieval.json`：本机 WeKnora v0.9.1 检索-only 基线（同一语料）。
 - `runs/2026-12-10-corpus50-weknora-answers.json`：本机 WeKnora v0.9.1 答案/引用基线（同一语料）。
 - `runs/2026-12-10-corpus50-compare.md`：双方对比、差距与结论。
