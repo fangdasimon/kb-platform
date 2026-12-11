@@ -104,23 +104,23 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 5. 非功能需求",
-      "contentLength": 346,
-      "contentDigest": "de6d0cfc70b78a967a940c954d8a0229d1f3957e2287b0dba1c653c34268f95e",
+      "contentLength": 355,
+      "contentDigest": "34a3202f3fadf3f0e5004a0cff2765b82f01a930c6f5e495e618930d366ac370",
       "children": [
         {
-          "contentLength": 346,
-          "contentDigest": "de6d0cfc70b78a967a940c954d8a0229d1f3957e2287b0dba1c653c34268f95e"
+          "contentLength": 355,
+          "contentDigest": "34a3202f3fadf3f0e5004a0cff2765b82f01a930c6f5e495e618930d366ac370"
         }
       ]
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 6. 数据与合规",
-      "contentLength": 1000,
-      "contentDigest": "2ee4fb33f162376de34412100d54347525d1c1511eb86a6834db323ed8059977",
+      "contentLength": 1010,
+      "contentDigest": "982ab498cfbbe614c9358cfa60050b7b969aa76f57475061287ac07ade64b353",
       "children": [
         {
-          "contentLength": 269,
-          "contentDigest": "a6a553b7f07cf7b88e75343e1eeed78136917415d5f8608db6061f2f7b3a7575"
+          "contentLength": 279,
+          "contentDigest": "f9cbeb42102d106ac064359d0fb1e8f4d5d2c52ea20b85728bbb06c26d482e69"
         },
         {
           "contentLength": 241,
@@ -281,28 +281,28 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 12. 待确认（需要你拍板）",
-      "contentLength": 1378,
-      "contentDigest": "ba0db8bf0238771acac9ef0f54770088aef0c284efc3d95dde9e87d4bf5bf525",
+      "contentLength": 1391,
+      "contentDigest": "ace24c9cabd0f174abf72cd97f9e7cdd85a997d65f762ae47b08541fda00b6f8",
       "children": [
         {
           "contentLength": 361,
           "contentDigest": "9203b42ad7a50b4ea90904c76bb9cd1b1316f1afd9129f277d845db2de5a6d40"
         },
         {
-          "contentLength": 378,
-          "contentDigest": "599680e21e0bc08884c294e7dcecbaf6e8b180a9f048bc7eb55043cb8ea3a3aa"
+          "contentLength": 325,
+          "contentDigest": "629ddc4f48a046ac12cacfd8be3eb336a9661c0f2d4e0db4d2800b2e60301e80"
         },
         {
-          "contentLength": 374,
-          "contentDigest": "d9bc30806503f6341dd88714734254559158b07e3808713b6c2489b71524f600"
+          "contentLength": 363,
+          "contentDigest": "9f2811a672080a96f76042333b0d0aeb91537f919f2f3cf40d275173c27c253c"
         },
         {
-          "contentLength": 308,
-          "contentDigest": "55aed1e96389e379a089ca08eb32fb07f5137ca3b4ef47ae05724dd204ef9c56"
+          "contentLength": 236,
+          "contentDigest": "b4a2ad70e02063ef7d91e628b92cca1fcba87dca98d372037f35bdef1ff6afee"
         },
         {
-          "contentLength": 153,
-          "contentDigest": "e83c2be3cb41ee3475b5aba6cab585d4b181265e4dd44855a9afd33e37a493a6"
+          "contentLength": 337,
+          "contentDigest": "b48d2703e3590ec33e68129de181967b87ef726efaea1cafbe24c98970ea1875"
         }
       ]
     }

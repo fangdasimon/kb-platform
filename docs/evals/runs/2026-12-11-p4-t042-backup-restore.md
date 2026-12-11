@@ -47,3 +47,18 @@ mismatches: 0
   `docker compose -f deploy/compose.yml exec postgres dropdb -U postgres kb_restore_t042`。
 - 演练只覆盖 PostgreSQL；MinIO 对象备份仍按 RUNBOOK §6 的 `mc mirror` 执行，未在本次演练范围内。
 - 首次演练失败原因与修复：`createdb` 默认继承 `template1`，其中已有 ParadeDB 扩展与 `paradedb` schema，dump 的 `CREATE SCHEMA paradedb` 冲突导致 `pg_restore` 提前退出（EPIPE）；改为 `createdb -T template0` 后通过。
+
+## T-044 索引迁移后复测（2026-12-11）
+
+新增 retention 索引迁移（`Applied: 6`）后重新演练：
+
+```text
+dump:     backups/kb-20261211T141815Z.dump (7,467,879 bytes, sha256 f7ee70d6…)
+target:   kb_restore_p4final
+restoreMs: 2068
+migrationsPending: 0
+mismatches: 0
+```
+
+13/13 表行数一致：documents 221、chunks 2936、embeddings 1512、conversations 137、messages 1860、audit_logs 21907、schema_migrations 6 等。
+恢复库保留本地供抽查；确认后可 `dropdb kb_restore_p4final`。

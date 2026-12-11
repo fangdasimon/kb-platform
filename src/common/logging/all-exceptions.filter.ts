@@ -1,5 +1,6 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 
+import { pathWithoutQuery } from '../http/request-path';
 import type { ErrorReporter } from './error-reporter';
 import type { RequestLogger } from './pino-logger';
 import { currentRequestContext } from './request-context';
@@ -34,7 +35,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const context = currentRequestContext();
     const status = exception instanceof HttpException ? exception.getStatus() : 500;
     const { code, message, extra } = describeException(exception);
-    const path = requestPath(request);
+    const path = pathWithoutQuery(request);
 
     const fields: Record<string, unknown> = {
       event: 'http_request_failed',
@@ -163,11 +164,6 @@ function normalizeCode(value: string): string {
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-}
-
-function requestPath(request: RequestLike): string {
-  const raw = request.originalUrl ?? request.url ?? '/';
-  return (raw.split('?')[0] ?? '/').slice(0, 300);
 }
 
 function serializeError(error: unknown): Record<string, unknown> | undefined {

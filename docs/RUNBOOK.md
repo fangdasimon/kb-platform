@@ -217,7 +217,7 @@ UC-5 演练（离职）：
 - 黄金信号：`kb_http_requests_total`（流量/错误，按 `status_class`）、`kb_http_request_duration_seconds`（P50/P95/P99）、`kb_http_requests_in_flight` 与 `kb_nodejs_eventloop_lag_seconds`（饱和）。
 - 业务指标：`kb_qa_retrieval_total{result}`（检索命中率）、`kb_qa_answers_total{outcome}`（无答案/权限拒绝/非检索/离职分布）、`kb_qa_first_token_seconds`（首字延迟）、`kb_qa_stage_duration_seconds{stage}`（search/rerank/context/generation 分段耗时）、`kb_ingest_documents_total{status}`（入库结果）。
 - 本地看板：`docker compose -f deploy/compose.yml --profile obs up -d`；Prometheus http://127.0.0.1:9090，Grafana http://127.0.0.1:3001（本地匿名 Admin；生产按 §2 密钥规则关闭匿名）。看板 “企业知识助手 / KB Platform” 预置 4 黄金信号 + 业务指标。
-- 暴露面：`/metrics` 无鉴权，compose 只绑定 `127.0.0.1`，仅限本机/内网；生产不要把 3000/9464 暴露公网。Grafana 匿名仅本地便利，生产设 `GF_AUTH_ANONYMOUS_ENABLED=false` 并设置管理员密码。
+- 暴露面：`/metrics` 无鉴权，compose 只绑定 `127.0.0.1`，仅限本机/内网；生产不要把 3000/9464 暴露公网。Grafana 匿名仅本地便利，生产设 `GRAFANA_ANONYMOUS_ENABLED=false` 并设置管理员密码。
 
 ### 2.6 超时/重试/限流/熔断（T-041）
 
@@ -354,7 +354,7 @@ pnpm restore:db --dump backups/kb-<stamp>.dump --target kb_restore_<stamp> --rec
 
 1. 新建空库：`createdb -T template0 <new_db>`（ParadeDB 的 template1 自带扩展/schema，直接用会与 dump 冲突）。
 2. `pg_restore -d <new_db> --no-owner --no-privileges --exit-on-error <dump>`。
-3. `pnpm migrate:status`，确认 `Pending: 0`。
+3. `DATABASE_URL=<target-db-url> pnpm migrate:status`，确认 `Pending: 0`（不要查源库）。
 4. 校验**恢复库**行数（不是源库）：`knowledge_bases` / `documents` / `chunks` / `embeddings` / `conversations` / `messages` / `employees` / `audit_logs` 等。
 5. 起一个临时 api 指向新库，跑冒烟 + `pnpm eval`。
 6. 切流量；旧库保留 48 小时再删。演练库确认后可删：`docker compose -f deploy/compose.yml exec postgres dropdb -U postgres <new_db>`。
@@ -382,7 +382,7 @@ pnpm restore:db --dump backups/kb-<stamp>.dump --target kb_restore_<stamp> --rec
 - 规则文件：`deploy/observability/alerts.yml`（6 条：实例掉线、5xx、首字慢、模型熔断、无答案激增、入口限流），Prometheus 通过 `rule_files` 加载；`promtool check rules` 已验证。
 - `--profile obs` 会启动 Alertmanager（`127.0.0.1:9093`），Prometheus 自动向它发告警。`ALERT_WEBHOOK_URL` 填飞书/企微机器人 webhook；**留空时告警被丢弃**，上线前必须设置。
 - Alertmanager 的 webhook payload 是通用 JSON；飞书/企微自定义机器人需要中继适配（Alertmanager → relay → 机器人），**不要直接把机器人 webhook 填进 `ALERT_WEBHOOK_URL`**（机器人会返回 400）。
-- 本机 Grafana 匿名 Admin 仅开发便利；生产设 `GF_AUTH_ANONYMOUS_ENABLED=false` 并配置管理员密码。
+- 本机 Grafana 匿名 Admin 仅开发便利；生产设 `GRAFANA_ANONYMOUS_ENABLED=false` 并配置管理员密码。
 
 ---
 
@@ -450,5 +450,6 @@ docker compose -f deploy/compose.yml exec postgres pg_isready
 | 日期 | 演练 | 结果 | 耗时 | 改进 |
 |---|---|---|---|---|
 | 2026-12-11 | 备份恢复（本地 compose） | 通过：13 张表行数一致，`Pending: 0`，`mismatches: 0` | 备份 6.8MB；恢复 845ms | 目标库从 `template0` 创建，避免 ParadeDB 模板自带扩展/schema 冲突 |
+| 2026-12-11 | 备份恢复（索引迁移后复测） | 通过：13 张表一致，`Pending: 0`，`schema_migrations=6` | 备份 7.5MB；恢复 2068ms | 覆盖 T-044 新增索引迁移 |
 | — | 镜像回滚 | 待首次 | — | — |
 | — | 越权应急 | 待首次 | — | — |
