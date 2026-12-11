@@ -6,12 +6,9 @@ describe('Semaphore', () => {
   it('limits concurrency and releases slots', async () => {
     const semaphore = new Semaphore(1);
     const release = await semaphore.acquire(100);
-    expect(semaphore.getAvailable()).toBe(0);
-
     await expect(semaphore.acquire(10)).rejects.toBeInstanceOf(SemaphoreTimeoutError);
 
     release();
-    expect(semaphore.getAvailable()).toBe(1);
     const second = await semaphore.acquire(10);
     second();
   });

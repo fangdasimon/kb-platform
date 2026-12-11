@@ -16,6 +16,7 @@ import { RetentionService } from './retention.service';
 export class RetentionRunner implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(RetentionRunner.name);
   private timer?: NodeJS.Timeout;
+  private inFlight?: Promise<void>;
 
   constructor(
     private readonly config: AppConfigService,
@@ -32,7 +33,7 @@ export class RetentionRunner implements OnApplicationBootstrap, OnApplicationShu
     }
 
     const run = (): void => {
-      void this.retention
+      this.inFlight = this.retention
         .run({ dryRun: false })
         .then((report) => {
           this.logger.log(
@@ -61,10 +62,11 @@ export class RetentionRunner implements OnApplicationBootstrap, OnApplicationShu
     run();
   }
 
-  onApplicationShutdown(): void {
+  async onApplicationShutdown(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = undefined;
     }
+    await this.inFlight;
   }
 }

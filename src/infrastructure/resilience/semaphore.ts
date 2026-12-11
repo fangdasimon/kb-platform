@@ -48,10 +48,6 @@ export class Semaphore {
     });
   }
 
-  getAvailable(): number {
-    return this.available;
-  }
-
   private createRelease(): () => void {
     let released = false;
     return () => {

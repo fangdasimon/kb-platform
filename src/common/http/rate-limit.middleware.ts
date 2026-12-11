@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { currentRequestId } from '../logging/request-context';
 import type { MetricsService } from '../metrics/metrics.service';
 import type { RateLimiter } from './rate-limiter';
+import { pathWithoutQuery } from './request-path';
 
 const SKIPPED_PATHS = new Set(['/health', '/metrics']);
 
@@ -43,7 +44,7 @@ export function createRateLimitMiddleware(
       return;
     }
 
-    const path = (request.originalUrl ?? request.url ?? '/').split('?')[0] ?? '/';
+    const path = pathWithoutQuery(request);
     if (SKIPPED_PATHS.has(path)) {
       next();
       return;
