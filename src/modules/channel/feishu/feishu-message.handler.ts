@@ -1,5 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import {
+  isValidRequestId,
+  newRequestId,
+  runWithRequestContext,
+} from '../../../common/logging/request-context';
 import { QaService, UnknownEmployeeError } from '../../qa/qa.service';
 import { FeishuEventDeduplicator } from './event-deduplicator';
 import { FEISHU_MESSENGER, type FeishuMessenger } from './feishu.port';
@@ -77,13 +82,23 @@ export class FeishuMessageHandler {
 
   async handle(raw: unknown): Promise<void> {
     const body = raw as FeishuEventBody;
-    const event = body.event ?? body;
     const eventId = body.header?.event_id ?? body.event_id;
 
     if (!eventId) {
       this.logger.warn('Feishu event without event_id ignored');
       return;
     }
+
+    // The event id is the natural correlation id for this run; the entry point
+    // is stamped once here so QA/retrieval logs inherit both fields.
+    const requestId = isValidRequestId(eventId) ? eventId : newRequestId();
+    await runWithRequestContext({ requestId, entryPoint: 'feishu' }, () =>
+      this.handleEvent(body, eventId),
+    );
+  }
+
+  private async handleEvent(body: FeishuEventBody, eventId: string): Promise<void> {
+    const event = body.event ?? body;
 
     if (!this.deduplicator.markSeen(eventId)) {
       this.logger.log(`Duplicate Feishu event ignored: ${eventId}`);
@@ -134,7 +149,16 @@ export class FeishuMessageHandler {
       });
 
       await this.sendSafely(chatId, truncate(answer.answer), eventId);
-      this.logger.log(`Answered Feishu event ${eventId} in ${Date.now() - startedAt}ms`);
+      const durationMs = Date.now() - startedAt;
+      this.logger.log(
+        {
+          event: 'feishu_answer_completed',
+          eventId,
+          durationMs,
+          referenceCount: answer.references.length,
+        },
+        `Answered Feishu event ${eventId} in ${durationMs}ms`,
+      );
     } catch (error) {
       if (error instanceof UnknownEmployeeError) {
         await this.sendSafely(chatId, UNKNOWN_EMPLOYEE_MESSAGE, eventId);

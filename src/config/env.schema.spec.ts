@@ -69,6 +69,7 @@ describe('validateEnv', () => {
       ...BASE_ENV,
       PORT: 3000,
       LOG_FULL_CONTENT: false,
+      LOG_LEVEL: 'info',
       S3_FORCE_PATH_STYLE: true,
       FEISHU_ENABLED: false,
       EMBEDDING_DIM: 1024,
@@ -89,6 +90,18 @@ describe('validateEnv', () => {
 
   it('parses LOG_FULL_CONTENT as a boolean', () => {
     expect(validateEnv({ ...BASE_ENV, LOG_FULL_CONTENT: 'true' }).LOG_FULL_CONTENT).toBe(true);
+  });
+
+  it('treats an empty SENTRY_DSN as disabled', () => {
+    expect(validateEnv({ ...BASE_ENV, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
+  });
+
+  it('rejects a malformed SENTRY_DSN', () => {
+    expect(() => validateEnv({ ...BASE_ENV, SENTRY_DSN: 'not-a-url' })).toThrowError(/SENTRY_DSN/);
+  });
+
+  it('rejects an unknown LOG_LEVEL', () => {
+    expect(() => validateEnv({ ...BASE_ENV, LOG_LEVEL: 'loud' })).toThrowError(/LOG_LEVEL/);
   });
 
   it('parses S3_FORCE_PATH_STYLE as a boolean', () => {

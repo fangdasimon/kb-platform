@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { type ConnectionOptions, UnrecoverableError, Worker } from 'bullmq';
+import { type ConnectionOptions, type Job, UnrecoverableError, Worker } from 'bullmq';
 
-import { INGEST_QUEUE_NAME, type IngestJobData } from './ingest-queue';
+import { INGEST_QUEUE_NAME, type IngestJobData, runIngestJobContext } from './ingest-queue';
 
 export const INGEST_JOB_PROCESSOR = Symbol('INGEST_JOB_PROCESSOR');
 export const DEFAULT_INGEST_JOB_TIMEOUT_MS = 120_000;
@@ -25,8 +25,15 @@ export interface IngestJobProcessor {
 }
 
 export interface IngestWorkerLogger {
-  log(message: string): void;
-  error(message: string): void;
+  log(message: string, fields?: Record<string, unknown>): void;
+  error(message: string, fields?: Record<string, unknown>): void;
+}
+
+export interface IngestJobFailureContext {
+  taskId: string;
+  documentId: string;
+  requestId: string;
+  attempts: number;
 }
 
 export interface CreateIngestWorkerOptions {
@@ -35,6 +42,8 @@ export interface CreateIngestWorkerOptions {
   queueName?: string;
   timeoutMs?: number;
   logger?: IngestWorkerLogger;
+  /** Called once retries are exhausted, for error reporting (Sentry). */
+  onFailure?: (error: unknown, context: IngestJobFailureContext) => void;
 }
 
 /**
@@ -51,21 +60,30 @@ export function createIngestWorker(options: CreateIngestWorkerOptions): Worker<I
   const worker = new Worker<IngestJobData>(
     options.queueName ?? INGEST_QUEUE_NAME,
     async (job) => {
-      const { taskId, documentId } = job.data;
+      const data = job.data;
+      const { taskId, documentId } = data;
+      const requestId = data.requestId ?? taskId;
       const attempt = job.attemptsMade + 1;
       logger.log(
         `ingest task started task_id=${taskId} document_id=${documentId} attempt=${attempt}`,
+        { event: 'ingest_task_started', taskId, documentId, requestId, attempt },
       );
 
       try {
-        await withJobTimeout(
-          options.processor.process({ taskId, documentId, attempt }),
-          timeoutMs,
-          taskId,
+        await runIngestJobContext(data, () =>
+          withJobTimeout(options.processor.process({ ...data, attempt }), timeoutMs, taskId),
         );
       } catch (error) {
         logger.error(
           `ingest task failed task_id=${taskId} document_id=${documentId} attempt=${attempt} error=${errorMessage(error)}`,
+          {
+            event: 'ingest_task_failed',
+            taskId,
+            documentId,
+            requestId,
+            attempt,
+            error: errorMessage(error),
+          },
         );
         throw error;
       }
@@ -81,15 +99,32 @@ export function createIngestWorker(options: CreateIngestWorkerOptions): Worker<I
     if (!job) {
       return;
     }
-    const maxAttempts = job.opts.attempts ?? 1;
-    if (job.attemptsMade >= maxAttempts) {
-      logger.error(
-        `ingest task exhausted task_id=${job.data.taskId} document_id=${job.data.documentId} attempts=${job.attemptsMade} error=${errorMessage(error)}`,
-      );
-    }
+    handleExhaustedJob(job, error, logger, options.onFailure);
   });
 
   return worker;
+}
+
+/** Emits one structured line and reports only after the final BullMQ attempt. */
+export function handleExhaustedJob(
+  job: Pick<Job<IngestJobData>, 'data' | 'attemptsMade' | 'opts'>,
+  error: unknown,
+  logger: IngestWorkerLogger,
+  onFailure?: (error: unknown, context: IngestJobFailureContext) => void,
+): void {
+  const maxAttempts = job.opts.attempts ?? 1;
+  if (job.attemptsMade < maxAttempts) {
+    return;
+  }
+
+  const { taskId, documentId } = job.data;
+  const requestId = job.data.requestId ?? taskId;
+  const attempts = job.attemptsMade;
+  logger.error(
+    `ingest task exhausted task_id=${taskId} document_id=${documentId} attempts=${attempts} error=${errorMessage(error)}`,
+    { event: 'ingest_task_exhausted', taskId, documentId, requestId, attempts },
+  );
+  onFailure?.(error, { taskId, documentId, requestId, attempts });
 }
 
 export async function withJobTimeout<T>(
@@ -118,9 +153,17 @@ export async function withJobTimeout<T>(
 function createNestLogger(): IngestWorkerLogger {
   const logger = new Logger('IngestWorker');
   return {
-    log: (message) => logger.log(message),
-    error: (message) => logger.error(message),
+    log: (message, fields) => logger.log(formatMessage(message, fields)),
+    error: (message, fields) => logger.error(formatMessage(message, fields)),
   };
+}
+
+function formatMessage(message: string, fields?: Record<string, unknown>): string {
+  if (!fields) {
+    return message;
+  }
+  const pairs = Object.entries(fields).map(([key, value]) => `${key}=${String(value)}`);
+  return pairs.length > 0 ? `${message} ${pairs.join(' ')}` : message;
 }
 
 function errorMessage(error: unknown): string {

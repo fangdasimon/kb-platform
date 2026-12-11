@@ -28,7 +28,9 @@
 | `JWT_SECRET` | 会话签名 | `openssl rand -hex 32` | 泄露立即轮换 |
 | `LANGFUSE_PUBLIC_KEY` / `SECRET_KEY` | 追踪 | Langfuse Cloud | 按需 |
 | `SENTRY_DSN` | 错误追踪 | Sentry | 按需 |
+| `SENTRY_ENVIRONMENT` / `APP_RELEASE` | Sentry 环境与版本 | 部署时写入 | 随发布变更 |
 | `LOG_FULL_CONTENT` | 是否记录全文 | 手写 | 生产必须 `false` |
+| `LOG_LEVEL` | 结构化日志级别 | 手写 | 生产 `info` |
 
 规则：
 
@@ -199,6 +201,15 @@ UC-5 演练（离职）：
 - cursor 存 Redis（`org:sync:cursor`）；Redis 丢失只会导致下一次全量，不会造成越权。
 - 对账会保留历史离职员工的 user 组与 `status=left` 行用于审计；只有“快照里没有但仍 active”的员工会被判为 drift。
 - 从 HR 移除的部门也会保留（库可能仍以它为 owner，删除会级联破坏 KB/ACL）；对账只把“应有但缺失”的部门判为 drift。
+
+### 2.4 结构化日志与错误追踪（T-039）
+
+- 所有进程输出单行 JSON（pino），基础字段：`level`、`time`、`msg`、`service`、`env`、`event`；请求日志另带 `requestId`、`entryPoint`、`method`、`path`、`status`、`durationMs`、`aborted`。
+- `requestId` 来源：HTTP 接受合法的 `x-request-id`（8~128 位 `[A-Za-z0-9._:-]`），否则生成 UUID，并回写响应头；飞书用 `event_id`；入库任务随 BullMQ job 数据传给 worker。一次请求/事件全链路用同一 id。
+- 查询一次请求：`docker compose -f deploy/compose.yml logs api | grep '<request-id>'`；worker 同理。错误响应体带 `error.requestId`。
+- 不记录 query string、请求头、请求体、问题/答案全文。`LOG_FULL_CONTENT=false` 时只记 `contentLength` + `contentHash`，生产禁止开启。
+- Sentry：`SENTRY_DSN` 为空时完全关闭；开启后只上报异常 + tag（`request_id` / `entry_point` / `status`），`beforeSend` 删除 request/user/breadcrumbs，SDK 关闭 header/cookie/body/query/genAI 采集。`APP_RELEASE` 建议填镜像 tag。
+- 健康检查：`curl -i http://localhost:3000/health` 可看到 `x-request-id` 响应头。
 
 ---
 
