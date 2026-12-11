@@ -219,6 +219,33 @@ describe('ModelHttpClient', () => {
     );
   });
 
+  it('does not open the breaker for local queue timeouts', async () => {
+    const { client, fetchMock } = createClient({
+      maxConcurrency: 1,
+      queueTimeoutMs: 5,
+      circuitFailureThreshold: 1,
+    });
+    let release: () => void = () => undefined;
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(ok());
+        }),
+    );
+
+    const first = client.request('chat', 'http://model/v1/chat', {}, { timeoutMs: 1_000 });
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(
+        client.request('chat', 'http://model/v1/chat', {}, { timeoutMs: 1_000 }),
+      ).rejects.toMatchObject({ name: 'SemaphoreTimeoutError' });
+    }
+    expect(client.getCircuitState('chat')).toBe('closed');
+
+    release();
+    await expect(first).resolves.toBeInstanceOf(Response);
+  });
+
   it('passes an abort signal with the configured timeout', async () => {
     const { client, fetchMock } = createClient();
     fetchMock.mockResolvedValueOnce(ok());

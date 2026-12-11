@@ -242,7 +242,7 @@ docker run --rm --network kb-platform-local -v "$PWD/scripts/loadtest:/scripts:r
 
 # 从 API 日志按 request id 汇总首字/分段耗时（T-039 的 qa_answer_completed）
 docker compose -f deploy/compose.yml logs --no-color --since 10m api > /tmp/kbtest/api.log
-pnpm loadtest:summary -- --file /tmp/kbtest/api.log --prefix k6-post
+pnpm loadtest:summary --file /tmp/kbtest/api.log --prefix k6-post
 ```
 
 - 首字与完整回答的 P50/P95/P99 以服务端 `qa_answer_completed` 为准（k6 只能测完整 SSE）；错误率以 k6 `qa_errors` 与日志 `http_request_failed` 交叉核对。

@@ -18,6 +18,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { currentRequestId } from '../../../common/logging/request-context';
 import { AuditService } from '../../audit/audit.service';
 import { type AuthenticatedRequest, EmployeeAuthGuard } from '../../auth/employee-auth.guard';
 import { type QaRequest, QaService, UnknownEmployeeError } from '../qa.service';
@@ -135,7 +136,18 @@ export class QaStreamController {
         ? '未找到你的员工信息，请联系管理员完成组织架构同步。'
         : '抱歉，处理失败，请稍后重试。';
 
-      this.logger.warn(`Stream ${messageId} failed: ${errorMessage(error)}`);
+      // Structured so load-test/incident analysis can count SSE failures
+      // without guessing from prose logs.
+      this.logger.warn(
+        {
+          event: 'qa_stream_failed',
+          messageId,
+          code,
+          error: errorMessage(error),
+          requestId: currentRequestId() ?? null,
+        },
+        `Stream ${messageId} failed: ${errorMessage(error)}`,
+      );
       await this.events
         .append(messageId, 'error', { code, message })
         .catch((appendError: unknown) => {

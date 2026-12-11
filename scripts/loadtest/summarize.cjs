@@ -8,6 +8,9 @@ function parseArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (arg === '--') {
+      continue;
+    }
     if (!arg.startsWith('--')) {
       continue;
     }
@@ -89,7 +92,7 @@ function main() {
       completed.push(entry);
       const outcome = typeof entry.outcome === 'string' ? entry.outcome : 'unknown';
       outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
-    } else if (entry.event === 'http_request_failed') {
+    } else if (entry.event === 'http_request_failed' || entry.event === 'qa_stream_failed') {
       failures.push(entry);
     }
   }
@@ -97,6 +100,11 @@ function main() {
   const summary = {
     requests: new Set(completed.map((entry) => entry.requestId)).size,
     failures: failures.length,
+    failureCodes: failures.reduce((acc, entry) => {
+      const code = typeof entry.code === 'string' ? entry.code : 'UNKNOWN';
+      acc[code] = (acc[code] ?? 0) + 1;
+      return acc;
+    }, {}),
     outcomes,
     firstTokenMs: stats(completed.map((entry) => entry.firstTokenMs)),
     durationMs: stats(completed.map((entry) => entry.durationMs)),
