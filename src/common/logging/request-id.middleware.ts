@@ -1,3 +1,4 @@
+import { pathWithoutQuery } from '../http/request-path';
 import type { RequestLogger } from './pino-logger';
 import {
   isValidRequestId,
@@ -38,7 +39,7 @@ export function createRequestIdMiddleware(
   return (request, response, next) => {
     const inbound = headerValue(request.headers[REQUEST_ID_HEADER]);
     const requestId = isValidRequestId(inbound) ? inbound : newRequestId();
-    const path = requestPath(request);
+    const path = pathWithoutQuery(request);
     const method = request.method ?? 'UNKNOWN';
     const startedAt = process.hrtime.bigint();
 
@@ -82,10 +83,4 @@ export function createRequestIdMiddleware(
 
 function headerValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function requestPath(request: IncomingRequestLike): string {
-  const raw = request.originalUrl ?? request.url ?? '/';
-  const path = raw.split('?')[0] ?? '/';
-  return path.slice(0, 300);
 }

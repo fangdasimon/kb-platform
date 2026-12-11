@@ -17,7 +17,7 @@
 | 1.5 | 仓库无真实密钥 | 全仓扫描仅 `spikes/` 占位符；`.env.example` 全为示例值 | ✅ |
 | 1.6 | 飞书 App Secret / 模型 / DB / S3 密钥已轮换且仅存 `.env` | 用户确认（上线前在服务器执行轮换并验证） | ⚠️ 待用户确认 |
 | 1.7 | 对象存储桶私有；预签名 TTL ≤ 2h | `MAX_PRESIGN_TTL_SECONDS=7200`，默认 3600；MinIO 未配置匿名策略 | ✅ |
-| 1.8 | 生产 `ALERT_WEBHOOK_URL` 已填 | 本地留空时告警丢弃；上线前填飞书/企微机器人 webhook | ⚠️ 待用户填值 |
+| 1.8 | 生产 `ALERT_WEBHOOK_URL` 已填 | 本地留空时告警丢弃；上线前填 Alertmanager 兼容的 relay 地址（飞书/企微机器人需中继适配） | ⚠️ 待用户填值 |
 
 ## 2. 数据与权限
 
@@ -40,7 +40,7 @@
 | 3.3 | 告警规则加载 | `promtool check rules` 6 条；`/api/v1/rules` 6 条；Alertmanager healthy（9093），Prometheus 已连接 | ✅ |
 | 3.4 | 看板可用 | Grafana UID `kb-platform`，13 面板（4 黄金信号 + 业务 + 韧性） | ✅ |
 | 3.5 | 日志带 request_id、无 PII | T-039/040 evidence；`qa_answer_completed` 只含 hash/length | ✅ |
-| 3.6 | 5xx/首字/熔断/无答案/限流告警可达 | 规则已加载；通知依赖 1.8 的 webhook | ⚠️ 待 webhook |
+| 3.6 | 5xx/首字/熔断/无答案/限流告警可达 | 规则已加载；通知依赖 1.8 的 relay webhook（Feishu 需中继） | ⚠️ 待 webhook |
 | 3.7 | 生产关闭 Grafana 匿名 Admin | RUNBOOK §2.5：`GF_AUTH_ANONYMOUS_ENABLED=false` | ⚠️ 部署时确认 |
 
 ## 4. 容量与质量
