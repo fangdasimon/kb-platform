@@ -41,7 +41,7 @@
 | 3.4 | 看板可用 | Grafana UID `kb-platform`，13 面板（4 黄金信号 + 业务 + 韧性） | ✅ |
 | 3.5 | 日志带 request_id、无 PII | T-039/040 evidence；`qa_answer_completed` 只含 hash/length | ✅ |
 | 3.6 | 5xx/首字/熔断/无答案/限流告警可达 | 规则已加载；通知依赖 1.8 的 relay webhook（Feishu 需中继） | ⚠️ 待 webhook |
-| 3.7 | 生产关闭 Grafana 匿名 Admin | RUNBOOK §2.5：`GF_AUTH_ANONYMOUS_ENABLED=false` | ⚠️ 部署时确认 |
+| 3.7 | 生产关闭 Grafana 匿名 Admin | RUNBOOK §2.5：`GRAFANA_ANONYMOUS_ENABLED=false` | ⚠️ 部署时确认 |
 
 ## 4. 容量与质量
 
