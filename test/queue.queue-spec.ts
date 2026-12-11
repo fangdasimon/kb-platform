@@ -138,6 +138,39 @@ describe('ingest queue', () => {
       await queue.close();
     }
   });
+
+  it('does not report a terminal failure when a retry succeeds', async () => {
+    const queueName = `ingest-test-${randomUUID()}`;
+    const queue = createIngestQueue(connection, queueName);
+    const onFailure = vi.fn();
+    const process = vi.fn<(context: IngestJobContext) => Promise<void>>();
+    process
+      .mockRejectedValueOnce(new Error('transient gateway error'))
+      .mockResolvedValue(undefined);
+    const worker = createIngestWorker({
+      connection,
+      queueName,
+      processor: { process },
+      timeoutMs: 5_000,
+      logger: { log: () => undefined, error: () => undefined },
+      onFailure,
+    });
+
+    try {
+      const { taskId } = await enqueueIngestJob(queue, randomUUID(), { backoffMs: 10 });
+      const job = await queue.getJob(taskId);
+      await waitForState(job as Job, 'completed');
+
+      expect(process).toHaveBeenCalledTimes(2);
+      // The runner records kb_ingest_documents_total{status="failed"} here, so
+      // no onFailure means a transient retry that succeeded is not counted.
+      expect(onFailure).not.toHaveBeenCalled();
+    } finally {
+      await worker.close();
+      await queue.obliterate({ force: true });
+      await queue.close();
+    }
+  });
 });
 
 async function waitForState(job: Job, state: string, timeoutMs = 15_000): Promise<void> {

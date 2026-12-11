@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { RateLimitModule } from './common/http/rate-limit.module';
 import { LoggingModule } from './common/logging/logging.module';
 import { MetricsModule } from './common/metrics/metrics.module';
 import { ShutdownService } from './common/shutdown.service';
@@ -15,6 +16,7 @@ import { QaModule } from './modules/qa/qa.module';
     AppConfigModule,
     LoggingModule.forRoot('api'),
     MetricsModule,
+    RateLimitModule,
     ChannelModule,
     QaModule,
     IngestModule,

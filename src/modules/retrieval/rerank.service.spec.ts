@@ -4,6 +4,7 @@ import type {
   RerankDocumentResult,
   RerankProvider,
 } from '../../infrastructure/model/rerank-provider.port';
+import { CircuitOpenError } from '../../infrastructure/resilience/circuit-breaker';
 import type { FusedSearchResult } from './fusion';
 import { RERANK_MIN_SCORE, RERANK_TOP_N, RerankService } from './rerank.service';
 
@@ -136,6 +137,19 @@ describe('RerankService', () => {
     });
 
     expect(rerank).toHaveBeenCalledTimes(2);
+    expect(results.map((result) => result.chunkId)).toEqual(['a', 'b']);
+    expect(results[0]?.rerankScore).toBeUndefined();
+  });
+
+  it('falls back immediately when the circuit is open', async () => {
+    const { provider, rerank } = providerWith(new CircuitOpenError(5_000));
+    const service = new RerankService(provider);
+
+    const results = await service.rerank('年假', [candidate('a'), candidate('b')], {
+      retryDelayMs: 0,
+    });
+
+    expect(rerank).toHaveBeenCalledTimes(1);
     expect(results.map((result) => result.chunkId)).toEqual(['a', 'b']);
     expect(results[0]?.rerankScore).toBeUndefined();
   });

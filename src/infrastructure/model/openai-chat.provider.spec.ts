@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MetricsService } from '../../common/metrics/metrics.service';
 import type { AppConfigService } from '../../config/app-config.service';
+import { ModelHttpClient } from '../resilience/model-http.client';
 import { OpenAiChatProvider } from './openai-chat.provider';
 
 const config = {
   modelBaseUrl: 'http://model.local/v1/',
   modelApiKey: 'secret-key',
   chatModel: 'chat-model',
+  chatTimeoutMs: 60_000,
 } as unknown as AppConfigService;
 
 function streamResponse(chunks: string[]): Response {
@@ -34,6 +37,19 @@ async function collect(stream: AsyncIterable<string>): Promise<string[]> {
   return tokens;
 }
 
+function createClient(): ModelHttpClient {
+  return new ModelHttpClient(
+    {
+      maxAttempts: 1,
+      retryBaseMs: 0,
+      retryMaxMs: 0,
+      circuitFailureThreshold: 100,
+      circuitCooldownMs: 0,
+    },
+    new MetricsService('test'),
+  );
+}
+
 describe('OpenAiChatProvider', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -51,7 +67,7 @@ describe('OpenAiChatProvider', () => {
       );
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiChatProvider(config);
+    const provider = new OpenAiChatProvider(config, createClient());
     await expect(
       collect(provider.stream([{ role: 'user', content: '年假有几天？' }])),
     ).resolves.toEqual(['年假', '有五天']);
@@ -80,21 +96,21 @@ describe('OpenAiChatProvider', () => {
         ),
     );
 
-    const provider = new OpenAiChatProvider(config);
+    const provider = new OpenAiChatProvider(config, createClient());
     await expect(collect(provider.stream([]))).resolves.toEqual(['a', 'b']);
   });
 
   it('rejects a non-success response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429, body: null }));
 
-    const provider = new OpenAiChatProvider(config);
+    const provider = new OpenAiChatProvider(config, createClient());
     await expect(collect(provider.stream([]))).rejects.toThrowError(/429/);
   });
 
   it('rejects malformed stream JSON', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(streamResponse(['data: not-json\n\n'])));
 
-    const provider = new OpenAiChatProvider(config);
+    const provider = new OpenAiChatProvider(config, createClient());
     await expect(collect(provider.stream([]))).rejects.toThrowError(/malformed JSON/);
   });
 
@@ -106,7 +122,7 @@ describe('OpenAiChatProvider', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiChatProvider(config);
+    const provider = new OpenAiChatProvider(config, createClient());
     const content = await provider.complete([{ role: 'user', content: '你好' }], {
       temperature: 0,
       maxTokens: 200,
@@ -140,14 +156,14 @@ describe('OpenAiChatProvider', () => {
       }),
     );
 
-    const provider = new OpenAiChatProvider(config);
+    const provider = new OpenAiChatProvider(config, createClient());
     await expect(provider.complete([])).rejects.toThrowError(/no content/);
   });
 
   it('rejects a non-success completion response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
 
-    const provider = new OpenAiChatProvider(config);
+    const provider = new OpenAiChatProvider(config, createClient());
     await expect(provider.complete([])).rejects.toThrowError(/503/);
   });
 });

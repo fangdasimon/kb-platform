@@ -23,6 +23,54 @@ export class AppConfigService {
     return this.config.get('METRICS_PORT', { infer: true });
   }
 
+  get chatTimeoutMs(): Env['CHAT_TIMEOUT_MS'] {
+    return this.config.get('CHAT_TIMEOUT_MS', { infer: true });
+  }
+
+  get embeddingTimeoutMs(): Env['EMBEDDING_TIMEOUT_MS'] {
+    return this.config.get('EMBEDDING_TIMEOUT_MS', { infer: true });
+  }
+
+  get rerankTimeoutMs(): Env['RERANK_TIMEOUT_MS'] {
+    return this.config.get('RERANK_TIMEOUT_MS', { infer: true });
+  }
+
+  get modelMaxAttempts(): Env['MODEL_MAX_ATTEMPTS'] {
+    return this.config.get('MODEL_MAX_ATTEMPTS', { infer: true });
+  }
+
+  get modelRetryBaseMs(): Env['MODEL_RETRY_BASE_MS'] {
+    return this.config.get('MODEL_RETRY_BASE_MS', { infer: true });
+  }
+
+  get modelRetryMaxMs(): Env['MODEL_RETRY_MAX_MS'] {
+    return this.config.get('MODEL_RETRY_MAX_MS', { infer: true });
+  }
+
+  get modelCircuitFailureThreshold(): Env['MODEL_CIRCUIT_FAILURE_THRESHOLD'] {
+    return this.config.get('MODEL_CIRCUIT_FAILURE_THRESHOLD', { infer: true });
+  }
+
+  get modelCircuitCooldownMs(): Env['MODEL_CIRCUIT_COOLDOWN_MS'] {
+    return this.config.get('MODEL_CIRCUIT_COOLDOWN_MS', { infer: true });
+  }
+
+  get rateLimitEnabled(): Env['RATE_LIMIT_ENABLED'] {
+    return this.config.get('RATE_LIMIT_ENABLED', { infer: true });
+  }
+
+  get rateLimitPerMinute(): Env['RATE_LIMIT_PER_MINUTE'] {
+    return this.config.get('RATE_LIMIT_PER_MINUTE', { infer: true });
+  }
+
+  get rateLimitBurst(): Env['RATE_LIMIT_BURST'] {
+    return this.config.get('RATE_LIMIT_BURST', { infer: true });
+  }
+
+  get rateLimitGlobalPerMinute(): Env['RATE_LIMIT_GLOBAL_PER_MINUTE'] {
+    return this.config.get('RATE_LIMIT_GLOBAL_PER_MINUTE', { infer: true });
+  }
+
   get logFullContent(): Env['LOG_FULL_CONTENT'] {
     return this.config.get('LOG_FULL_CONTENT', { infer: true });
   }

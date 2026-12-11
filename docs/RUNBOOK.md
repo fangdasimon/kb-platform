@@ -218,6 +218,14 @@ UC-5 演练（离职）：
 - 业务指标：`kb_qa_retrieval_total{result}`（检索命中率）、`kb_qa_answers_total{outcome}`（无答案/权限拒绝/非检索/离职分布）、`kb_qa_first_token_seconds`（首字延迟）、`kb_qa_stage_duration_seconds{stage}`（search/rerank/context/generation 分段耗时）、`kb_ingest_documents_total{status}`（入库结果）。
 - 本地看板：`docker compose -f deploy/compose.yml --profile obs up -d`；Prometheus http://127.0.0.1:9090，Grafana http://127.0.0.1:3001（本地匿名 Admin；生产按 §2 密钥规则关闭匿名）。看板 “企业知识助手 / KB Platform” 预置 4 黄金信号 + 业务指标。
 - 暴露面：`/metrics` 无鉴权，compose 只绑定 `127.0.0.1`，仅限本机/内网；生产不要把 3000/9464 暴露公网。Grafana 匿名仅本地便利，生产设 `GF_AUTH_ANONYMOUS_ENABLED=false` 并设置管理员密码。
+
+### 2.6 超时/重试/限流/熔断（T-041）
+
+- 模型调用：每次请求有超时（`CHAT_TIMEOUT_MS=60s` / `EMBEDDING_TIMEOUT_MS=30s` / `RERANK_TIMEOUT_MS=15s`）；429/408/5xx/网络错误/超时按指数退避 + 抖动重试（`MODEL_MAX_ATTEMPTS=3`、`MODEL_RETRY_BASE_MS=300`、`MODEL_RETRY_MAX_MS=2000`），429 优先遵守 `Retry-After`；400/401/403 等不重试。
+- 熔断：chat/embedding/rerank 各自独立，连续 `MODEL_CIRCUIT_FAILURE_THRESHOLD=5` 次最终失败后打开，冷却 `MODEL_CIRCUIT_COOLDOWN_MS=30s`，冷却后放一个探针；打开期间重排直接回退 RRF 顺序，不拖满用户延迟。
+- 入口限流：按 `x-union-id` 的 SHA-256 键（无身份按对端 IP）做令牌桶，默认 60 次/分钟、突发 10，全局 600 次/分钟；超限返回 429 `{error:{code:"RATE_LIMITED",...}}` + `Retry-After`（秒）。`/health`、`/metrics` 不限流。限流状态在进程内存储，多副本部署需改为 Redis。
+- 观察：`kb_model_requests_total{endpoint,result}`（result=success/error/circuit_open）、`kb_model_retries_total{endpoint}`、`kb_model_request_duration_seconds{endpoint}`、`kb_rate_limited_total{scope}`。
+- 关闭限流：`RATE_LIMIT_ENABLED=false`（仅本地/压测临时使用，生产保持开启）。
 - 标签只允许路由模板、状态类、固定枚举；不要加 `unionId`、`requestId`、原始 URL。
 
 ---
@@ -337,9 +345,10 @@ docker compose -f deploy/compose.yml exec postgres pg_isready
 
 ### 8.3 模型/网关超时
 
-1. 看网关健康与上游配额（429/5xx）。
-2. 降级：关重排、降 topK、切备用模型。
-3. 对用户返回明确提示，不要静默空答案。
+1. 看网关健康与上游配额（429/5xx）；查 `kb_model_requests_total{result=~"error|circuit_open"}`、`kb_model_retries_total`。
+2. 熔断打开时先等 `MODEL_CIRCUIT_COOLDOWN_MS`，不要重启进程（重启会清空熔断计数，可能放大故障）。
+3. 降级：关重排、降 topK、切备用模型。
+4. 对用户返回明确提示，不要静默空答案。入口 429 时检查 `kb_rate_limited_total`，确认是限流而非故障。
 
 ### 8.4 docreader 不可用
 

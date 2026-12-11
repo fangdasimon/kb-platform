@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MetricsService } from '../../common/metrics/metrics.service';
 import type { AppConfigService } from '../../config/app-config.service';
+import { ModelHttpClient } from '../resilience/model-http.client';
 import { OpenAiEmbeddingProvider } from './openai-embedding.provider';
 
 const config = {
@@ -8,10 +10,24 @@ const config = {
   modelApiKey: 'secret-key',
   embeddingModel: 'embed-model',
   embeddingDim: 2,
+  embeddingTimeoutMs: 60_000,
 } as unknown as AppConfigService;
 
 function response(body: unknown, ok = true, status = 200) {
   return { ok, status, json: () => Promise.resolve(body) };
+}
+
+function createClient(): ModelHttpClient {
+  return new ModelHttpClient(
+    {
+      maxAttempts: 1,
+      retryBaseMs: 0,
+      retryMaxMs: 0,
+      circuitFailureThreshold: 100,
+      circuitCooldownMs: 0,
+    },
+    new MetricsService('test'),
+  );
 }
 
 describe('OpenAiEmbeddingProvider', () => {
@@ -23,7 +39,7 @@ describe('OpenAiEmbeddingProvider', () => {
     const fetchMock = vi.fn().mockResolvedValue(response({ data: [{ embedding: [0.1, 0.2] }] }));
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiEmbeddingProvider(config);
+    const provider = new OpenAiEmbeddingProvider(config, createClient());
     await expect(provider.embed('hello')).resolves.toEqual([0.1, 0.2]);
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -47,7 +63,7 @@ describe('OpenAiEmbeddingProvider', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiEmbeddingProvider(config);
+    const provider = new OpenAiEmbeddingProvider(config, createClient());
     await expect(provider.embedBatch(['first', 'second'])).resolves.toEqual([
       [1, 2],
       [3, 4],
@@ -67,7 +83,7 @@ describe('OpenAiEmbeddingProvider', () => {
       vi.fn().mockResolvedValue(response({ data: [{ index: 0, embedding: [1, 2] }] })),
     );
 
-    const provider = new OpenAiEmbeddingProvider(config);
+    const provider = new OpenAiEmbeddingProvider(config, createClient());
     await expect(provider.embedBatch(['first', 'second'])).rejects.toThrowError(/vector count/);
   });
 
@@ -75,7 +91,7 @@ describe('OpenAiEmbeddingProvider', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiEmbeddingProvider(config);
+    const provider = new OpenAiEmbeddingProvider(config, createClient());
     await expect(provider.embedBatch([])).rejects.toThrowError(/empty/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -86,14 +102,14 @@ describe('OpenAiEmbeddingProvider', () => {
       vi.fn().mockResolvedValue(response({ data: [{ embedding: [1, 2, 3] }] })),
     );
 
-    const provider = new OpenAiEmbeddingProvider(config);
+    const provider = new OpenAiEmbeddingProvider(config, createClient());
     await expect(provider.embed('hello')).rejects.toThrowError(/invalid dimension/);
   });
 
   it('rejects a non-2xx response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({}, false, 502)));
 
-    const provider = new OpenAiEmbeddingProvider(config);
+    const provider = new OpenAiEmbeddingProvider(config, createClient());
     await expect(provider.embed('hello')).rejects.toThrowError(/502/);
   });
 
@@ -101,7 +117,7 @@ describe('OpenAiEmbeddingProvider', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiEmbeddingProvider(config);
+    const provider = new OpenAiEmbeddingProvider(config, createClient());
     await expect(provider.embed('   ')).rejects.toThrowError(/empty/);
     expect(fetchMock).not.toHaveBeenCalled();
   });

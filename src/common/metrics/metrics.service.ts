@@ -17,6 +17,10 @@ export interface QaStageTimings {
 const HTTP_DURATION_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 30, 60];
 const QA_STAGE_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 40];
 const FIRST_TOKEN_BUCKETS = [0.1, 0.25, 0.5, 1, 2, 3, 5, 10, 20];
+const MODEL_DURATION_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 40, 60];
+
+export type ModelEndpoint = 'chat' | 'embedding' | 'rerank';
+export type ModelRequestResult = 'success' | 'error' | 'circuit_open';
 
 /**
  * Per-process Prometheus registry. Labels are bounded: route templates and
@@ -34,6 +38,9 @@ export class MetricsService {
   private readonly qaStages: Histogram<'stage'>;
   private readonly ingestDocuments: Counter<'status'>;
   private readonly rateLimited: Counter<'scope'>;
+  private readonly modelRequests: Counter<'endpoint' | 'result'>;
+  private readonly modelDuration: Histogram<'endpoint'>;
+  private readonly modelRetries: Counter<'endpoint'>;
 
   constructor(service: string) {
     this.registry.setDefaultLabels({ service });
@@ -93,6 +100,25 @@ export class MetricsService {
       name: 'kb_rate_limited_total',
       help: 'Rejected requests by rate-limit scope',
       labelNames: ['scope'] as const,
+      registers: [this.registry],
+    });
+    this.modelRequests = new Counter({
+      name: 'kb_model_requests_total',
+      help: 'Model gateway requests by endpoint and result',
+      labelNames: ['endpoint', 'result'] as const,
+      registers: [this.registry],
+    });
+    this.modelDuration = new Histogram({
+      name: 'kb_model_request_duration_seconds',
+      help: 'Model gateway request duration including retries',
+      labelNames: ['endpoint'] as const,
+      buckets: MODEL_DURATION_BUCKETS,
+      registers: [this.registry],
+    });
+    this.modelRetries = new Counter({
+      name: 'kb_model_retries_total',
+      help: 'Model gateway retries by endpoint',
+      labelNames: ['endpoint'] as const,
       registers: [this.registry],
     });
   }
@@ -156,5 +182,18 @@ export class MetricsService {
 
   recordRateLimited(scope: string): void {
     this.rateLimited.inc({ scope });
+  }
+
+  recordModelRequest(
+    endpoint: ModelEndpoint,
+    result: ModelRequestResult,
+    durationMs: number,
+  ): void {
+    this.modelRequests.inc({ endpoint, result });
+    this.modelDuration.observe({ endpoint }, durationMs / 1_000);
+  }
+
+  recordModelRetry(endpoint: ModelEndpoint): void {
+    this.modelRetries.inc({ endpoint });
   }
 }

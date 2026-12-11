@@ -5,6 +5,7 @@ import {
   type RerankDocumentResult,
   type RerankProvider,
 } from '../../infrastructure/model/rerank-provider.port';
+import { CircuitOpenError } from '../../infrastructure/resilience/circuit-breaker';
 import type { FusedSearchResult } from './fusion';
 
 export const RERANK_TOP_N = 10;
@@ -75,6 +76,11 @@ export class RerankService {
         );
       } catch (error) {
         lastError = error;
+        // An open circuit should fall back immediately; retrying only burns
+        // the user's latency budget while the gateway is already down.
+        if (error instanceof CircuitOpenError) {
+          break;
+        }
         if (attempt < RERANK_MAX_ATTEMPTS) {
           await delay(retryDelayMs);
         }
