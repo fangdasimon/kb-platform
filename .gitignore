@@ -6,4 +6,5 @@ src/generated/
 .env.local
 *.log
 *.tsbuildinfo
+backups/
 .DS_Store

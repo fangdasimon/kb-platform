@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 13,
-  "childCount": 58,
+  "childCount": 60,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -264,16 +264,24 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 6. 备份与恢复",
-      "contentLength": 478,
-      "contentDigest": "937a29b4404a8b2c79607f3ab9e6a92b4d1c7ed4653f5a8cb47c28c768d76f72",
+      "contentLength": 1063,
+      "contentDigest": "70fbb8f241bcb3b7e562aa7820bef95c7796ef879627a6bc7e63cb1716ea875e",
       "children": [
         {
-          "contentLength": 214,
-          "contentDigest": "9e995016d3805f15eeb0f8565aeb8efe6fb6674ae32fce3c5220a65ee7cc7a64"
+          "contentLength": 317,
+          "contentDigest": "b81af37609f11857ef2883701f40b9e11fa8bf30df67925768220e8a2260eb12"
         },
         {
-          "contentLength": 271,
-          "contentDigest": "eadd0a1fd3274ff2279dda5d82e33b30d5bab701f1ccd4e0fcde21e99a9686ca"
+          "contentLength": 310,
+          "contentDigest": "62073afa56e535842f075cc130e19d230beca09d98a8016e17d6547ce0f05543"
+        },
+        {
+          "contentLength": 384,
+          "contentDigest": "76f16edab11c2c4a7b2c9c81aea068ce27697a5d1800b7f78e5869e6dabab994"
+        },
+        {
+          "contentLength": 171,
+          "contentDigest": "11257fa9c0f55bc316d9b17fd7f246e438afbafbf117cee64f68b19df16c1a5a"
         }
       ]
     },
@@ -317,12 +325,12 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 9. 演练记录",
-      "contentLength": 141,
-      "contentDigest": "3e81d70c651a2b9694194050de3f175ed2323df97245693954aef50e122f41f4",
+      "contentLength": 263,
+      "contentDigest": "6efc108e5c7127e5ba774fc180de5378c19dd0dd513db92fa645de96cbf7525d",
       "children": [
         {
-          "contentLength": 141,
-          "contentDigest": "3e81d70c651a2b9694194050de3f175ed2323df97245693954aef50e122f41f4"
+          "contentLength": 263,
+          "contentDigest": "6efc108e5c7127e5ba774fc180de5378c19dd0dd513db92fa645de96cbf7525d"
         }
       ]
     }

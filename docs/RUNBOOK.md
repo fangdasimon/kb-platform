@@ -298,12 +298,25 @@ docker compose -f deploy/compose.yml up -d --no-deps \
 
 恢复步骤：
 
-1. 新建空库（不要覆盖生产库）。
-2. `pg_restore -d <new_db> <dump>`。
-3. `pnpm migrate`，确认 `pnpm migrate:status` 无待执行。
-4. 校验行数：`knowledge_bases` / `documents` / `chunks` / `embeddings` / `messages`。
+```bash
+# 备份（本地 compose；默认写 backups/，已 gitignore）
+pnpm backup:db
+# 输出 file / bytes / sha256；默认保留 14 天
+
+# 恢复到新库（只接受 kb_restore_*，拒绝覆盖源库）
+pnpm restore:db --dump backups/kb-<stamp>.dump --target kb_restore_<stamp> --recreate
+# 流程：template0 建库 -> pg_restore --exit-on-error -> migrate:status -> 13 张表行数对比
+# 任一表不一致或存在待执行迁移时以非 0 退出
+```
+
+手工兜底：
+
+1. 新建空库：`createdb -T template0 <new_db>`（ParadeDB 的 template1 自带扩展/schema，直接用会与 dump 冲突）。
+2. `pg_restore -d <new_db> --no-owner --no-privileges --exit-on-error <dump>`。
+3. `pnpm migrate:status`，确认 `Pending: 0`。
+4. 校验行数：`knowledge_bases` / `documents` / `chunks` / `embeddings` / `conversations` / `messages` / `employees` / `audit_logs` 等。
 5. 起一个临时 api 指向新库，跑冒烟 + `pnpm eval`。
-6. 切流量；旧库保留 48 小时再删。
+6. 切流量；旧库保留 48 小时再删。演练库确认后可删：`docker compose -f deploy/compose.yml exec postgres dropdb -U postgres <new_db>`。
 
 演练：每季度一次，记录耗时与差异。
 
@@ -388,6 +401,6 @@ docker compose -f deploy/compose.yml exec postgres pg_isready
 
 | 日期 | 演练 | 结果 | 耗时 | 改进 |
 |---|---|---|---|---|
-| — | 备份恢复 | 待首次 | — | — |
+| 2026-12-11 | 备份恢复（本地 compose） | 通过：13 张表行数一致，`Pending: 0`，`mismatches: 0` | 备份 6.8MB；恢复 845ms | 目标库从 `template0` 创建，避免 ParadeDB 模板自带扩展/schema 冲突 |
 | — | 镜像回滚 | 待首次 | — | — |
 | — | 越权应急 | 待首次 | — | — |
