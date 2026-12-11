@@ -80,6 +80,7 @@ async function sendToFeishu(text) {
     }
     throw error;
   }
+  console.log('feishu alert delivered');
   return { skipped: false };
 }
 

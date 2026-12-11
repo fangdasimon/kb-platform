@@ -384,7 +384,7 @@ pnpm restore:db --dump backups/kb-<stamp>.dump --target kb_restore_<stamp> --rec
 - 飞书群配置：
   1. 群设置 → 群机器人 → 添加机器人 → **自定义机器人**；
   2. 安全设置二选一：**签名校验**（把 secret 填 `FEISHU_ALERT_SIGN_SECRET`）或**自定义关键词**（默认 `KB告警`，可改 `FEISHU_ALERT_KEYWORD`）；
-  3. 复制 webhook，填入服务器 `.env` 的 `FEISHU_ALERT_WEBHOOK`（不要提交/发送到聊天），然后 `docker compose -f deploy/compose.yml --profile obs up -d --force-recreate alert-relay alertmanager`。
+  3. 复制 webhook，填入服务器 `.env` 的 `FEISHU_ALERT_WEBHOOK`（不要提交/发送到聊天），然后 `docker compose --env-file .env -f deploy/compose.yml --profile obs up -d --force-recreate alert-relay alertmanager`。
 - 验证：`docker compose ... exec -T alertmanager amtool alert add alertname=p4_test severity=page --annotation=summary="relay test"`，飞书群应收到一条文本。
 - 没有配置 `FEISHU_ALERT_WEBHOOK` 时 relay 只记录日志、告警仍可在 Prometheus/Alertmanager 页面查看；生产上线前必须配置。
 - 本机 Grafana 匿名 Admin 仅开发便利；生产设 `GRAFANA_ANONYMOUS_ENABLED=false` 并配置管理员密码。
