@@ -1,9 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
+import { MODEL_HTTP_CLIENT, type ModelHttpClient } from '../resilience/model-http.client';
 import type { RerankDocumentResult, RerankProvider } from './rerank-provider.port';
-
-const RERANK_TIMEOUT_MS = 15_000;
 
 interface RerankResponse {
   results?: Array<{ index?: unknown; relevance_score?: unknown }>;
@@ -14,11 +13,16 @@ export class OpenAiRerankProvider implements RerankProvider {
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly model: string;
+  private readonly timeoutMs: number;
 
-  constructor(config: AppConfigService) {
+  constructor(
+    config: AppConfigService,
+    @Inject(MODEL_HTTP_CLIENT) private readonly client: ModelHttpClient,
+  ) {
     this.baseUrl = config.modelBaseUrl.replace(/\/$/, '');
     this.apiKey = config.modelApiKey;
     this.model = config.rerankModel;
+    this.timeoutMs = config.rerankTimeoutMs;
   }
 
   async rerank(query: string, documents: string[], topN?: number): Promise<RerankDocumentResult[]> {
@@ -26,24 +30,24 @@ export class OpenAiRerankProvider implements RerankProvider {
       return [];
     }
 
-    const response = await fetch(`${this.baseUrl}/rerank`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
+    const response = await this.client.request(
+      'rerank',
+      `${this.baseUrl}/rerank`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: this.model,
+          query,
+          documents,
+          ...(topN === undefined ? {} : { top_n: topN }),
+        }),
       },
-      body: JSON.stringify({
-        model: this.model,
-        query,
-        documents,
-        ...(topN === undefined ? {} : { top_n: topN }),
-      }),
-      signal: AbortSignal.timeout(RERANK_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
-      throw new Error(`rerank request failed with status ${response.status}`);
-    }
+      { timeoutMs: this.timeoutMs, maxAttempts: 1 },
+    );
 
     const body = (await response.json()) as RerankResponse;
     if (!Array.isArray(body.results)) {

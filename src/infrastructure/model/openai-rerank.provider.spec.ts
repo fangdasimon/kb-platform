@@ -1,13 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MetricsService } from '../../common/metrics/metrics.service';
 import type { AppConfigService } from '../../config/app-config.service';
+import { ModelHttpClient } from '../resilience/model-http.client';
 import { OpenAiRerankProvider } from './openai-rerank.provider';
 
 const config = {
   modelBaseUrl: 'http://model.local/v1/',
   modelApiKey: 'secret-key',
   rerankModel: 'rerank-model',
+  rerankTimeoutMs: 60_000,
 } as unknown as AppConfigService;
+
+function createClient(): ModelHttpClient {
+  return new ModelHttpClient(
+    {
+      maxAttempts: 1,
+      retryBaseMs: 0,
+      retryMaxMs: 0,
+      circuitFailureThreshold: 100,
+      circuitCooldownMs: 0,
+    },
+    new MetricsService('test'),
+  );
+}
 
 describe('OpenAiRerankProvider', () => {
   afterEach(() => {
@@ -31,7 +47,7 @@ describe('OpenAiRerankProvider', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiRerankProvider(config);
+    const provider = new OpenAiRerankProvider(config, createClient());
     const results = await provider.rerank('年假', ['a', 'b'], 2);
 
     expect(results).toEqual([
@@ -59,7 +75,7 @@ describe('OpenAiRerankProvider', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    const provider = new OpenAiRerankProvider(config);
+    const provider = new OpenAiRerankProvider(config, createClient());
 
     await expect(provider.rerank('年假', [])).resolves.toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -68,7 +84,7 @@ describe('OpenAiRerankProvider', () => {
   it('rejects a non-success response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
 
-    const provider = new OpenAiRerankProvider(config);
+    const provider = new OpenAiRerankProvider(config, createClient());
     await expect(provider.rerank('年假', ['a'])).rejects.toThrowError(/503/);
   });
 
@@ -82,7 +98,7 @@ describe('OpenAiRerankProvider', () => {
       }),
     );
 
-    const provider = new OpenAiRerankProvider(config);
+    const provider = new OpenAiRerankProvider(config, createClient());
     await expect(provider.rerank('年假', ['a'])).rejects.toThrowError(/no usable results/);
   });
 
@@ -92,7 +108,7 @@ describe('OpenAiRerankProvider', () => {
       vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({}) }),
     );
 
-    const provider = new OpenAiRerankProvider(config);
+    const provider = new OpenAiRerankProvider(config, createClient());
     await expect(provider.rerank('年假', ['a'])).rejects.toThrowError(/results/);
   });
 });

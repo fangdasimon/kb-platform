@@ -21,6 +21,24 @@ export const envSchema = z.object({
   ),
   // Worker Prometheus endpoint; 0 picks a free port (tests).
   METRICS_PORT: z.coerce.number().int().min(0).max(65535).default(9464),
+  // Per-attempt timeouts for model gateway calls.
+  CHAT_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(60_000),
+  EMBEDDING_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(30_000),
+  RERANK_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(15_000),
+  // Bounded retries for idempotent model calls.
+  MODEL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(5).default(3),
+  MODEL_RETRY_BASE_MS: z.coerce.number().int().min(0).max(5_000).default(300),
+  MODEL_RETRY_MAX_MS: z.coerce.number().int().min(0).max(30_000).default(2_000),
+  MODEL_CIRCUIT_FAILURE_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
+  MODEL_CIRCUIT_COOLDOWN_MS: z.coerce.number().int().min(0).max(300_000).default(30_000),
+  // Ingress rate limiting (per hashed identity if present, otherwise peer IP).
+  RATE_LIMIT_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
+  RATE_LIMIT_BURST: z.coerce.number().int().min(1).default(10),
+  RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(600),
   DATABASE_URL: z.url(),
   REDIS_URL: z
     .url()

@@ -1,0 +1,137 @@
+import { EventEmitter } from 'node:events';
+
+import { describe, expect, it, vi } from 'vitest';
+
+import { runWithRequestContext } from '../logging/request-context';
+import { MetricsService } from '../metrics/metrics.service';
+import { createRateLimitMiddleware } from './rate-limit.middleware';
+import { RateLimiter } from './rate-limiter';
+
+interface FakeResponse extends EventEmitter {
+  statusCode: number;
+  body?: string;
+  headers: Record<string, string>;
+  setHeader: (name: string, value: string) => void;
+  end: (body?: string) => void;
+}
+
+function createResponse(): FakeResponse {
+  const response = new EventEmitter() as FakeResponse;
+  response.statusCode = 200;
+  response.headers = {};
+  response.setHeader = (name, value) => {
+    response.headers[name.toLowerCase()] = value;
+  };
+  response.end = (body) => {
+    response.body = body;
+  };
+  return response;
+}
+
+function createLimiter(): RateLimiter {
+  return new RateLimiter({ perMinute: 1, burst: 1, globalPerMinute: 10_000 });
+}
+
+describe('rate limit middleware', () => {
+  it('skips health and metrics probes', () => {
+    const check = vi.fn();
+    const limiter = { check } as unknown as RateLimiter;
+    const middleware = createRateLimitMiddleware({
+      limiter,
+      metrics: new MetricsService('kb-test'),
+      enabled: true,
+    });
+
+    for (const path of ['/health', '/metrics']) {
+      const next = vi.fn();
+      middleware({ method: 'GET', originalUrl: path, headers: {} }, createResponse(), next);
+      expect(next).toHaveBeenCalledTimes(1);
+    }
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('returns a 429 envelope with Retry-After and counts the rejection', async () => {
+    const metrics = new MetricsService('kb-test');
+    const middleware = createRateLimitMiddleware({
+      limiter: createLimiter(),
+      metrics,
+      enabled: true,
+    });
+    const request = {
+      method: 'POST',
+      originalUrl: '/qa/stream',
+      headers: { 'x-union-id': 'union-1' },
+      socket: { remoteAddress: '127.0.0.1' },
+    };
+    const firstNext = vi.fn();
+    middleware(request, createResponse(), firstNext);
+    expect(firstNext).toHaveBeenCalledTimes(1);
+
+    const response = createResponse();
+    runWithRequestContext({ requestId: 'req-429', entryPoint: 'http' }, () => {
+      middleware(request, response, vi.fn());
+    });
+
+    expect(response.statusCode).toBe(429);
+    expect(Number(response.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+    expect((request as { metricsRoute?: string }).metricsRoute).toBe('rate_limited');
+    expect(JSON.parse(response.body ?? '{}')).toEqual({
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'too many requests',
+        requestId: 'req-429',
+      },
+    });
+    const text = await metrics.render();
+    expect(text).toMatch(/kb_rate_limited_total\{[^}]*scope="identity"[^}]*\} 1/);
+  });
+
+  it('keys by a hash of the union id and falls back to the peer address', () => {
+    const checks: string[] = [];
+    const limiter = {
+      check: (key: string) => {
+        checks.push(key);
+        return { allowed: true, scope: 'identity' as const, retryAfterMs: 0 };
+      },
+    } as unknown as RateLimiter;
+    const middleware = createRateLimitMiddleware({
+      limiter,
+      metrics: new MetricsService('kb-test'),
+      enabled: true,
+    });
+
+    middleware(
+      { method: 'GET', originalUrl: '/documents', headers: { 'x-union-id': 'union-1' } },
+      createResponse(),
+      vi.fn(),
+    );
+    middleware(
+      {
+        method: 'GET',
+        originalUrl: '/documents',
+        headers: {},
+        socket: { remoteAddress: '10.0.0.7' },
+      },
+      createResponse(),
+      vi.fn(),
+    );
+
+    expect(checks[0]).toMatch(/^u:[0-9a-f]{64}$/);
+    expect(checks[0]).not.toContain('union-1');
+    expect(checks[1]).toBe('ip:10.0.0.7');
+  });
+
+  it('does nothing when disabled', () => {
+    const check = vi.fn();
+    const limiter = { check } as unknown as RateLimiter;
+    const next = vi.fn();
+    createRateLimitMiddleware({
+      limiter,
+      metrics: new MetricsService('kb-test'),
+      enabled: false,
+    })({ method: 'GET', originalUrl: '/qa/stream', headers: {} }, createResponse(), next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(check).not.toHaveBeenCalled();
+  });
+});

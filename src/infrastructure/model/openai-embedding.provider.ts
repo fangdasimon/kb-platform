@@ -1,9 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
+import { MODEL_HTTP_CLIENT, type ModelHttpClient } from '../resilience/model-http.client';
 import type { EmbeddingProvider } from './embedding-provider.port';
-
-const EMBEDDING_TIMEOUT_MS = 30_000;
 
 interface EmbeddingResponseItem {
   index?: unknown;
@@ -16,12 +15,17 @@ export class OpenAiEmbeddingProvider implements EmbeddingProvider {
   private readonly apiKey: string;
   private readonly model: string;
   private readonly dimension: number;
+  private readonly timeoutMs: number;
 
-  constructor(config: AppConfigService) {
+  constructor(
+    config: AppConfigService,
+    @Inject(MODEL_HTTP_CLIENT) private readonly client: ModelHttpClient,
+  ) {
     this.baseUrl = config.modelBaseUrl.replace(/\/$/, '');
     this.apiKey = config.modelApiKey;
     this.model = config.embeddingModel;
     this.dimension = config.embeddingDim;
+    this.timeoutMs = config.embeddingTimeoutMs;
   }
 
   async embed(text: string): Promise<number[]> {
@@ -41,19 +45,19 @@ export class OpenAiEmbeddingProvider implements EmbeddingProvider {
       throw new Error('embedding text is empty');
     }
 
-    const response = await fetch(`${this.baseUrl}/embeddings`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
+    const response = await this.client.request(
+      'embedding',
+      `${this.baseUrl}/embeddings`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ model: this.model, input: texts }),
       },
-      body: JSON.stringify({ model: this.model, input: texts }),
-      signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
-      throw new Error(`embedding request failed with status ${response.status}`);
-    }
+      { timeoutMs: this.timeoutMs },
+    );
 
     const body = (await response.json()) as { data?: EmbeddingResponseItem[] };
     const data = body.data;

@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
+import { MODEL_HTTP_CLIENT, type ModelHttpClient } from '../resilience/model-http.client';
 import type { ChatCompletionOptions, ChatMessage, ChatProvider } from './chat-provider.port';
 
-const CHAT_TIMEOUT_MS = 60_000;
 const TEMPERATURE = 0;
 const MAX_TOKENS = 1024;
 
@@ -20,33 +20,38 @@ export class OpenAiChatProvider implements ChatProvider {
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly model: string;
+  private readonly timeoutMs: number;
 
-  constructor(config: AppConfigService) {
+  constructor(
+    config: AppConfigService,
+    @Inject(MODEL_HTTP_CLIENT) private readonly client: ModelHttpClient,
+  ) {
     this.baseUrl = config.modelBaseUrl.replace(/\/$/, '');
     this.apiKey = config.modelApiKey;
     this.model = config.chatModel;
+    this.timeoutMs = config.chatTimeoutMs;
   }
 
   async complete(messages: ChatMessage[], options: ChatCompletionOptions = {}): Promise<string> {
-    const response = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
+    const response = await this.client.request(
+      'chat',
+      `${this.baseUrl}/chat/completions`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: this.model,
+          messages,
+          temperature: options.temperature ?? TEMPERATURE,
+          max_tokens: options.maxTokens ?? MAX_TOKENS,
+          stream: false,
+        }),
       },
-      body: JSON.stringify({
-        model: this.model,
-        messages,
-        temperature: options.temperature ?? TEMPERATURE,
-        max_tokens: options.maxTokens ?? MAX_TOKENS,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
-      throw new Error(`chat request failed with status ${response.status}`);
-    }
+      { timeoutMs: this.timeoutMs },
+    );
 
     const body = (await response.json()) as ChatCompletionResponse;
     const content = body.choices?.[0]?.message?.content;
@@ -58,25 +63,26 @@ export class OpenAiChatProvider implements ChatProvider {
   }
 
   async *stream(messages: ChatMessage[]): AsyncIterable<string> {
-    const response = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
+    const response = await this.client.request(
+      'chat',
+      `${this.baseUrl}/chat/completions`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: this.model,
+          messages,
+          temperature: TEMPERATURE,
+          max_tokens: MAX_TOKENS,
+          stream: true,
+        }),
       },
-      body: JSON.stringify({
-        model: this.model,
-        messages,
-        temperature: TEMPERATURE,
-        max_tokens: MAX_TOKENS,
-        stream: true,
-      }),
-      signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
-    });
+      { timeoutMs: this.timeoutMs },
+    );
 
-    if (!response.ok) {
-      throw new Error(`chat request failed with status ${response.status}`);
-    }
     if (!response.body) {
       throw new Error('chat response has no body');
     }
