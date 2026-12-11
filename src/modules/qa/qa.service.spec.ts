@@ -1,5 +1,7 @@
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
+import { runWithRequestContext } from '../../common/logging/request-context';
 import type { AppConfigService } from '../../config/app-config.service';
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import type { AclService } from '../acl/acl.service';
@@ -23,7 +25,7 @@ import {
   QaService,
 } from './qa.service';
 
-const config = { qaKbId: 'kb-1' } as unknown as AppConfigService;
+const config = { qaKbId: 'kb-1', logFullContent: false } as unknown as AppConfigService;
 const TEST_GROUP = '00000000-0000-4000-8000-0000000000aa';
 
 const DEFAULT_ACCESS: UserAccess = {
@@ -776,5 +778,38 @@ describe('QaService', () => {
       expect.objectContaining({ maxClassification: 1 }),
     );
     expect(captured[1]?.content).toContain('问题：年假能休几天啊');
+  });
+
+  it('logs outcome and timings with the request id and a hashed question', async () => {
+    const { service } = createService();
+    const log = vi.spyOn(Logger.prototype, 'log');
+
+    await runWithRequestContext({ requestId: 'req-qa-log', entryPoint: 'http' }, async () => {
+      await service.answer({
+        unionId: 'union-1',
+        channel: 'web',
+        conversationKey: 'session-1',
+        question: '年假有几天？',
+      });
+    });
+
+    const messages: unknown[] = log.mock.calls.map((call) => call[0] as unknown);
+    const entry = messages.find(
+      (message): message is Record<string, unknown> =>
+        typeof message === 'object' &&
+        message !== null &&
+        (message as Record<string, unknown>).event === 'qa_answer_completed',
+    );
+
+    expect(entry).toMatchObject({
+      requestId: 'req-qa-log',
+      entryPoint: 'http',
+      channel: 'web',
+      outcome: 'answered',
+      referenceCount: 1,
+      contentLength: 6,
+    });
+    expect(entry?.contentHash).toMatch(/^[0-9a-f]{16}$/);
+    expect(entry).not.toHaveProperty('content');
   });
 });

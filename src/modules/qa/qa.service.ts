@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { contentForLog } from '../../common/logging/pino-logger';
+import { currentEntryPoint, currentRequestId } from '../../common/logging/request-context';
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
@@ -59,6 +61,9 @@ const NON_RETRIEVAL_REPLIES: Partial<Record<QueryIntent, string>> = {
   out_of_scope: OUT_OF_SCOPE_REPLY,
 };
 
+export type QaOutcome =
+  'answered' | 'no_answer' | 'permission_denied' | 'non_retrieval' | 'inactive';
+
 export class UnknownEmployeeError extends Error {
   constructor() {
     super('employee is not active or not found');
@@ -112,6 +117,14 @@ export class QaService {
       throw new Error('channel, conversationKey and unionId are required');
     }
 
+    const startedAt = Date.now();
+    let firstTokenAt: number | undefined;
+    let searchMs: number | null = null;
+    let rerankMs: number | null = null;
+    let contextMs: number | null = null;
+    let generationMs: number | null = null;
+    let outcome: QaOutcome = 'answered';
+
     const access = request.access ?? (await this.acl.getUserAccessByUnionId(request.unionId));
     if (!access || access.status !== 'active') {
       // Unknown or left employees get a permission answer, not a 500 and not a
@@ -125,6 +138,18 @@ export class QaService {
         reason: access ? 'EMPLOYEE_INACTIVE' : 'EMPLOYEE_NOT_FOUND',
       });
       await onReferences([]);
+      this.logAnswer({
+        request,
+        question,
+        startedAt,
+        outcome: 'inactive',
+        firstTokenAt,
+        searchMs,
+        rerankMs,
+        contextMs,
+        generationMs,
+        referenceCount: 0,
+      });
       return { answer: INACTIVE_EMPLOYEE_REPLY, references: [] };
     }
 
@@ -138,12 +163,14 @@ export class QaService {
     let rendered: QaAnswer;
 
     if (!RETRIEVAL_INTENTS.has(understanding.intent)) {
+      outcome = 'non_retrieval';
       rendered = {
         answer: NON_RETRIEVAL_REPLIES[understanding.intent] ?? GREETING_REPLY,
         references: [],
       };
       await onReferences([]);
     } else {
+      const searchStartedAt = Date.now();
       const candidates =
         access.groups.length === 0
           ? []
@@ -153,6 +180,7 @@ export class QaService {
               RETRIEVAL_CANDIDATE_LIMIT,
               scope,
             );
+      searchMs = Date.now() - searchStartedAt;
 
       if (candidates.length === 0) {
         // Empty scoped recall is either "nothing matches" or "the matching
@@ -172,19 +200,26 @@ export class QaService {
             reason: 'ACL_DENIED',
           });
         }
+        outcome = denied.length > 0 ? 'permission_denied' : 'no_answer';
         rendered =
           denied.length > 0
             ? permissionDenialAnswer(denied.map((match) => match.title))
             : { answer: NO_ANSWER, references: [] };
         await onReferences([]);
       } else {
+        const rerankStartedAt = Date.now();
         const reranked = await this.rerank.rerank(understanding.rewriteQuery, candidates, {
           topN: 10,
           minScore: RERANK_QA_MIN_SCORE,
           relativeFloor: true,
         });
         const selected = await this.mmr.select(reranked, { topN: ANSWER_TOP_K });
+        rerankMs = Date.now() - rerankStartedAt;
+
+        const contextStartedAt = Date.now();
         const contexts = await this.context.expand(selected, scope);
+        contextMs = Date.now() - contextStartedAt;
+
         const items = buildContextItems(contexts);
         await onReferences(toQaReferences(items));
         const messages = buildQaMessages(
@@ -196,11 +231,14 @@ export class QaService {
           })),
         );
 
+        const generationStartedAt = Date.now();
         let raw = '';
         for await (const token of this.chat.stream(messages)) {
+          firstTokenAt ??= Date.now();
           raw += token;
           await onToken(token);
         }
+        generationMs = Date.now() - generationStartedAt;
 
         rendered = renderAnswer(raw, items);
         if (rendered.answer.length === 0) {
@@ -214,11 +252,13 @@ export class QaService {
         // unauthorized document matches the query, say "no permission" instead
         // of "no such policy" (SPEC §3.7).
         if (isNoAnswerAnswer(rendered.answer)) {
+          outcome = 'no_answer';
           const denied = await this.retrieval.probeDeniedDocuments(
             understanding.rewriteQuery,
             this.config.qaKbId,
           );
           if (denied.length > 0) {
+            outcome = 'permission_denied';
             await this.audit.record({
               actorId: access.employeeId,
               action: 'qa.answer',
@@ -245,6 +285,53 @@ export class QaService {
 
     await this.repository.saveExchange(exchange);
 
+    this.logAnswer({
+      request,
+      question,
+      startedAt,
+      outcome,
+      firstTokenAt,
+      searchMs,
+      rerankMs,
+      contextMs,
+      generationMs,
+      referenceCount: rendered.references.length,
+    });
+
     return rendered;
+  }
+
+  private logAnswer(input: {
+    request: QaRequest;
+    question: string;
+    startedAt: number;
+    outcome: QaOutcome;
+    firstTokenAt?: number;
+    searchMs: number | null;
+    rerankMs: number | null;
+    contextMs: number | null;
+    generationMs: number | null;
+    referenceCount: number;
+  }): void {
+    this.logger.log(
+      {
+        event: 'qa_answer_completed',
+        requestId: currentRequestId() ?? null,
+        entryPoint: currentEntryPoint() ?? null,
+        channel: input.request.channel,
+        outcome: input.outcome,
+        durationMs: Date.now() - input.startedAt,
+        firstTokenMs:
+          input.firstTokenAt === undefined ? null : input.firstTokenAt - input.startedAt,
+        searchMs: input.searchMs,
+        rerankMs: input.rerankMs,
+        contextMs: input.contextMs,
+        generationMs: input.generationMs,
+        referenceCount: input.referenceCount,
+        // Never log the question itself outside explicit local debugging.
+        ...contentForLog(input.question, this.config.logFullContent),
+      },
+      'qa answer completed',
+    );
   }
 }

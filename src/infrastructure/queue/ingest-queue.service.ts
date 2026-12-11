@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { Queue, RedisOptions } from 'bullmq';
 
+import { currentRequestId } from '../../common/logging/request-context';
 import { AppConfigService } from '../../config/app-config.service';
 import { createIngestQueue, enqueueIngestJob, type IngestJobData } from './ingest-queue';
 import { parseRedisUrl } from './redis-connection';
@@ -13,7 +14,7 @@ export class IngestQueueService implements OnModuleDestroy {
   constructor(private readonly config: AppConfigService) {}
 
   async enqueueDocument(documentId: string): Promise<{ taskId: string }> {
-    return enqueueIngestJob(this.getQueue(), documentId);
+    return enqueueIngestJob(this.getQueue(), documentId, { requestId: currentRequestId() });
   }
 
   async onModuleDestroy(): Promise<void> {

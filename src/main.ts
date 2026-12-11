@@ -1,13 +1,18 @@
 import 'reflect-metadata';
 
-import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module';
+import { APP_LOGGER, NEST_LOGGER } from './common/logging/logging.module';
+import { NestPinoLogger } from './common/logging/nest-pino.logger';
+import { createPinoLogger, type RequestLogger } from './common/logging/pino-logger';
+import { createRequestIdMiddleware } from './common/logging/request-id.middleware';
 import { AppConfigService } from './config/app-config.service';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(app.get<NestPinoLogger>(NEST_LOGGER));
+  app.use(createRequestIdMiddleware({ logger: app.get<RequestLogger>(APP_LOGGER) }));
   app.enableShutdownHooks();
 
   const config = app.get(AppConfigService);
@@ -15,7 +20,22 @@ async function bootstrap(): Promise<void> {
 }
 
 void bootstrap().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  Logger.error(message, undefined, 'Bootstrap');
+  // The Nest logger may not exist yet; emit one structured line before exiting.
+  const logger = createPinoLogger({
+    service: 'kb-api',
+    environment: process.env.NODE_ENV ?? 'development',
+    level: process.env.LOG_LEVEL ?? 'info',
+  });
+  logger.fatal(
+    {
+      event: 'bootstrap_failed',
+      err: {
+        type: error instanceof Error ? error.name : 'Error',
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      },
+    },
+    'service failed to start',
+  );
   process.exitCode = 1;
 });

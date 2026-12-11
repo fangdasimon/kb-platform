@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { currentEntryPoint, currentRequestId } from '../../../common/logging/request-context';
 import { QaService, UnknownEmployeeError } from '../../qa/qa.service';
 import { FeishuEventDeduplicator } from './event-deduplicator';
 import type { FeishuMessenger } from './feishu.port';
@@ -183,5 +184,19 @@ describe('FeishuMessageHandler', () => {
     );
 
     expect(sendText).toHaveBeenCalledWith('oc_1', expect.stringContaining('未找到你的员工信息'));
+  });
+
+  it('answers an event under the event id as request id', async () => {
+    const seen: Array<{ requestId?: string; entryPoint?: string }> = [];
+    const { handler } = createHandler(() => {
+      seen.push({ requestId: currentRequestId(), entryPoint: currentEntryPoint() });
+      return Promise.resolve({ answer: FINAL_ANSWER, references: [] });
+    });
+    const event = createMessageEvent();
+    event.header.event_id = 'evt_feishu_1234';
+
+    await handler.handle(event);
+
+    expect(seen).toEqual([{ requestId: 'evt_feishu_1234', entryPoint: 'feishu' }]);
   });
 });

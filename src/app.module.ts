@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { LoggingModule } from './common/logging/logging.module';
 import { ShutdownService } from './common/shutdown.service';
 import { AppConfigModule } from './config/app-config.module';
 import { HealthModule } from './health/health.module';
@@ -9,7 +10,15 @@ import { IngestModule } from './modules/ingest/ingest.module';
 import { QaModule } from './modules/qa/qa.module';
 
 @Module({
-  imports: [AppConfigModule, ChannelModule, QaModule, IngestModule, AdminModule, HealthModule],
+  imports: [
+    AppConfigModule,
+    LoggingModule.forRoot('api'),
+    ChannelModule,
+    QaModule,
+    IngestModule,
+    AdminModule,
+    HealthModule,
+  ],
   providers: [ShutdownService],
 })
 export class AppModule {}

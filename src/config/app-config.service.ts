@@ -19,6 +19,22 @@ export class AppConfigService {
     return this.config.get('LOG_FULL_CONTENT', { infer: true });
   }
 
+  get logLevel(): Env['LOG_LEVEL'] {
+    return this.config.get('LOG_LEVEL', { infer: true });
+  }
+
+  get sentryDsn(): Env['SENTRY_DSN'] {
+    return this.config.get('SENTRY_DSN', { infer: true });
+  }
+
+  get sentryEnvironment(): Env['SENTRY_ENVIRONMENT'] {
+    return this.config.get('SENTRY_ENVIRONMENT', { infer: true });
+  }
+
+  get appRelease(): Env['APP_RELEASE'] {
+    return this.config.get('APP_RELEASE', { infer: true });
+  }
+
   get databaseUrl(): Env['DATABASE_URL'] {
     return this.config.get('DATABASE_URL', { infer: true });
   }
