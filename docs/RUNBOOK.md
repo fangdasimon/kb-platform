@@ -223,10 +223,32 @@ UC-5 演练（离职）：
 
 - 模型调用：每次请求有超时（`CHAT_TIMEOUT_MS=60s` / `EMBEDDING_TIMEOUT_MS=30s` / `RERANK_TIMEOUT_MS=15s`）；429/408/5xx/网络错误/超时按指数退避 + 抖动重试（`MODEL_MAX_ATTEMPTS=3`、`MODEL_RETRY_BASE_MS=300`），每次退避（含 `Retry-After`）都被 `MODEL_RETRY_MAX_MS=2000` 硬上限截断；400/401/403 等不重试。重排只在该上限内由 RerankService 重试一次，不叠加客户端重试。
 - 熔断：chat/embedding/rerank 各自独立，连续 `MODEL_CIRCUIT_FAILURE_THRESHOLD=5` 次最终失败后打开，从**失败发生时刻**起冷却 `MODEL_CIRCUIT_COOLDOWN_MS=30s`，冷却后放一个探针；打开期间重排直接回退 RRF 顺序，不拖满用户延迟。并发下旧请求的成功不会提前关闭已打开的熔断。
+- 并发闸门：每个端点最多 `MODEL_MAX_CONCURRENCY=8` 个在途调用，超出排队；排队超过 `MODEL_QUEUE_TIMEOUT_MS=30s` 快速失败（该失败不计入熔断，因为不是上游故障）。观察 `kb_model_in_flight`、`kb_model_queue_wait_seconds`、`kb_model_failures_total{endpoint,status}`。
 - 入口限流：按 `x-union-id` 的 SHA-256 键（无身份按对端 IP）做令牌桶，默认 60 次/分钟、突发 10，全局 600 次/分钟；超限返回 429 `{error:{code:"RATE_LIMITED",...}}` + `Retry-After`（秒）。`/health`、`/metrics` 不限流。限流状态在进程内存储，多副本部署需改为 Redis。
 - 观察：`kb_model_requests_total{endpoint,result}`（result=success/error/circuit_open）、`kb_model_retries_total{endpoint}`、`kb_model_request_duration_seconds{endpoint}`、`kb_rate_limited_total{scope}`。
 - 关闭限流：`RATE_LIMIT_ENABLED=false`（仅本地/压测临时使用，生产保持开启）。
 - 标签只允许路由模板、状态类、固定枚举；不要加 `unionId`、`requestId`、原始 URL。
+
+### 2.7 压测（T-043）
+
+```bash
+# 仅本地 compose；容量测试时先临时关限流（会写进 compose 环境）
+RATE_LIMIT_ENABLED=false DB_POOL_MAX=20 docker compose -f deploy/compose.yml up -d api worker
+
+# 50 并发 SSE（k6 镜像，脚本只读挂载）
+docker run --rm --network kb-platform-local -v "$PWD/scripts/loadtest:/scripts:ro" -v /tmp/kbtest:/out \
+  -e BASE_URL=http://api:3000 -e UNION_ID="<本地 demo union>" -e VUS=50 -e DURATION=60s \
+  -e ID_PREFIX=k6-post grafana/k6:1.3.0 run --summary-export=/out/k6.json /scripts/qa-stream.js
+
+# 从 API 日志按 request id 汇总首字/分段耗时（T-039 的 qa_answer_completed）
+docker compose -f deploy/compose.yml logs --no-color --since 10m api > /tmp/kbtest/api.log
+pnpm loadtest:summary --file /tmp/kbtest/api.log --prefix k6-post
+```
+
+- 首字与完整回答的 P50/P95/P99 以服务端 `qa_answer_completed` 为准（k6 只能测完整 SSE）；错误率以 k6 `qa_errors` 与日志 `http_request_failed` 交叉核对。
+- 容量测试关闭限流只为测管线能力；生产默认 60 次/分钟/身份、突发 10、全局 600。
+- 压测后把 `DB_POOL_MAX`/`RATE_LIMIT_ENABLED` 恢复默认值并重建 api。
+- 2026-12-11 实测：本机网关渠道 `max_concurrency=0`（不限制），50 并发时上游 chat 挂起 7–13 分钟；应用侧检索/DB 正常。目标容量评估见 `docs/evals/runs/2026-12-11-p4-t043-loadtest.md`。
 
 ---
 
@@ -299,22 +321,25 @@ docker compose -f deploy/compose.yml up -d --no-deps \
 恢复步骤：
 
 ```bash
-# 备份（本地 compose；默认写 backups/，已 gitignore）
+# 备份（本地 compose；默认写 backups/，已 gitignore；文件权限 0600）
 pnpm backup:db
-# 输出 file / bytes / sha256；默认保留 14 天
+# 输出 file / bytes / sha256；默认保留 14 天，只清理 kb-*.dump
 
-# 恢复到新库（只接受 kb_restore_*，拒绝覆盖源库）
+# 恢复到新库（只接受 kb_restore_*，拒绝覆盖源库；有 .sha256 时先校验）
 pnpm restore:db --dump backups/kb-<stamp>.dump --target kb_restore_<stamp> --recreate
 # 流程：template0 建库 -> pg_restore --exit-on-error -> migrate:status -> 13 张表行数对比
 # 任一表不一致或存在待执行迁移时以非 0 退出
 ```
+
+> 每月归档请放在单独目录或命名为 `monthly-*`；`--retain-days` 只清理 `kb-*.dump`。
+> 备份包含全部文档元数据与审计记录，等同机密数据：目录权限受限，禁止提交/外传。
 
 手工兜底：
 
 1. 新建空库：`createdb -T template0 <new_db>`（ParadeDB 的 template1 自带扩展/schema，直接用会与 dump 冲突）。
 2. `pg_restore -d <new_db> --no-owner --no-privileges --exit-on-error <dump>`。
 3. `pnpm migrate:status`，确认 `Pending: 0`。
-4. 校验行数：`knowledge_bases` / `documents` / `chunks` / `embeddings` / `conversations` / `messages` / `employees` / `audit_logs` 等。
+4. 校验**恢复库**行数（不是源库）：`knowledge_bases` / `documents` / `chunks` / `embeddings` / `conversations` / `messages` / `employees` / `audit_logs` 等。
 5. 起一个临时 api 指向新库，跑冒烟 + `pnpm eval`。
 6. 切流量；旧库保留 48 小时再删。演练库确认后可删：`docker compose -f deploy/compose.yml exec postgres dropdb -U postgres <new_db>`。
 

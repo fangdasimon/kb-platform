@@ -1,6 +1,7 @@
 import type { MetricsService, ModelEndpoint } from '../../common/metrics/metrics.service';
 import { CircuitBreaker, CircuitOpenError } from './circuit-breaker';
 import { retryWithBackoff } from './retry';
+import { Semaphore, SemaphoreTimeoutError } from './semaphore';
 
 export const MODEL_HTTP_CLIENT = Symbol('MODEL_HTTP_CLIENT');
 
@@ -22,6 +23,10 @@ export interface ModelHttpClientOptions {
   retryMaxMs: number;
   circuitFailureThreshold: number;
   circuitCooldownMs: number;
+  /** Max concurrent calls per endpoint; excess calls queue instead of hammering. */
+  maxConcurrency: number;
+  /** How long a call may wait for a slot before failing fast. */
+  queueTimeoutMs: number;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
@@ -41,7 +46,9 @@ export interface ModelRequestOptions {
  */
 export class ModelHttpClient {
   private readonly breakers: Record<ModelEndpoint, CircuitBreaker>;
+  private readonly semaphores: Record<ModelEndpoint, Semaphore>;
   private readonly fetchImpl: typeof fetch;
+  private readonly queueTimeoutMs: number;
 
   constructor(
     options: ModelHttpClientOptions,
@@ -56,14 +63,30 @@ export class ModelHttpClient {
         failureThreshold: options.circuitFailureThreshold,
         cooldownMs: options.circuitCooldownMs,
         now: options.now,
-        // 4xx client errors mean the gateway is reachable; do not open.
-        isFailure: (error) => !(error instanceof ModelHttpError) || error.retryable,
+        // 4xx client errors mean the gateway is reachable; local queue
+        // saturation is our own backpressure. A 429 is quota pressure, not an
+        // outage: retry it, but do not black out the endpoint for 30s.
+        isFailure: (error) => {
+          if (error instanceof SemaphoreTimeoutError) {
+            return false;
+          }
+          if (error instanceof ModelHttpError) {
+            return error.retryable && error.status !== 429;
+          }
+          return true;
+        },
       });
     this.breakers = {
       chat: makeBreaker(),
       embedding: makeBreaker(),
       rerank: makeBreaker(),
     };
+    this.semaphores = {
+      chat: new Semaphore(options.maxConcurrency),
+      embedding: new Semaphore(options.maxConcurrency),
+      rerank: new Semaphore(options.maxConcurrency),
+    };
+    this.queueTimeoutMs = options.queueTimeoutMs;
     this.retryOptions = {
       maxAttempts: options.maxAttempts,
       baseDelayMs: options.retryBaseMs,
@@ -99,24 +122,35 @@ export class ModelHttpClient {
       const response = await this.breakers[endpoint].execute(() =>
         retryWithBackoff(
           async () => {
-            const response = await this.fetchImpl(url, {
-              ...init,
-              signal: AbortSignal.timeout(options.timeoutMs),
-            });
-            if (response.ok) {
-              return response;
+            const waitStartedAt = Date.now();
+            const release = await this.semaphores[endpoint].acquire(this.queueTimeoutMs);
+            this.metrics.recordModelQueueWait(endpoint, Date.now() - waitStartedAt);
+            this.metrics.incModelInFlight(endpoint);
+            try {
+              const response = await this.fetchImpl(url, {
+                ...init,
+                signal: AbortSignal.timeout(options.timeoutMs),
+              });
+              if (response.ok) {
+                return response;
+              }
+              throw new ModelHttpError(
+                response.status,
+                isRetryableStatus(response.status),
+                parseRetryAfter(response.headers?.get?.('retry-after') ?? null),
+                `model request failed with status ${response.status}`,
+              );
+            } finally {
+              this.metrics.decModelInFlight(endpoint);
+              release();
             }
-            throw new ModelHttpError(
-              response.status,
-              isRetryableStatus(response.status),
-              parseRetryAfter(response.headers?.get?.('retry-after') ?? null),
-              `model request failed with status ${response.status}`,
-            );
           },
           {
             ...this.retryOptions,
             maxAttempts: options.maxAttempts ?? this.retryOptions.maxAttempts,
-            shouldRetry: (error) => !(error instanceof ModelHttpError) || error.retryable,
+            shouldRetry: (error) =>
+              !(error instanceof SemaphoreTimeoutError) &&
+              (!(error instanceof ModelHttpError) || error.retryable),
             onRetry: () => {
               this.metrics.recordModelRetry(endpoint);
             },
@@ -127,6 +161,7 @@ export class ModelHttpClient {
       this.metrics.recordModelRequest(endpoint, 'success', Date.now() - startedAt);
       return response;
     } catch (error) {
+      this.metrics.recordModelFailure(endpoint, failureStatus(error));
       this.metrics.recordModelRequest(
         endpoint,
         error instanceof CircuitOpenError ? 'circuit_open' : 'error',
@@ -135,6 +170,22 @@ export class ModelHttpClient {
       throw error;
     }
   }
+}
+
+function failureStatus(error: unknown): string {
+  if (error instanceof ModelHttpError) {
+    return String(error.status);
+  }
+  if (error instanceof CircuitOpenError) {
+    return 'circuit_open';
+  }
+  if (error instanceof SemaphoreTimeoutError) {
+    return 'queue_timeout';
+  }
+  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+    return 'timeout';
+  }
+  return 'network';
 }
 
 function isRetryableStatus(status: number): boolean {

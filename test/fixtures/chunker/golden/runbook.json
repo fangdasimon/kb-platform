@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 13,
-  "childCount": 60,
+  "childCount": 66,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -172,8 +172,8 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 2709,
-      "contentDigest": "c3a925782424492f6040e07963b604969f1cc2340ec730f535774f2de6387465",
+      "contentLength": 3987,
+      "contentDigest": "6a4a1236a0a303031c36ca9832ea5da23754c4e010d71866e00157f4bb340baf",
       "children": [
         {
           "contentLength": 318,
@@ -212,12 +212,32 @@
           "contentDigest": "36d28706528a16cffb1231b44f31eab448310c336320a8dc840db8a6edc185a1"
         },
         {
-          "contentLength": 252,
-          "contentDigest": "99dfdefb282d5a40c68acccdf9bbe51c7ca726968a80073ea301406175e5fb70"
+          "contentLength": 265,
+          "contentDigest": "4e7745bf7cbea7833cb03d0a354972a5adbd08565a0806dd118d3188530ec600"
         },
         {
-          "contentLength": 384,
-          "contentDigest": "534bc35c4ea7adf489d8b332b98ed467567a78489af151e9294ac72f51bbfe3c"
+          "contentLength": 268,
+          "contentDigest": "5dbe65312d6be7635c7f5e997d00d757c81f2c8170f3de8e49b0eefac11a8ebe"
+        },
+        {
+          "contentLength": 381,
+          "contentDigest": "63bc00f43b3c18023075d7a0ce849885225215ec3ddf0ddbc8946a64cdc034d6"
+        },
+        {
+          "contentLength": 220,
+          "contentDigest": "2cff903f6489f32ce160a56e0e65a2b423e7080645a0283ffa06027b9ff1c64a"
+        },
+        {
+          "contentLength": 316,
+          "contentDigest": "a4339075663dec47e035d1c9378534c61fd3d2230c3dd3bb2904f78f8128d24e"
+        },
+        {
+          "contentLength": 298,
+          "contentDigest": "0ba85c7a9fe9b9f8536f7423173caf8b2f1da46075d64cee7d8d21ff8cdd97ae"
+        },
+        {
+          "contentLength": 370,
+          "contentDigest": "45ecd0009ada6083c5ee441c2132642e294b59780862ee02c776eeb8e9f1d9a2"
         }
       ]
     },
@@ -264,20 +284,24 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 6. 备份与恢复",
-      "contentLength": 1063,
-      "contentDigest": "70fbb8f241bcb3b7e562aa7820bef95c7796ef879627a6bc7e63cb1716ea875e",
+      "contentLength": 1221,
+      "contentDigest": "37ddab8af08b6da4ebd72dc3e3690c0d6a26fa2eef1a808779867632cfe7c53a",
       "children": [
         {
-          "contentLength": 317,
-          "contentDigest": "b81af37609f11857ef2883701f40b9e11fa8bf30df67925768220e8a2260eb12"
+          "contentLength": 341,
+          "contentDigest": "fe8cfe7212fefe705c5db18b40b2c1d60b3dd52619fd1b117052bae87bd37d61"
         },
         {
-          "contentLength": 310,
-          "contentDigest": "62073afa56e535842f075cc130e19d230beca09d98a8016e17d6547ce0f05543"
+          "contentLength": 316,
+          "contentDigest": "3f2e20629ce1d961a55052ce909f6e73f1642e95b5beda947c75ac0cc057322a"
         },
         {
-          "contentLength": 384,
-          "contentDigest": "76f16edab11c2c4a7b2c9c81aea068ce27697a5d1800b7f78e5869e6dabab994"
+          "contentLength": 343,
+          "contentDigest": "2a881b6d1c865b0b84ace00cf595acffbf0aed1965621096214e189af69e875b"
+        },
+        {
+          "contentLength": 285,
+          "contentDigest": "95b2f3c5410ea8dcc8908fe805f7a1686a1d2f354581d9a5feba1371e8205ab7"
         },
         {
           "contentLength": 171,

@@ -21,6 +21,8 @@ import { MODEL_HTTP_CLIENT, ModelHttpClient } from '../resilience/model-http.cli
             retryMaxMs: config.modelRetryMaxMs,
             circuitFailureThreshold: config.modelCircuitFailureThreshold,
             circuitCooldownMs: config.modelCircuitCooldownMs,
+            maxConcurrency: config.modelMaxConcurrency,
+            queueTimeoutMs: config.modelQueueTimeoutMs,
           },
           metrics,
         ),

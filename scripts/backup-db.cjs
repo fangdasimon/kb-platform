@@ -76,9 +76,9 @@ function main() {
     throw new Error(`pg_dump failed with exit code ${result.status}`);
   }
 
-  writeFileSync(file, result.stdout);
+  writeFileSync(file, result.stdout, { mode: 0o600 });
   const sha256 = createHash('sha256').update(result.stdout).digest('hex');
-  writeFileSync(`${file}.sha256`, `${sha256}  ${file}\n`);
+  writeFileSync(`${file}.sha256`, `${sha256}  ${file}\n`, { mode: 0o600 });
 
   const removed = [];
   const cutoff = Date.now() - retainDays * 24 * 60 * 60 * 1000;

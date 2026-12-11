@@ -12,6 +12,10 @@ x-api-env: &api-env
   S3_ENDPOINT: http://minio:9000
   DOCREADER_ADDR: docreader:50051
   MODEL_BASE_URL: ${MODEL_BASE_URL_DOCKER:-http://host.docker.internal:8100/v1}
+  DB_POOL_MAX: ${DB_POOL_MAX:-10}
+  RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+  MODEL_MAX_CONCURRENCY: ${MODEL_MAX_CONCURRENCY:-8}
+  MODEL_QUEUE_TIMEOUT_MS: ${MODEL_QUEUE_TIMEOUT_MS:-30000}
 
 x-api: &api
   image: kb-platform-api:local
