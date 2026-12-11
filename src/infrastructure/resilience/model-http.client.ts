@@ -30,6 +30,8 @@ export interface ModelHttpClientOptions {
 
 export interface ModelRequestOptions {
   timeoutMs: number;
+  /** Per-call override, used by rerank so its own retry loop does not stack. */
+  maxAttempts?: number;
 }
 
 /**
@@ -113,6 +115,7 @@ export class ModelHttpClient {
           },
           {
             ...this.retryOptions,
+            maxAttempts: options.maxAttempts ?? this.retryOptions.maxAttempts,
             shouldRetry: (error) => !(error instanceof ModelHttpError) || error.retryable,
             onRetry: () => {
               this.metrics.recordModelRetry(endpoint);

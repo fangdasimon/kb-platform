@@ -74,6 +74,7 @@ describe('rate limit middleware', () => {
 
     expect(response.statusCode).toBe(429);
     expect(Number(response.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+    expect((request as { metricsRoute?: string }).metricsRoute).toBe('rate_limited');
     expect(JSON.parse(response.body ?? '{}')).toEqual({
       error: {
         code: 'RATE_LIMITED',

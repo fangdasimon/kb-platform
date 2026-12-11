@@ -47,7 +47,9 @@ export async function retryWithBackoff<T>(
       const exponential = Math.min(options.baseDelayMs * 2 ** (attempt - 1), maxDelayMs);
       const jittered = Math.round(exponential * (1 + jitterRatio * (random() * 2 - 1)));
       const hinted = retryAfterMs(error);
-      const delayMs = Math.max(0, Math.max(jittered, hinted ?? 0));
+      // The cap is absolute: jitter and Retry-After cannot push a synchronous
+      // request past it (a 1h Retry-After must not sleep an hour).
+      const delayMs = Math.min(maxDelayMs, Math.max(0, Math.max(jittered, hinted ?? 0)));
 
       options.onRetry?.({ attempt, delayMs, error });
       await sleep(delayMs);

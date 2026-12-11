@@ -132,7 +132,9 @@ describe('HTTP rate limiting', () => {
 
     const metrics = await fetch(`http://127.0.0.1:${port}/metrics`);
     expect(metrics.status).toBe(200);
-    expect(await metrics.text()).toContain('kb_rate_limited_total');
+    const metricsText = await metrics.text();
+    expect(metricsText).toContain('kb_rate_limited_total');
+    expect(metricsText).toContain('route="rate_limited"');
 
     proc.kill('SIGTERM');
     await delay(500);

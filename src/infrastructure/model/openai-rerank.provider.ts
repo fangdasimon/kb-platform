@@ -46,7 +46,7 @@ export class OpenAiRerankProvider implements RerankProvider {
           ...(topN === undefined ? {} : { top_n: topN }),
         }),
       },
-      { timeoutMs: this.timeoutMs },
+      { timeoutMs: this.timeoutMs, maxAttempts: 1 },
     );
 
     const body = (await response.json()) as RerankResponse;

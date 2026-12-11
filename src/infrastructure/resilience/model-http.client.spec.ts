@@ -48,7 +48,7 @@ function createClient(overrides: Partial<ConstructorParameters<typeof ModelHttpC
 
 describe('ModelHttpClient', () => {
   it('retries a 429 using Retry-After and then succeeds', async () => {
-    const { client, fetchMock, sleep, metrics } = createClient();
+    const { client, fetchMock, sleep, metrics } = createClient({ retryMaxMs: 5_000 });
     fetchMock
       .mockResolvedValueOnce(status(429, { 'retry-after': '1' }))
       .mockResolvedValueOnce(ok());
@@ -134,6 +134,16 @@ describe('ModelHttpClient', () => {
       client.request('chat', 'http://model/v1/chat', {}, { timeoutMs: 1_000 }),
     ).rejects.toThrow(/status 500/);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('honours a per-request attempt cap', async () => {
+    const { client, fetchMock } = createClient({ maxAttempts: 3 });
+    fetchMock.mockResolvedValue(status(503));
+
+    await expect(
+      client.request('rerank', 'http://model/v1/rerank', {}, { timeoutMs: 1_000, maxAttempts: 1 }),
+    ).rejects.toThrow(/status 503/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('passes an abort signal with the configured timeout', async () => {

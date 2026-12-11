@@ -4,6 +4,8 @@ interface RouteAwareRequest {
   method?: string;
   baseUrl?: string;
   route?: { path?: string };
+  /** Set by middlewares that reject before routing (e.g. rate limiting). */
+  metricsRoute?: string;
 }
 
 interface OutgoingResponseLike {
@@ -51,6 +53,9 @@ export function createHttpMetricsMiddleware(
 }
 
 function routeLabel(request: RouteAwareRequest): string {
+  if (request.metricsRoute) {
+    return request.metricsRoute;
+  }
   const path = request.route?.path;
   if (!path) {
     return 'unmatched';

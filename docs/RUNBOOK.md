@@ -221,8 +221,8 @@ UC-5 演练（离职）：
 
 ### 2.6 超时/重试/限流/熔断（T-041）
 
-- 模型调用：每次请求有超时（`CHAT_TIMEOUT_MS=60s` / `EMBEDDING_TIMEOUT_MS=30s` / `RERANK_TIMEOUT_MS=15s`）；429/408/5xx/网络错误/超时按指数退避 + 抖动重试（`MODEL_MAX_ATTEMPTS=3`、`MODEL_RETRY_BASE_MS=300`、`MODEL_RETRY_MAX_MS=2000`），429 优先遵守 `Retry-After`；400/401/403 等不重试。
-- 熔断：chat/embedding/rerank 各自独立，连续 `MODEL_CIRCUIT_FAILURE_THRESHOLD=5` 次最终失败后打开，冷却 `MODEL_CIRCUIT_COOLDOWN_MS=30s`，冷却后放一个探针；打开期间重排直接回退 RRF 顺序，不拖满用户延迟。
+- 模型调用：每次请求有超时（`CHAT_TIMEOUT_MS=60s` / `EMBEDDING_TIMEOUT_MS=30s` / `RERANK_TIMEOUT_MS=15s`）；429/408/5xx/网络错误/超时按指数退避 + 抖动重试（`MODEL_MAX_ATTEMPTS=3`、`MODEL_RETRY_BASE_MS=300`），每次退避（含 `Retry-After`）都被 `MODEL_RETRY_MAX_MS=2000` 硬上限截断；400/401/403 等不重试。重排只在该上限内由 RerankService 重试一次，不叠加客户端重试。
+- 熔断：chat/embedding/rerank 各自独立，连续 `MODEL_CIRCUIT_FAILURE_THRESHOLD=5` 次最终失败后打开，从**失败发生时刻**起冷却 `MODEL_CIRCUIT_COOLDOWN_MS=30s`，冷却后放一个探针；打开期间重排直接回退 RRF 顺序，不拖满用户延迟。并发下旧请求的成功不会提前关闭已打开的熔断。
 - 入口限流：按 `x-union-id` 的 SHA-256 键（无身份按对端 IP）做令牌桶，默认 60 次/分钟、突发 10，全局 600 次/分钟；超限返回 429 `{error:{code:"RATE_LIMITED",...}}` + `Retry-After`（秒）。`/health`、`/metrics` 不限流。限流状态在进程内存储，多副本部署需改为 Redis。
 - 观察：`kb_model_requests_total{endpoint,result}`（result=success/error/circuit_open）、`kb_model_retries_total{endpoint}`、`kb_model_request_duration_seconds{endpoint}`、`kb_rate_limited_total{scope}`。
 - 关闭限流：`RATE_LIMIT_ENABLED=false`（仅本地/压测临时使用，生产保持开启）。

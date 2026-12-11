@@ -27,18 +27,37 @@ describe('retryWithBackoff', () => {
     expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([100, 200]);
   });
 
-  it('honours a retryAfterMs hint from the error', async () => {
+  it('honours a retryAfterMs hint up to the delay cap', async () => {
     const operation = vi.fn().mockRejectedValueOnce(retryAfterError(1_000)).mockResolvedValue('ok');
     const sleep = vi.fn<(ms: number) => Promise<void>>().mockResolvedValue(undefined);
 
     await retryWithBackoff(operation, {
       maxAttempts: 2,
       baseDelayMs: 50,
+      maxDelayMs: 5_000,
       jitterRatio: 0,
       sleep,
     });
 
     expect(sleep).toHaveBeenCalledWith(1_000);
+  });
+
+  it('caps a huge Retry-After at maxDelayMs', async () => {
+    const operation = vi
+      .fn()
+      .mockRejectedValueOnce(retryAfterError(3_600_000))
+      .mockResolvedValue('ok');
+    const sleep = vi.fn<(ms: number) => Promise<void>>().mockResolvedValue(undefined);
+
+    await retryWithBackoff(operation, {
+      maxAttempts: 2,
+      baseDelayMs: 50,
+      maxDelayMs: 2_000,
+      jitterRatio: 0,
+      sleep,
+    });
+
+    expect(sleep).toHaveBeenCalledWith(2_000);
   });
 
   it('stops at maxAttempts and rethrows the last error', async () => {
@@ -92,9 +111,9 @@ describe('retryWithBackoff', () => {
       sleep,
     });
 
-    // Attempt 1: 1000 capped at 1200, then jitter x1.2 = 1200.
-    // Attempt 2: 2000 capped at 1200, then jitter x1.2 = 1440.
-    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([1_200, 1_440]);
+    // Both attempts are capped first (1000, then 1200), then jitter x1.2 is
+    // clamped back to the 1200ms cap.
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([1_200, 1_200]);
   });
 
   it('validates its options', async () => {

@@ -57,7 +57,8 @@ export class CircuitBreaker {
       this.probeInFlight = false;
     }
 
-    if (this.state === 'half_open') {
+    const halfOpenAttempt = this.state === 'half_open';
+    if (halfOpenAttempt) {
       if (this.probeInFlight) {
         throw new CircuitOpenError(Math.max(1, this.openUntil - now));
       }
@@ -66,24 +67,39 @@ export class CircuitBreaker {
 
     try {
       const result = await operation();
-      this.state = 'closed';
-      this.failureCount = 0;
-      this.probeInFlight = false;
+      if (halfOpenAttempt) {
+        if (this.state === 'half_open') {
+          this.state = 'closed';
+          this.failureCount = 0;
+          this.probeInFlight = false;
+        }
+      } else if (this.state === 'closed') {
+        // A success only resets an accumulated streak; it must never close a
+        // circuit that another in-flight request opened.
+        this.failureCount = 0;
+      }
       return result;
     } catch (error) {
       const counted = this.isFailure(error);
-      const halfOpen = this.state === 'half_open';
-      this.probeInFlight = false;
 
-      if (counted) {
-        this.failureCount += 1;
-        if (halfOpen || this.failureCount >= this.failureThreshold) {
-          this.trip(now);
+      if (halfOpenAttempt) {
+        this.probeInFlight = false;
+        if (this.state === 'half_open') {
+          if (counted) {
+            // Cooldown starts when the failure happens, not when the request
+            // started: a 60s model timeout must not expire its own cooldown.
+            this.trip(this.now());
+          } else {
+            // The endpoint answered (with a client error), so it is reachable.
+            this.state = 'closed';
+            this.failureCount = 0;
+          }
         }
-      } else if (halfOpen) {
-        // The endpoint answered (with a client error), so it is reachable.
-        this.state = 'closed';
-        this.failureCount = 0;
+      } else if (this.state === 'closed' && counted) {
+        this.failureCount += 1;
+        if (this.failureCount >= this.failureThreshold) {
+          this.trip(this.now());
+        }
       }
 
       throw error;
@@ -94,5 +110,6 @@ export class CircuitBreaker {
     this.state = 'open';
     this.openUntil = now + this.cooldownMs;
     this.failureCount = 0;
+    this.probeInFlight = false;
   }
 }

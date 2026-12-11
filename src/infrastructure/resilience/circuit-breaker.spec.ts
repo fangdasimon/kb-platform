@@ -105,6 +105,53 @@ describe('CircuitBreaker', () => {
     expect(breaker.getState()).toBe('closed');
   });
 
+  it('starts the cooldown when a slow operation fails, not when it started', async () => {
+    const clock = createClock();
+    const breaker = new CircuitBreaker({
+      failureThreshold: 1,
+      cooldownMs: 1_000,
+      now: clock.now,
+    });
+
+    await expect(
+      breaker.execute(() => {
+        clock.advance(60_000);
+        return Promise.reject(new Error('slow timeout'));
+      }),
+    ).rejects.toThrow('slow timeout');
+
+    expect(breaker.getState()).toBe('open');
+    // The 60s operation already outlived the cooldown; if openUntil were based
+    // on the start time, this call would incorrectly be allowed as a probe.
+    await expect(breaker.execute(() => Promise.resolve('probe'))).rejects.toBeInstanceOf(
+      CircuitOpenError,
+    );
+  });
+
+  it('does not close a circuit opened by another request when a stale request succeeds', async () => {
+    const clock = createClock();
+    const breaker = new CircuitBreaker({
+      failureThreshold: 1,
+      cooldownMs: 1_000,
+      now: clock.now,
+    });
+
+    let release: (value: string) => void = () => undefined;
+    const slow = breaker.execute(
+      () =>
+        new Promise<string>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    await expect(breaker.execute(() => Promise.reject(new Error('down')))).rejects.toThrow('down');
+    expect(breaker.getState()).toBe('open');
+
+    release('stale success');
+    await expect(slow).resolves.toBe('stale success');
+    expect(breaker.getState()).toBe('open');
+  });
+
   it('reports the remaining cooldown', async () => {
     const clock = createClock();
     const breaker = new CircuitBreaker({

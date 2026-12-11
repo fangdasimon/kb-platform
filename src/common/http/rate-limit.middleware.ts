@@ -13,6 +13,7 @@ interface RateLimitRequest {
   headers: Record<string, string | string[] | undefined>;
   socket?: { remoteAddress?: string };
   ip?: string;
+  metricsRoute?: string;
 }
 
 interface RateLimitResponse {
@@ -55,6 +56,9 @@ export function createRateLimitMiddleware(
     }
 
     options.metrics.recordRateLimited(decision.scope);
+    // Rejections happen before routing; give the HTTP metrics middleware a
+    // bounded label instead of falling back to "unmatched".
+    request.metricsRoute = 'rate_limited';
     response.statusCode = 429;
     response.setHeader(
       'retry-after',
