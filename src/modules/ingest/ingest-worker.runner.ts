@@ -9,6 +9,7 @@ import type { Worker } from 'bullmq';
 import type { ErrorReporter } from '../../common/logging/error-reporter';
 import { APP_LOGGER, ERROR_REPORTER } from '../../common/logging/logging.module';
 import type { RequestLogger } from '../../common/logging/pino-logger';
+import { MetricsService } from '../../common/metrics/metrics.service';
 import { AppConfigService } from '../../config/app-config.service';
 import type { IngestJobData } from '../../infrastructure/queue/ingest-queue';
 import {
@@ -28,6 +29,7 @@ export class IngestWorkerRunner implements OnApplicationBootstrap, OnApplication
     @Inject(INGEST_JOB_PROCESSOR) private readonly processor: IngestJobProcessor,
     @Inject(APP_LOGGER) private readonly logger: RequestLogger,
     @Inject(ERROR_REPORTER) private readonly reporter: ErrorReporter,
+    private readonly metrics: MetricsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -41,6 +43,9 @@ export class IngestWorkerRunner implements OnApplicationBootstrap, OnApplication
       processor: this.processor,
       logger,
       onFailure: (error, context) => {
+        // Counted only for terminal failures, so transient retries that later
+        // succeed do not inflate the failure rate.
+        this.metrics.recordIngest('failed');
         this.reporter.capture(error, {
           requestId: context.requestId,
           entryPoint: 'worker',

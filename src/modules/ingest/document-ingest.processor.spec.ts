@@ -124,7 +124,7 @@ describe('DocumentIngestProcessor', () => {
   });
 
   it('fails permanently when the page limit is exceeded', async () => {
-    const { processor, markFailed, indexDocument, recordIngest } = createProcessor({
+    const { processor, markFailed, indexDocument } = createProcessor({
       parsed: { metadata: { page_count: '301' } },
     });
 
@@ -135,7 +135,6 @@ describe('DocumentIngestProcessor', () => {
       expect.stringMatching(/page limit/),
     );
     expect(indexDocument).not.toHaveBeenCalled();
-    expect(recordIngest).toHaveBeenCalledWith('failed');
   });
 
   it('marks parsing failures for retry and rethrows', async () => {

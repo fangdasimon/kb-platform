@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { currentEntryPoint, currentRequestId } from '../../common/logging/request-context';
 import { enqueueIngestJob, type IngestJobData, runIngestJobContext } from './ingest-queue';
-import { handleExhaustedJob } from './ingest-worker';
+import { handleExhaustedJob, PermanentJobError } from './ingest-worker';
 
 describe('ingest job request context', () => {
   it('runs the job under the upload request id', () => {
@@ -99,5 +99,16 @@ describe('handleExhaustedJob', () => {
       requestId: 'req-3',
       attempts: 3,
     });
+  });
+
+  it('reports a permanent error on its first attempt as a terminal failure', () => {
+    const log = logger();
+    const onFailure = vi.fn();
+    const error = new PermanentJobError('bad document', 'PARSE_FAILED');
+
+    handleExhaustedJob(failedJob(1), error, log, onFailure);
+
+    expect(log.entries).toHaveLength(1);
+    expect(onFailure).toHaveBeenCalledTimes(1);
   });
 });

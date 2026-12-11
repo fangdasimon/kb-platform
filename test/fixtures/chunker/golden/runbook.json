@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 13,
-  "childCount": 53,
+  "childCount": 54,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -172,8 +172,8 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 1626,
-      "contentDigest": "81a28bf65ffb8d29ee95b239a734fb6616db26a45279dfde14a721e67a85ce42",
+      "contentLength": 1764,
+      "contentDigest": "a25eedaa0cc07a059b813a25bb471c817c7ac9a21701cc1920059d89485c1486",
       "children": [
         {
           "contentLength": 318,
@@ -196,8 +196,12 @@
           "contentDigest": "97d3316b81a4a1d4618a30e243943e639f0e80e805bcc9c162b58cd673974045"
         },
         {
-          "contentLength": 309,
-          "contentDigest": "98c2cd88496812d2e909db63751582bbd07f6eca4213e5f99935a3effad4c61c"
+          "contentLength": 250,
+          "contentDigest": "0bc315fad60bca29141b12d5e232f2359eca966470fd72598a51b4f7f36dc6ff"
+        },
+        {
+          "contentLength": 264,
+          "contentDigest": "2a171a7f2c9f4bbcf58f6a240c74469ff5cae9642753fe116f338fd2dd16cf8a"
         }
       ]
     },

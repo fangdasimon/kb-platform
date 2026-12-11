@@ -37,7 +37,6 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
   async process({ documentId }: IngestJobContext): Promise<void> {
     const document = await this.repository.findForProcessing(documentId);
     if (!document) {
-      this.metrics.recordIngest('failed');
       throw new PermanentJobError(`document ${documentId} not found`, 'UNKNOWN');
     }
 
@@ -121,7 +120,6 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
 
   private async fail(documentId: string, code: DocumentErrorCode, error: unknown): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
-    this.metrics.recordIngest('failed');
     await this.status.markFailed(documentId, code, message).catch(() => undefined);
   }
 }

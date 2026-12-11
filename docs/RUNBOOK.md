@@ -217,6 +217,7 @@ UC-5 演练（离职）：
 - 黄金信号：`kb_http_requests_total`（流量/错误，按 `status_class`）、`kb_http_request_duration_seconds`（P50/P95/P99）、`kb_http_requests_in_flight` 与 `kb_nodejs_eventloop_lag_seconds`（饱和）。
 - 业务指标：`kb_qa_retrieval_total{result}`（检索命中率）、`kb_qa_answers_total{outcome}`（无答案/权限拒绝/非检索/离职分布）、`kb_qa_first_token_seconds`（首字延迟）、`kb_qa_stage_duration_seconds{stage}`（search/rerank/context/generation 分段耗时）、`kb_ingest_documents_total{status}`（入库结果）。
 - 本地看板：`docker compose -f deploy/compose.yml --profile obs up -d`；Prometheus http://127.0.0.1:9090，Grafana http://127.0.0.1:3001（本地匿名 Admin；生产按 §2 密钥规则关闭匿名）。看板 “企业知识助手 / KB Platform” 预置 4 黄金信号 + 业务指标。
+- 暴露面：`/metrics` 无鉴权，compose 只绑定 `127.0.0.1`，仅限本机/内网；生产不要把 3000/9464 暴露公网。Grafana 匿名仅本地便利，生产设 `GF_AUTH_ANONYMOUS_ENABLED=false` 并设置管理员密码。
 - 标签只允许路由模板、状态类、固定枚举；不要加 `unionId`、`requestId`、原始 URL。
 
 ---
