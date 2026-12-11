@@ -245,10 +245,26 @@ docker compose -f deploy/compose.yml logs --no-color --since 10m api > /tmp/kbte
 pnpm loadtest:summary --file /tmp/kbtest/api.log --prefix k6-post
 ```
 
-- 首字与完整回答的 P50/P95/P99 以服务端 `qa_answer_completed` 为准（k6 只能测完整 SSE）；错误率以 k6 `qa_errors` 与日志 `http_request_failed` 交叉核对。
+- 首字与完整回答的 P50/P95/P99 以服务端 `qa_answer_completed` 为准（k6 只能测完整 SSE）；错误率以 k6 `qa_errors` 与日志 `qa_stream_failed` + `http_request_failed` 交叉核对。
 - 容量测试关闭限流只为测管线能力；生产默认 60 次/分钟/身份、突发 10、全局 600。
 - 压测后把 `DB_POOL_MAX`/`RATE_LIMIT_ENABLED` 恢复默认值并重建 api。
 - 2026-12-11 实测：本机网关渠道 `max_concurrency=0`（不限制），50 并发时上游 chat 挂起 7–13 分钟；应用侧检索/DB 正常。目标容量评估见 `docs/evals/runs/2026-12-11-p4-t043-loadtest.md`。
+- 注意：`MODEL_MAX_CONCURRENCY` 限制的是“建连/非流式调用”的并发；chat 流式响应在返回响应头后即释放槽位，当前不限制同时在流的 chat 数量（已知限制，见阶段报告）。
+
+### 2.8 数据保留清理（T-044）
+
+- 规则：审计日志保留 `AUDIT_RETENTION_DAYS=365`，会话/消息保留 `CONVERSATION_RETENTION_DAYS=180`（SPEC §6）；会话删除会级联 `messages`。
+- **默认关闭**（`RETENTION_CLEANUP_ENABLED=false`）。先看 dry-run：
+
+```bash
+pnpm retention:cleanup            # 只统计 eligible，不删除
+pnpm retention:cleanup --apply    # 按 RETENTION_BATCH_SIZE 分批删除
+```
+
+- 开启 worker 定时任务：`RETENTION_CLEANUP_ENABLED=true`，启动即跑一次，之后每 `RETENTION_CLEANUP_INTERVAL_MS`（默认 24h）。
+- 观察：`kb_retention_deleted_total{table}`；日志 `retention_cleanup_completed` / `retention_cleanup_failed`。
+- 索引：`idx_audit_logs_created_at`、`idx_conversations_created_at`（migration `20261211190000`）。
+- 首次开启前必须先做备份（§6），并确认 dry-run 数量符合预期。
 
 ---
 
@@ -360,6 +376,12 @@ pnpm restore:db --dump backups/kb-<stamp>.dump --target kb_restore_<stamp> --rec
 | 模型错误率 | > 5% 持续 5 分钟 | 飞书 | 看网关与上游 |
 | 飞书长连接断开 | > 5 分钟 | 飞书 | 看重连日志、重启 channel |
 | 备份失败 | 一次 | 飞书 | 手动重跑并记录 |
+
+规则与通知：
+
+- 规则文件：`deploy/observability/alerts.yml`（6 条：实例掉线、5xx、首字慢、模型熔断、无答案激增、入口限流），Prometheus 通过 `rule_files` 加载；`promtool check rules` 已验证。
+- `--profile obs` 会启动 Alertmanager（`127.0.0.1:9093`），Prometheus 自动向它发告警。`ALERT_WEBHOOK_URL` 填飞书/企微机器人 webhook；**留空时告警被丢弃**，上线前必须设置。
+- 本机 Grafana 匿名 Admin 仅开发便利；生产设 `GF_AUTH_ANONYMOUS_ENABLED=false` 并配置管理员密码。
 
 ---
 

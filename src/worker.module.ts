@@ -11,6 +11,8 @@ import { IngestModule } from './modules/ingest/ingest.module';
 import { IngestWorkerRunner } from './modules/ingest/ingest-worker.runner';
 import { OrgModule } from './modules/org/org.module';
 import { OrgSyncRunner } from './modules/org/org-sync.runner';
+import { RetentionModule } from './modules/retention/retention.module';
+import { RetentionRunner } from './modules/retention/retention.runner';
 
 @Module({
   imports: [
@@ -19,10 +21,12 @@ import { OrgSyncRunner } from './modules/org/org-sync.runner';
     MetricsModule,
     IngestModule,
     OrgModule,
+    RetentionModule,
   ],
   providers: [
     IngestWorkerRunner,
     OrgSyncRunner,
+    RetentionRunner,
     ShutdownService,
     {
       provide: WorkerMetricsServer,

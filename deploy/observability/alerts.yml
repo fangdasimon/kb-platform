@@ -1,0 +1,69 @@
+groups:
+  - name: kb-platform
+    rules:
+      - alert: KbInstanceDown
+        expr: up{job=~"kb-(api|worker)"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: 'KB {{ $labels.job }} instance is down'
+          description: 'Prometheus cannot scrape {{ $labels.instance }} for 2 minutes.'
+          runbook: 'docs/RUNBOOK.md §7'
+
+      - alert: KbHigh5xxRate
+        expr: |
+          (sum(rate(kb_http_requests_total{status_class="5xx"}[5m])) or vector(0))
+          / clamp_min(sum(rate(kb_http_requests_total[5m])), 0.001) > 0.02
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: 'KB 5xx rate is above 2%'
+          description: 'Check Sentry and recent deploy; runbook §8.2.'
+          runbook: 'docs/RUNBOOK.md §7'
+
+      - alert: KbFirstTokenSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(kb_qa_first_token_seconds_bucket[10m])) by (le)
+          ) > 5
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'KB first-token P95 is above 5s'
+          description: 'Check model gateway latency and retrieval stage timings; runbook §8.3.'
+          runbook: 'docs/RUNBOOK.md §7'
+
+      - alert: KbModelCircuitOpen
+        expr: sum(increase(kb_model_failures_total{status="circuit_open"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: 'A model endpoint circuit breaker is open'
+          description: 'Check kb_model_failures_total by status and gateway health; runbook §8.3.'
+          runbook: 'docs/RUNBOOK.md §8.3'
+
+      - alert: KbNoAnswerSpike
+        expr: |
+          (sum(rate(kb_qa_answers_total{outcome="no_answer"}[15m])) or vector(0))
+          / clamp_min(sum(rate(kb_qa_answers_total[15m])), 0.001) > 0.5
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'More than half of Q&A answers are no-answer'
+          description: 'Check corpus coverage and retrieval hit rate; runbook §8.3.'
+          runbook: 'docs/RUNBOOK.md §7'
+
+      - alert: KbRateLimitRejections
+        expr: sum(rate(kb_rate_limited_total[5m])) > 5
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Ingress rate limiter is rejecting requests'
+          description: 'Check per-identity limits and traffic spikes; runbook §2.6.'
+          runbook: 'docs/RUNBOOK.md §2.6'

@@ -13,6 +13,7 @@ x-api-env: &api-env
   DOCREADER_ADDR: docreader:50051
   MODEL_BASE_URL: ${MODEL_BASE_URL_DOCKER:-http://host.docker.internal:8100/v1}
   DB_POOL_MAX: ${DB_POOL_MAX:-10}
+  LOG_FULL_CONTENT: ${LOG_FULL_CONTENT:-false}
   RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
   MODEL_MAX_CONCURRENCY: ${MODEL_MAX_CONCURRENCY:-8}
   MODEL_QUEUE_TIMEOUT_MS: ${MODEL_QUEUE_TIMEOUT_MS:-30000}
@@ -207,12 +208,35 @@ services:
       - --storage.tsdb.retention.time=7d
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     ports:
       - '127.0.0.1:9090:9090'
     depends_on:
       - api
       - worker
+      - alertmanager
+    restart: unless-stopped
+    networks:
+      - kb
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    profiles: ['obs']
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        sed "s|__ALERT_WEBHOOK_URL__|$${ALERT_WEBHOOK_URL}|g"
+        /etc/alertmanager/alertmanager.yml > /tmp/alertmanager.yml &&
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml
+        --storage.path=/alertmanager
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://127.0.0.1:9/}
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - '127.0.0.1:9093:9093'
     restart: unless-stopped
     networks:
       - kb
@@ -248,3 +272,4 @@ volumes:
   docreader-tmp:
   prometheus-data:
   grafana-data:
+  alertmanager-data:
