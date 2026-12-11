@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import { runWithRequestContext } from '../../common/logging/request-context';
+import type { MetricsService } from '../../common/metrics/metrics.service';
 import type { AppConfigService } from '../../config/app-config.service';
 import type { ChatMessage, ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import type { AclService } from '../acl/acl.service';
@@ -144,6 +145,16 @@ function createService(
   const context = options.context ?? ({ expand } as unknown as ContextService);
   const auditRecord = vi.fn().mockResolvedValue(undefined);
   const audit = { record: auditRecord } as unknown as AuditService;
+  const recordQaAnswer = vi.fn();
+  const recordRetrieval = vi.fn();
+  const recordQaStages = vi.fn();
+  const recordFirstToken = vi.fn();
+  const metrics = {
+    recordQaAnswer,
+    recordRetrieval,
+    recordQaStages,
+    recordFirstToken,
+  } as unknown as MetricsService;
 
   return {
     service: new QaService(
@@ -157,6 +168,7 @@ function createService(
       acl,
       audit,
       config,
+      metrics,
     ),
     repository,
     retrieval,
@@ -171,6 +183,10 @@ function createService(
     findRecentMessages,
     getUserAccessByUnionId,
     auditRecord,
+    recordQaAnswer,
+    recordRetrieval,
+    recordQaStages,
+    recordFirstToken,
   };
 }
 
@@ -811,5 +827,52 @@ describe('QaService', () => {
     });
     expect(entry?.contentHash).toMatch(/^[0-9a-f]{16}$/);
     expect(entry).not.toHaveProperty('content');
+  });
+
+  it('records retrieval, answer outcome and stage metrics', async () => {
+    const { service, recordQaAnswer, recordRetrieval, recordQaStages, recordFirstToken } =
+      createService();
+
+    await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '年假有几天？',
+    });
+
+    expect(recordRetrieval).toHaveBeenCalledWith(true);
+    expect(recordQaAnswer).toHaveBeenCalledWith('answered');
+    expect(recordQaStages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        searchMs: expect.any(Number),
+        rerankMs: expect.any(Number),
+        contextMs: expect.any(Number),
+        generationMs: expect.any(Number),
+      }),
+    );
+    expect(recordFirstToken).toHaveBeenCalledWith('feishu', expect.any(Number));
+  });
+
+  it('records no_answer when the model finds no policy', async () => {
+    const { service, recordQaAnswer, recordRetrieval } = createService({
+      chat: {
+        complete: () => Promise.resolve('{}'),
+        stream: () =>
+          (async function* () {
+            await Promise.resolve();
+            yield '制度中没有规定。';
+          })(),
+      },
+    });
+
+    await service.answer({
+      unionId: 'union-1',
+      channel: 'feishu',
+      conversationKey: 'oc-1',
+      question: '火箭怎么发射？',
+    });
+
+    expect(recordRetrieval).toHaveBeenCalledWith(true);
+    expect(recordQaAnswer).toHaveBeenCalledWith('no_answer');
   });
 });

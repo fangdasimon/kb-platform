@@ -5,6 +5,14 @@
 
 name: kb-platform
 
+x-api-env: &api-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-kb}
+  REDIS_URL: redis://redis:6379/0
+  S3_ENDPOINT: http://minio:9000
+  DOCREADER_ADDR: docreader:50051
+  MODEL_BASE_URL: ${MODEL_BASE_URL_DOCKER:-http://host.docker.internal:8100/v1}
+
 x-api: &api
   image: kb-platform-api:local
   build:
@@ -12,13 +20,6 @@ x-api: &api
     dockerfile: deploy/Dockerfile
   env_file:
     - ../.env
-  environment:
-    NODE_ENV: production
-    DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-kb}
-    REDIS_URL: redis://redis:6379/0
-    S3_ENDPOINT: http://minio:9000
-    DOCREADER_ADDR: docreader:50051
-    MODEL_BASE_URL: ${MODEL_BASE_URL_DOCKER:-http://host.docker.internal:8100/v1}
   extra_hosts:
     - host.docker.internal:host-gateway
 
@@ -124,6 +125,9 @@ services:
   seed:
     <<: *api
     command: ['node', 'scripts/seed-demo.cjs']
+    environment:
+      <<: *api-env
+      SERVICE_NAME: kb-seed
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -135,6 +139,9 @@ services:
 
   api:
     <<: *api
+    environment:
+      <<: *api-env
+      SERVICE_NAME: kb-api
     ports:
       - '127.0.0.1:3000:3000'
     depends_on:
@@ -167,6 +174,11 @@ services:
   worker:
     <<: *api
     command: ['node', 'dist/worker.js']
+    environment:
+      <<: *api-env
+      SERVICE_NAME: kb-worker
+    ports:
+      - '127.0.0.1:9464:9464'
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -182,6 +194,45 @@ services:
     networks:
       - kb
 
+  # Optional observability stack: docker compose --profile obs up -d
+  prometheus:
+    image: prom/prometheus:v3.6.0
+    profiles: ['obs']
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - '127.0.0.1:9090:9090'
+    depends_on:
+      - api
+      - worker
+    restart: unless-stopped
+    networks:
+      - kb
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: ['obs']
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_DEFAULT_THEME: light
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - '127.0.0.1:3001:3000'
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - kb
+
 networks:
   kb:
     name: kb-platform-local
@@ -191,3 +242,5 @@ volumes:
   redis-data:
   minio-data:
   docreader-tmp:
+  prometheus-data:
+  grafana-data:

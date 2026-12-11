@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { LoggingModule } from './common/logging/logging.module';
+import { MetricsModule } from './common/metrics/metrics.module';
 import { ShutdownService } from './common/shutdown.service';
 import { AppConfigModule } from './config/app-config.module';
 import { HealthModule } from './health/health.module';
@@ -13,6 +14,7 @@ import { QaModule } from './modules/qa/qa.module';
   imports: [
     AppConfigModule,
     LoggingModule.forRoot('api'),
+    MetricsModule,
     ChannelModule,
     QaModule,
     IngestModule,

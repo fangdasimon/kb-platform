@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 13,
-  "childCount": 50,
+  "childCount": 54,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -172,8 +172,8 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 804,
-      "contentDigest": "93636f0f71753a81f306ad1b27d93e1ab9af96ef31b9bbba85f4aaa7687d6942",
+      "contentLength": 1764,
+      "contentDigest": "a25eedaa0cc07a059b813a25bb471c817c7ac9a21701cc1920059d89485c1486",
       "children": [
         {
           "contentLength": 318,
@@ -184,8 +184,24 @@
           "contentDigest": "6363fa7295d535c5540cd7937f097ade2d4a92001453ac66542dc827989585a5"
         },
         {
-          "contentLength": 336,
-          "contentDigest": "aab3e970e641a29e0535869d99d95a6d03d84d5a873180f27e074e1a769746df"
+          "contentLength": 355,
+          "contentDigest": "b835b4122154d4235dfc198fa678d95c7fedab688456db05f151209fe936d63e"
+        },
+        {
+          "contentLength": 316,
+          "contentDigest": "22ba8579cd761b60c674849f1a7608eac4f82295d7bf0068ed3e413422c9f625"
+        },
+        {
+          "contentLength": 320,
+          "contentDigest": "97d3316b81a4a1d4618a30e243943e639f0e80e805bcc9c162b58cd673974045"
+        },
+        {
+          "contentLength": 250,
+          "contentDigest": "0bc315fad60bca29141b12d5e232f2359eca966470fd72598a51b4f7f36dc6ff"
+        },
+        {
+          "contentLength": 264,
+          "contentDigest": "2a171a7f2c9f4bbcf58f6a240c74469ff5cae9642753fe116f338fd2dd16cf8a"
         }
       ]
     },

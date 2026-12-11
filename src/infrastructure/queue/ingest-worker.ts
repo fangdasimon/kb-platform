@@ -105,7 +105,7 @@ export function createIngestWorker(options: CreateIngestWorkerOptions): Worker<I
   return worker;
 }
 
-/** Emits one structured line and reports only after the final BullMQ attempt. */
+/** Emits one structured line and reports only for terminal failures. */
 export function handleExhaustedJob(
   job: Pick<Job<IngestJobData>, 'data' | 'attemptsMade' | 'opts'>,
   error: unknown,
@@ -113,7 +113,9 @@ export function handleExhaustedJob(
   onFailure?: (error: unknown, context: IngestJobFailureContext) => void,
 ): void {
   const maxAttempts = job.opts.attempts ?? 1;
-  if (job.attemptsMade < maxAttempts) {
+  // Permanent errors skip the retry budget, so their first attempt is final.
+  const terminal = job.attemptsMade >= maxAttempts || error instanceof UnrecoverableError;
+  if (!terminal) {
     return;
   }
 

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { MetricsModule } from '../../common/metrics/metrics.module';
 import { AppConfigModule } from '../../config/app-config.module';
 import { PrismaModule } from '../../infrastructure/db/prisma.module';
 import { ChatModule } from '../../infrastructure/model/chat.module';
@@ -25,6 +26,7 @@ import { RedisQaEventStore } from './stream/redis-qa-event.store';
     AclModule,
     AuthModule,
     AuditModule,
+    MetricsModule,
   ],
   controllers: [QaStreamController],
   providers: [
