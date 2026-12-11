@@ -68,6 +68,8 @@ describe('validateEnv', () => {
     expect(validateEnv(BASE_ENV)).toEqual({
       ...BASE_ENV,
       PORT: 3000,
+      SERVICE_NAME: 'kb-platform',
+      METRICS_PORT: 9464,
       LOG_FULL_CONTENT: false,
       LOG_LEVEL: 'info',
       S3_FORCE_PATH_STYLE: true,

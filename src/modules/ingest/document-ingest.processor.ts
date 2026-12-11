@@ -2,6 +2,7 @@ import { extname } from 'node:path';
 
 import { Inject, Injectable } from '@nestjs/common';
 
+import { MetricsService } from '../../common/metrics/metrics.service';
 import {
   DOCUMENT_PARSER,
   type DocumentParser,
@@ -30,11 +31,13 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
     @Inject(DOCUMENT_PARSER) private readonly parser: DocumentParser,
     private readonly status: DocumentStatusService,
     private readonly indexer: EmbeddingIndexerService,
+    private readonly metrics: MetricsService,
   ) {}
 
   async process({ documentId }: IngestJobContext): Promise<void> {
     const document = await this.repository.findForProcessing(documentId);
     if (!document) {
+      this.metrics.recordIngest('failed');
       throw new PermanentJobError(`document ${documentId} not found`, 'UNKNOWN');
     }
 
@@ -107,6 +110,7 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
 
       stage = 'INDEX_FAILED';
       await this.status.markCompleted(documentId);
+      this.metrics.recordIngest('completed');
     } catch (error) {
       if (!(error instanceof PermanentJobError)) {
         await this.fail(documentId, stage, error);
@@ -117,6 +121,7 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
 
   private async fail(documentId: string, code: DocumentErrorCode, error: unknown): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
+    this.metrics.recordIngest('failed');
     await this.status.markFailed(documentId, code, message).catch(() => undefined);
   }
 }

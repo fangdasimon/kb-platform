@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { contentForLog } from '../../common/logging/pino-logger';
 import { currentEntryPoint, currentRequestId } from '../../common/logging/request-context';
+import { MetricsService } from '../../common/metrics/metrics.service';
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
@@ -98,6 +99,7 @@ export class QaService {
     private readonly acl: AclService,
     private readonly audit: AuditService,
     private readonly config: AppConfigService,
+    private readonly metrics: MetricsService,
   ) {}
 
   async answer(
@@ -181,6 +183,7 @@ export class QaService {
               scope,
             );
       searchMs = Date.now() - searchStartedAt;
+      this.metrics.recordRetrieval(candidates.length > 0);
 
       if (candidates.length === 0) {
         // Empty scoped recall is either "nothing matches" or "the matching
@@ -313,6 +316,20 @@ export class QaService {
     generationMs: number | null;
     referenceCount: number;
   }): void {
+    const firstTokenMs =
+      input.firstTokenAt === undefined ? null : input.firstTokenAt - input.startedAt;
+
+    this.metrics.recordQaAnswer(input.outcome);
+    this.metrics.recordQaStages({
+      searchMs: input.searchMs,
+      rerankMs: input.rerankMs,
+      contextMs: input.contextMs,
+      generationMs: input.generationMs,
+    });
+    if (firstTokenMs !== null) {
+      this.metrics.recordFirstToken(input.request.channel, firstTokenMs);
+    }
+
     this.logger.log(
       {
         event: 'qa_answer_completed',
@@ -321,8 +338,7 @@ export class QaService {
         channel: input.request.channel,
         outcome: input.outcome,
         durationMs: Date.now() - input.startedAt,
-        firstTokenMs:
-          input.firstTokenAt === undefined ? null : input.firstTokenAt - input.startedAt,
+        firstTokenMs,
         searchMs: input.searchMs,
         rerankMs: input.rerankMs,
         contextMs: input.contextMs,

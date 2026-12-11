@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { MetricsModule } from '../../common/metrics/metrics.module';
 import { AppConfigModule } from '../../config/app-config.module';
 import { PrismaModule } from '../../infrastructure/db/prisma.module';
 import { EmbeddingModule } from '../../infrastructure/model/embedding.module';
@@ -33,6 +34,7 @@ import { PrismaIngestRepository } from './prisma-ingest.repository';
     AuthModule,
     AdminModule,
     AuditModule,
+    MetricsModule,
   ],
   controllers: [IngestController],
   providers: [

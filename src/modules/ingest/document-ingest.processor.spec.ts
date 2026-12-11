@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { MetricsService } from '../../common/metrics/metrics.service';
 import type { DocumentParser } from '../../infrastructure/parser/document-parser.port';
 import { PermanentJobError } from '../../infrastructure/queue/ingest-worker';
 import type { ObjectStorage } from '../../infrastructure/storage/object-storage.port';
@@ -63,7 +64,17 @@ function createProcessor(
   const indexDocument = vi.fn().mockResolvedValue({ indexed: 1, batches: 1 });
   const indexer = { indexDocument } as unknown as EmbeddingIndexerService;
 
-  const processor = new DocumentIngestProcessor(repository, storage, parser, status, indexer);
+  const recordIngest = vi.fn();
+  const metrics = { recordIngest } as unknown as MetricsService;
+
+  const processor = new DocumentIngestProcessor(
+    repository,
+    storage,
+    parser,
+    status,
+    indexer,
+    metrics,
+  );
   return {
     processor,
     beginProcessing,
@@ -74,6 +85,7 @@ function createProcessor(
     indexDocument,
     replaceChunks,
     updatePageCount,
+    recordIngest,
   };
 }
 
@@ -90,6 +102,7 @@ describe('DocumentIngestProcessor', () => {
       indexDocument,
       replaceChunks,
       updatePageCount,
+      recordIngest,
     } = createProcessor();
 
     await processor.process(context);
@@ -107,10 +120,11 @@ describe('DocumentIngestProcessor', () => {
       expect.arrayContaining([expect.objectContaining({ parentIndex: null })]),
     );
     expect(indexDocument).toHaveBeenCalledWith('doc-1');
+    expect(recordIngest).toHaveBeenCalledWith('completed');
   });
 
   it('fails permanently when the page limit is exceeded', async () => {
-    const { processor, markFailed, indexDocument } = createProcessor({
+    const { processor, markFailed, indexDocument, recordIngest } = createProcessor({
       parsed: { metadata: { page_count: '301' } },
     });
 
@@ -121,6 +135,7 @@ describe('DocumentIngestProcessor', () => {
       expect.stringMatching(/page limit/),
     );
     expect(indexDocument).not.toHaveBeenCalled();
+    expect(recordIngest).toHaveBeenCalledWith('failed');
   });
 
   it('marks parsing failures for retry and rethrows', async () => {

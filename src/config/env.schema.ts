@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // Identifies this process in logs/metrics; compose sets kb-api / kb-worker.
+  SERVICE_NAME: z.string().min(1).default('kb-platform'),
   LOG_FULL_CONTENT: z
     .enum(['true', 'false'])
     .default('false')
@@ -17,6 +19,8 @@ export const envSchema = z.object({
     (value) => (value === '' ? undefined : value),
     z.string().min(1).optional(),
   ),
+  // Worker Prometheus endpoint; 0 picks a free port (tests).
+  METRICS_PORT: z.coerce.number().int().min(0).max(65535).default(9464),
   DATABASE_URL: z.url(),
   REDIS_URL: z
     .url()

@@ -15,6 +15,14 @@ export class AppConfigService {
     return this.config.get('PORT', { infer: true });
   }
 
+  get serviceName(): Env['SERVICE_NAME'] {
+    return this.config.get('SERVICE_NAME', { infer: true });
+  }
+
+  get metricsPort(): Env['METRICS_PORT'] {
+    return this.config.get('METRICS_PORT', { infer: true });
+  }
+
   get logFullContent(): Env['LOG_FULL_CONTENT'] {
     return this.config.get('LOG_FULL_CONTENT', { infer: true });
   }
