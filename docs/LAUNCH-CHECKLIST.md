@@ -24,7 +24,7 @@
 | # | 检查项 | 证据 | 结果 |
 |---|---|---|---|
 | 2.1 | 空库迁移成功、重复执行幂等 | `pnpm migrate` 连续两次；`migrate:status` → `Applied: 6`、`Pending: 0` | ✅ |
-| 2.2 | 备份恢复演练通过 | `docs/evals/runs/2026-12-11-p4-t042-backup-restore.md`：13 表行数一致、845ms、Pending 0 | ✅ |
+| 2.2 | 备份恢复演练通过 | `docs/evals/runs/2026-12-11-p4-t042-backup-restore.md`：13 表行数一致；索引迁移后复测 2068ms、Pending 0、6 migrations | ✅ |
 | 2.3 | 权限回归 UC-2/4/5 | `pnpm test:acl` 3、`test:kb` 17、`test:org` 9、`test:qa` 12 全过；T-043 eval permission 5/5、leaks 0 | ✅ |
 | 2.4 | 越权用例（正向+反向） | ACL 集成测试同库两篇不同 ACL；eval c041–c045 拒绝；T-043 permission=1.0 | ✅ |
 | 2.5 | 保留清理 dry-run 通过，默认关闭 | `pnpm retention:cleanup` → eligible 0；合成 2 审计/2 条旧消息 apply 后删除；活跃会话保留近期消息，空旧会话被清理；`RETENTION_CLEANUP_ENABLED=false` | ✅ |

@@ -303,8 +303,8 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 6. 备份与恢复",
-      "contentLength": 1221,
-      "contentDigest": "37ddab8af08b6da4ebd72dc3e3690c0d6a26fa2eef1a808779867632cfe7c53a",
+      "contentLength": 1257,
+      "contentDigest": "79b4ba6389a93a1b110433084f96cdb3ba4e06328dea721e97872e5672cf0d39",
       "children": [
         {
           "contentLength": 341,
@@ -319,8 +319,8 @@
           "contentDigest": "2a881b6d1c865b0b84ace00cf595acffbf0aed1965621096214e189af69e875b"
         },
         {
-          "contentLength": 285,
-          "contentDigest": "95b2f3c5410ea8dcc8908fe805f7a1686a1d2f354581d9a5feba1371e8205ab7"
+          "contentLength": 321,
+          "contentDigest": "f4adba22b5e63b4ced166db683b283f5e745c7818f4e545dc66c6aaaff89be0e"
         },
         {
           "contentLength": 171,
@@ -331,7 +331,7 @@
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 7. 告警",
       "contentLength": 946,
-      "contentDigest": "1b00a26e0d552912afc6995ad52d8e1f53e1ecd77d2358f01ea49419fc768580",
+      "contentDigest": "f4df12bce1e063927669387f6e84cb62f13eccb9fadd5fc3978cb94af500ceab",
       "children": [
         {
           "contentLength": 373,
@@ -347,7 +347,7 @@
         },
         {
           "contentLength": 152,
-          "contentDigest": "37e3689145723d384fbfb81524b7ed7b399fda7aefa3ff8bd8e1361524865051"
+          "contentDigest": "42df3f203dfaf6412d906043a857466aff5bd31df221675edb961431430dd93f"
         }
       ]
     },
@@ -376,12 +376,12 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 9. 演练记录",
-      "contentLength": 263,
-      "contentDigest": "6efc108e5c7127e5ba774fc180de5378c19dd0dd513db92fa645de96cbf7525d",
+      "contentLength": 381,
+      "contentDigest": "f7b30428c83e9f4508371009073bbae85a36d2cef70f48ff68a35204bab420a7",
       "children": [
         {
-          "contentLength": 263,
-          "contentDigest": "6efc108e5c7127e5ba774fc180de5378c19dd0dd513db92fa645de96cbf7525d"
+          "contentLength": 381,
+          "contentDigest": "f7b30428c83e9f4508371009073bbae85a36d2cef70f48ff68a35204bab420a7"
         }
       ]
     }

@@ -4,7 +4,14 @@
 //   node scripts/backup-db.cjs [--dir backups] [--retain-days 14]
 //   COMPOSE_FILE=deploy/compose.yml POSTGRES_USER=postgres POSTGRES_DB=kb ...
 const { createHash } = require('node:crypto');
-const { mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } = require('node:fs');
+const {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} = require('node:fs');
 const { join, resolve } = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -89,6 +96,9 @@ function main() {
     const path = join(backupDir, entry);
     if (path !== file && statSync(path).mtimeMs < cutoff) {
       unlinkSync(path);
+      if (existsSync(`${path}.sha256`)) {
+        unlinkSync(`${path}.sha256`);
+      }
       removed.push(entry);
     }
   }
