@@ -44,6 +44,7 @@ export class MetricsService {
   private readonly modelFailures: Counter<'endpoint' | 'status'>;
   private readonly modelQueueWait: Histogram<'endpoint'>;
   private readonly modelInFlight: Gauge<'endpoint'>;
+  private readonly retentionDeleted: Counter<'table'>;
 
   constructor(service: string) {
     this.registry.setDefaultLabels({ service });
@@ -143,6 +144,12 @@ export class MetricsService {
       labelNames: ['endpoint'] as const,
       registers: [this.registry],
     });
+    this.retentionDeleted = new Counter({
+      name: 'kb_retention_deleted_total',
+      help: 'Rows deleted by the retention cleanup job',
+      labelNames: ['table'] as const,
+      registers: [this.registry],
+    });
   }
 
   get contentType(): string {
@@ -233,5 +240,9 @@ export class MetricsService {
 
   decModelInFlight(endpoint: ModelEndpoint): void {
     this.modelInFlight.dec({ endpoint });
+  }
+
+  recordRetentionDeleted(table: 'audit_logs' | 'messages' | 'conversations', count: number): void {
+    this.retentionDeleted.inc({ table }, count);
   }
 }

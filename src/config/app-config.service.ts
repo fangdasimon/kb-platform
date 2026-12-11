@@ -79,6 +79,26 @@ export class AppConfigService {
     return this.config.get('RATE_LIMIT_GLOBAL_PER_MINUTE', { infer: true });
   }
 
+  get retentionCleanupEnabled(): Env['RETENTION_CLEANUP_ENABLED'] {
+    return this.config.get('RETENTION_CLEANUP_ENABLED', { infer: true });
+  }
+
+  get auditRetentionDays(): Env['AUDIT_RETENTION_DAYS'] {
+    return this.config.get('AUDIT_RETENTION_DAYS', { infer: true });
+  }
+
+  get messageRetentionDays(): Env['MESSAGE_RETENTION_DAYS'] {
+    return this.config.get('MESSAGE_RETENTION_DAYS', { infer: true });
+  }
+
+  get retentionBatchSize(): Env['RETENTION_BATCH_SIZE'] {
+    return this.config.get('RETENTION_BATCH_SIZE', { infer: true });
+  }
+
+  get retentionCleanupIntervalMs(): Env['RETENTION_CLEANUP_INTERVAL_MS'] {
+    return this.config.get('RETENTION_CLEANUP_INTERVAL_MS', { infer: true });
+  }
+
   get logFullContent(): Env['LOG_FULL_CONTENT'] {
     return this.config.get('LOG_FULL_CONTENT', { infer: true });
   }

@@ -42,6 +42,15 @@ export const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
   RATE_LIMIT_BURST: z.coerce.number().int().min(1).default(10),
   RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(600),
+  // Retention cleanup (SPEC §6). Disabled by default; dry-run via CLI first.
+  RETENTION_CLEANUP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3_650).default(365),
+  MESSAGE_RETENTION_DAYS: z.coerce.number().int().min(1).max(3_650).default(180),
+  RETENTION_BATCH_SIZE: z.coerce.number().int().min(1).max(10_000).default(1_000),
+  RETENTION_CLEANUP_INTERVAL_MS: z.coerce.number().int().min(60_000).default(86_400_000),
   DATABASE_URL: z.url(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   REDIS_URL: z

@@ -1,0 +1,14 @@
+route:
+  receiver: webhook
+  group_by: ['alertname']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: webhook
+    webhook_configs:
+      # The container entrypoint substitutes __ALERT_WEBHOOK_URL__ from the
+      # ALERT_WEBHOOK_URL env var; unset => compose passes a blackhole URL.
+      - url: '__ALERT_WEBHOOK_URL__'
+        send_resolved: true

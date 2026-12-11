@@ -42,6 +42,7 @@
     "org:sync": "pnpm build && node scripts/org-sync.cjs",
     "backup:db": "node scripts/backup-db.cjs",
     "restore:db": "node scripts/restore-db.cjs",
+    "retention:cleanup": "pnpm build && node scripts/retention-cleanup.cjs",
     "loadtest:summary": "node scripts/loadtest/summarize.cjs",
     "eval:prepare": "pnpm build && node scripts/eval-prepare.cjs",
     "eval": "pnpm build && node scripts/eval.cjs",
