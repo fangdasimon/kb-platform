@@ -14,12 +14,12 @@ function status(code: number, headers: Record<string, string> = {}): Response {
 
 function createClient(overrides: Partial<ConstructorParameters<typeof ModelHttpClient>[0]> = {}): {
   client: ModelHttpClient;
-  fetchMock: ReturnType<typeof vi.fn>;
+  fetchMock: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<Response>>>;
   sleep: ReturnType<typeof vi.fn>;
   metrics: MetricsService;
   clock: { now: () => number; advance: (ms: number) => void };
 } {
-  const fetchMock = vi.fn();
+  const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
   const sleep = vi.fn().mockResolvedValue(undefined);
   let current = 1_000;
   const clock = {
@@ -35,8 +35,10 @@ function createClient(overrides: Partial<ConstructorParameters<typeof ModelHttpC
       retryBaseMs: 10,
       retryMaxMs: 100,
       circuitFailureThreshold: 5,
+      maxConcurrency: 10,
+      queueTimeoutMs: 5_000,
       circuitCooldownMs: 5_000,
-      fetchImpl: fetchMock,
+      fetchImpl: fetchMock as unknown as typeof fetch,
       sleep,
       now: clock.now,
       ...overrides,
@@ -126,6 +128,23 @@ describe('ModelHttpClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('does not open the breaker for 429 quota pressure', async () => {
+    const { client, fetchMock } = createClient({
+      maxAttempts: 1,
+      circuitFailureThreshold: 1,
+    });
+    fetchMock.mockResolvedValue(status(429));
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(
+        client.request('chat', 'http://model/v1/chat', {}, { timeoutMs: 1_000 }),
+      ).rejects.toThrow(/status 429/);
+    }
+
+    expect(client.getCircuitState('chat')).toBe('closed');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('caps attempts and reports the final error', async () => {
     const { client, fetchMock } = createClient({ maxAttempts: 2, retryBaseMs: 0 });
     fetchMock.mockResolvedValue(status(500));
@@ -144,6 +163,60 @@ describe('ModelHttpClient', () => {
       client.request('rerank', 'http://model/v1/rerank', {}, { timeoutMs: 1_000, maxAttempts: 1 }),
     ).rejects.toThrow(/status 503/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('queues calls above the per-endpoint concurrency limit', async () => {
+    const { client, fetchMock } = createClient({ maxConcurrency: 1 });
+    let active = 0;
+    let maxActive = 0;
+    fetchMock.mockImplementation(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      active -= 1;
+      return ok();
+    });
+
+    await Promise.all([
+      client.request('chat', 'http://model/v1/chat', {}, { timeoutMs: 1_000 }),
+      client.request('chat', 'http://model/v1/chat', {}, { timeoutMs: 1_000 }),
+    ]);
+
+    expect(maxActive).toBe(1);
+  });
+
+  it('fails fast when the queue wait exceeds its limit', async () => {
+    const { client, fetchMock, metrics } = createClient({
+      maxConcurrency: 1,
+      queueTimeoutMs: 10,
+    });
+    let releaseFetch: () => void = () => undefined;
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          releaseFetch = () => resolve(ok());
+        }),
+    );
+
+    const first = client.request(
+      'embedding',
+      'http://model/v1/embeddings',
+      {},
+      { timeoutMs: 1_000 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    await expect(
+      client.request('embedding', 'http://model/v1/embeddings', {}, { timeoutMs: 1_000 }),
+    ).rejects.toMatchObject({ name: 'SemaphoreTimeoutError' });
+
+    releaseFetch();
+    await expect(first).resolves.toBeInstanceOf(Response);
+
+    const text = await metrics.render();
+    expect(text).toMatch(
+      /kb_model_failures_total\{[^}]*endpoint="embedding"[^}]*status="queue_timeout"[^}]*\} 1/,
+    );
   });
 
   it('passes an abort signal with the configured timeout', async () => {

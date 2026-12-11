@@ -4,6 +4,7 @@
 // Usage:
 //   node scripts/restore-db.cjs --dump backups/kb-<stamp>.dump [--target kb_restore_<stamp>]
 //   [--recreate] [--force]
+const { createHash } = require('node:crypto');
 const { existsSync, readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -135,8 +136,17 @@ function main() {
     throw new Error(`createdb failed: ${create.stderr}`);
   }
 
-  const startedAt = Date.now();
+  const sidecar = `${dumpPath}.sha256`;
   const dump = readFileSync(dumpPath);
+  if (existsSync(sidecar)) {
+    const expected = readFileSync(sidecar, 'utf8').trim().split(/\s+/)[0];
+    const actual = createHash('sha256').update(dump).digest('hex');
+    if (expected !== actual) {
+      throw new Error(`dump checksum mismatch: expected ${expected}, got ${actual}`);
+    }
+  }
+
+  const startedAt = Date.now();
   const restore = composeExec(
     composeFile,
     ['pg_restore', '-U', user, '-d', target, '--no-owner', '--no-privileges', '--exit-on-error'],

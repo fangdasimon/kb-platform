@@ -55,6 +55,14 @@ export class AppConfigService {
     return this.config.get('MODEL_CIRCUIT_COOLDOWN_MS', { infer: true });
   }
 
+  get modelMaxConcurrency(): Env['MODEL_MAX_CONCURRENCY'] {
+    return this.config.get('MODEL_MAX_CONCURRENCY', { infer: true });
+  }
+
+  get modelQueueTimeoutMs(): Env['MODEL_QUEUE_TIMEOUT_MS'] {
+    return this.config.get('MODEL_QUEUE_TIMEOUT_MS', { infer: true });
+  }
+
   get rateLimitEnabled(): Env['RATE_LIMIT_ENABLED'] {
     return this.config.get('RATE_LIMIT_ENABLED', { infer: true });
   }
@@ -93,6 +101,10 @@ export class AppConfigService {
 
   get databaseUrl(): Env['DATABASE_URL'] {
     return this.config.get('DATABASE_URL', { infer: true });
+  }
+
+  get dbPoolMax(): Env['DB_POOL_MAX'] {
+    return this.config.get('DB_POOL_MAX', { infer: true });
   }
 
   get redisUrl(): Env['REDIS_URL'] {

@@ -259,6 +259,22 @@
           "legendFormat": "{{scope}}"
         }
       ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "韧性 — 模型失败原因",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 48 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(kb_model_failures_total[5m])) by (endpoint, status)",
+          "legendFormat": "{{endpoint}}/{{status}}"
+        }
+      ]
     }
   ]
 }

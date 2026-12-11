@@ -24,6 +24,8 @@ function createClient(): ModelHttpClient {
       retryBaseMs: 0,
       retryMaxMs: 0,
       circuitFailureThreshold: 100,
+      maxConcurrency: 10,
+      queueTimeoutMs: 5_000,
       circuitCooldownMs: 0,
     },
     new MetricsService('test'),

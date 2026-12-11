@@ -31,6 +31,9 @@ export const envSchema = z.object({
   MODEL_RETRY_MAX_MS: z.coerce.number().int().min(0).max(30_000).default(2_000),
   MODEL_CIRCUIT_FAILURE_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
   MODEL_CIRCUIT_COOLDOWN_MS: z.coerce.number().int().min(0).max(300_000).default(30_000),
+  // Per-endpoint concurrency ceiling; excess calls queue instead of hammering.
+  MODEL_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(8),
+  MODEL_QUEUE_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(30_000),
   // Ingress rate limiting (per hashed identity if present, otherwise peer IP).
   RATE_LIMIT_ENABLED: z
     .enum(['true', 'false'])
@@ -40,6 +43,7 @@ export const envSchema = z.object({
   RATE_LIMIT_BURST: z.coerce.number().int().min(1).default(10),
   RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(600),
   DATABASE_URL: z.url(),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   REDIS_URL: z
     .url()
     .refine((value) => /^rediss?:\/\//.test(value), 'REDIS_URL must use redis:// or rediss://'),

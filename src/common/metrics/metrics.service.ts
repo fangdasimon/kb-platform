@@ -41,6 +41,9 @@ export class MetricsService {
   private readonly modelRequests: Counter<'endpoint' | 'result'>;
   private readonly modelDuration: Histogram<'endpoint'>;
   private readonly modelRetries: Counter<'endpoint'>;
+  private readonly modelFailures: Counter<'endpoint' | 'status'>;
+  private readonly modelQueueWait: Histogram<'endpoint'>;
+  private readonly modelInFlight: Gauge<'endpoint'>;
 
   constructor(service: string) {
     this.registry.setDefaultLabels({ service });
@@ -121,6 +124,25 @@ export class MetricsService {
       labelNames: ['endpoint'] as const,
       registers: [this.registry],
     });
+    this.modelFailures = new Counter({
+      name: 'kb_model_failures_total',
+      help: 'Terminal model failures by endpoint and reason/status',
+      labelNames: ['endpoint', 'status'] as const,
+      registers: [this.registry],
+    });
+    this.modelQueueWait = new Histogram({
+      name: 'kb_model_queue_wait_seconds',
+      help: 'Time spent waiting for a model concurrency slot',
+      labelNames: ['endpoint'] as const,
+      buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 30],
+      registers: [this.registry],
+    });
+    this.modelInFlight = new Gauge({
+      name: 'kb_model_in_flight',
+      help: 'Model gateway calls currently in flight by endpoint',
+      labelNames: ['endpoint'] as const,
+      registers: [this.registry],
+    });
   }
 
   get contentType(): string {
@@ -195,5 +217,21 @@ export class MetricsService {
 
   recordModelRetry(endpoint: ModelEndpoint): void {
     this.modelRetries.inc({ endpoint });
+  }
+
+  recordModelFailure(endpoint: ModelEndpoint, status: string): void {
+    this.modelFailures.inc({ endpoint, status });
+  }
+
+  recordModelQueueWait(endpoint: ModelEndpoint, durationMs: number): void {
+    this.modelQueueWait.observe({ endpoint }, durationMs / 1_000);
+  }
+
+  incModelInFlight(endpoint: ModelEndpoint): void {
+    this.modelInFlight.inc({ endpoint });
+  }
+
+  decModelInFlight(endpoint: ModelEndpoint): void {
+    this.modelInFlight.dec({ endpoint });
   }
 }

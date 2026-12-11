@@ -28,6 +28,8 @@ function createClient(overrides: Partial<ConstructorParameters<typeof ModelHttpC
       retryBaseMs: 5,
       retryMaxMs: 20,
       circuitFailureThreshold: 5,
+      maxConcurrency: 10,
+      queueTimeoutMs: 5_000,
       circuitCooldownMs: 1_000,
       ...overrides,
     },
