@@ -33,7 +33,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = http.getResponse<ResponseLike>();
     const context = currentRequestContext();
     const status = exception instanceof HttpException ? exception.getStatus() : 500;
-    const { code, message } = describeException(exception);
+    const { code, message, extra } = describeException(exception);
     const path = requestPath(request);
 
     const fields: Record<string, unknown> = {
@@ -70,6 +70,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     response.status(status).json({
       error: {
+        // Preserve contract fields such as document_id from the original
+        // HttpException envelope; requestId is added last and always ours.
+        ...extra,
         code,
         message,
         requestId: context?.requestId ?? null,
@@ -78,15 +81,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 }
 
-function describeException(exception: unknown): { code: string; message: string } {
+function describeException(exception: unknown): {
+  code: string;
+  message: string;
+  extra: Record<string, unknown>;
+} {
   if (!(exception instanceof HttpException)) {
-    return { code: 'INTERNAL_ERROR', message: 'Internal server error' };
+    return { code: 'INTERNAL_ERROR', message: 'Internal server error', extra: {} };
   }
 
   const status = exception.getStatus();
   const response = exception.getResponse();
   if (typeof response === 'string') {
-    return { code: codeFromStatus(status), message: response };
+    return { code: codeFromStatus(status), message: response, extra: {} };
   }
 
   if (response !== null && typeof response === 'object') {
@@ -98,6 +105,7 @@ function describeException(exception: unknown): { code: string; message: string 
       return {
         code: typeof errorRecord.code === 'string' ? errorRecord.code : codeFromStatus(status),
         message: typeof errorRecord.message === 'string' ? errorRecord.message : exception.message,
+        extra: withoutKeys(errorRecord, ['code', 'message', 'requestId']),
       };
     }
 
@@ -111,10 +119,24 @@ function describeException(exception: unknown): { code: string; message: string 
     return {
       code: typeof nested === 'string' ? normalizeCode(nested) : codeFromStatus(status),
       message,
+      extra: withoutKeys(record, ['statusCode', 'message', 'error', 'requestId']),
     };
   }
 
-  return { code: codeFromStatus(status), message: exception.message };
+  return { code: codeFromStatus(status), message: exception.message, extra: {} };
+}
+
+function withoutKeys(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (!keys.includes(key)) {
+      extra[key] = value;
+    }
+  }
+  return extra;
 }
 
 function codeFromStatus(status: number): string {

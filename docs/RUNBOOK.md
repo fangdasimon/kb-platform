@@ -81,7 +81,7 @@ docker compose -f deploy/compose.yml down
 - P0 的 `QA_KB_ID` 必须指向全员 demo 库；ACL/密级过滤在 P3 落地前不得指向真实业务库。
 - 入库由 `worker` 服务消费 BullMQ：状态按 pending → parsing → chunking → embedding → completed/failed 变化，`GET /documents/:id` 可查进度与 error_code。
 - T-020 之前导入的文档没有 `content_md5`，不参与去重；重新导入或单独回填后才生效。
-- 上传 HTTP 契约：`POST /documents` 使用 `application/octet-stream`，带 `x-union-id` / `x-kb-id` / `x-file-name`（URL 编码）/ `x-file-type` / `x-classification` 头，返回 `{documentId, taskId}`；`GET /documents/:id` 返回 `{status, progress, errorCode, errorMessage}`。错误统一 `{error:{code,message,document_id}}`。
+- 上传 HTTP 契约：`POST /documents` 使用 `application/octet-stream`，带 `x-union-id` / `x-kb-id` / `x-file-name`（URL 编码）/ `x-file-type` / `x-classification` 头，返回 `{documentId, taskId}`；`GET /documents/:id` 返回 `{status, progress, errorCode, errorMessage}`。错误统一 `{error:{code,message,requestId}}`；重复上传额外带 `document_id`。
 - P3 起上传/状态接口要求 `x-union-id` 指向 active 员工；未知/离职返回 401/403。KB 管理权限校验在 T-036 接入。
 - `failed` 文档不会自动重试到成功：同 MD5 再传会返回 409，需先删除该文档或由管理员重新入队。
 
@@ -204,7 +204,7 @@ UC-5 演练（离职）：
 
 ### 2.4 结构化日志与错误追踪（T-039）
 
-- 所有进程输出单行 JSON（pino），基础字段：`level`、`time`、`msg`、`service`、`env`、`event`；请求日志另带 `requestId`、`entryPoint`、`method`、`path`、`status`、`durationMs`、`aborted`。
+- 所有进程输出单行 JSON（pino），基础字段：`level`、`time`、`msg`、`service`、`env`；关键请求/业务日志另带 `event`。请求登录/完成日志带 `requestId`、`entryPoint`、`method`、`path`、`status`、`durationMs`、`aborted`。
 - `requestId` 来源：HTTP 接受合法的 `x-request-id`（8~128 位 `[A-Za-z0-9._:-]`），否则生成 UUID，并回写响应头；飞书用 `event_id`；入库任务随 BullMQ job 数据传给 worker。一次请求/事件全链路用同一 id。
 - 查询一次请求：`docker compose -f deploy/compose.yml logs api | grep '<request-id>'`；worker 同理。错误响应体带 `error.requestId`。
 - 不记录 query string、请求头、请求体、问题/答案全文。`LOG_FULL_CONTENT=false` 时只记 `contentLength` + `contentHash`，生产禁止开启。

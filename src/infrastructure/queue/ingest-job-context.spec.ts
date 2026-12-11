@@ -1,8 +1,8 @@
-import type { Job } from 'bullmq';
+import type { Job, Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 
 import { currentEntryPoint, currentRequestId } from '../../common/logging/request-context';
-import { type IngestJobData, runIngestJobContext } from './ingest-queue';
+import { enqueueIngestJob, type IngestJobData, runIngestJobContext } from './ingest-queue';
 import { handleExhaustedJob } from './ingest-worker';
 
 describe('ingest job request context', () => {
@@ -27,6 +27,23 @@ describe('ingest job request context', () => {
     );
 
     expect(seen).toBe('task-2');
+  });
+
+  it('copies the HTTP request id into the queued job data', async () => {
+    const add = vi.fn().mockResolvedValue(undefined);
+    const queue = { add } as unknown as Queue<IngestJobData>;
+
+    await enqueueIngestJob(queue, 'doc-3', { requestId: 'req-http-1' });
+
+    expect(add).toHaveBeenCalledWith(
+      'ingest-document',
+      {
+        taskId: expect.any(String),
+        documentId: 'doc-3',
+        requestId: 'req-http-1',
+      },
+      expect.objectContaining({ jobId: expect.any(String) }),
+    );
   });
 });
 

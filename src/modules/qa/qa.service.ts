@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { contentForLog } from '../../common/logging/pino-logger';
+import { currentEntryPoint, currentRequestId } from '../../common/logging/request-context';
 import { AppConfigService } from '../../config/app-config.service';
 import { CHAT_PROVIDER, type ChatProvider } from '../../infrastructure/model/chat-provider.port';
 import { buildQaMessages } from '../../prompts/qa.prompt';
@@ -315,6 +316,8 @@ export class QaService {
     this.logger.log(
       {
         event: 'qa_answer_completed',
+        requestId: currentRequestId() ?? null,
+        entryPoint: currentEntryPoint() ?? null,
         channel: input.request.channel,
         outcome: input.outcome,
         durationMs: Date.now() - input.startedAt,

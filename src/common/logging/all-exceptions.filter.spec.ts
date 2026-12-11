@@ -1,4 +1,9 @@
-import { type ArgumentsHost, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  type ArgumentsHost,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AllExceptionsFilter } from './all-exceptions.filter';
@@ -109,6 +114,36 @@ describe('AllExceptionsFilter', () => {
     expect(response.status).toHaveBeenCalledWith(400);
     expect(response.json).toHaveBeenCalledWith({
       error: { code: 'INVALID_BODY', message: 'bad input', requestId: 'req-400' },
+    });
+  });
+
+  it('preserves contract fields such as document_id on a duplicate-upload 409', () => {
+    const { logger } = createLogger();
+    const { reporter } = createReporter();
+    const filter = new AllExceptionsFilter(logger, reporter);
+    const response = createResponse();
+
+    runWithRequestContext({ requestId: 'req-409', entryPoint: 'http' }, () => {
+      filter.catch(
+        new ConflictException({
+          error: {
+            code: 'DUPLICATE',
+            message: 'document already exists',
+            document_id: 'doc-123',
+          },
+        }),
+        createHost(response),
+      );
+    });
+
+    expect(response.status).toHaveBeenCalledWith(409);
+    expect(response.json).toHaveBeenCalledWith({
+      error: {
+        code: 'DUPLICATE',
+        message: 'document already exists',
+        document_id: 'doc-123',
+        requestId: 'req-409',
+      },
     });
   });
 
