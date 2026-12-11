@@ -48,7 +48,7 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3_650).default(365),
-  CONVERSATION_RETENTION_DAYS: z.coerce.number().int().min(1).max(3_650).default(180),
+  MESSAGE_RETENTION_DAYS: z.coerce.number().int().min(1).max(3_650).default(180),
   RETENTION_BATCH_SIZE: z.coerce.number().int().min(1).max(10_000).default(1_000),
   RETENTION_CLEANUP_INTERVAL_MS: z.coerce.number().int().min(60_000).default(86_400_000),
   DATABASE_URL: z.url(),

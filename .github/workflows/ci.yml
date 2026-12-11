@@ -109,7 +109,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname = 'uq_documents_kb_md5'")" = "1"
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname in ('idx_documents_acl_group_ids', 'idx_chunks_acl_group_ids', 'idx_embeddings_acl_group_ids', 'idx_embeddings_bm25', 'idx_embeddings_embedding_hnsw_1024')")" = "5"
           test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname = 'idx_knowledge_bases_acl_group_ids'")" = "1"
-          test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname in ('idx_audit_logs_created_at', 'idx_conversations_created_at')")" = "2"
+          test "$(psql "$DATABASE_URL" -tAc "select count(*) from pg_indexes where indexname in ('idx_audit_logs_created_at', 'idx_messages_created_at')")" = "2"
 
       - name: Organisation sync integration
         run: pnpm test:org

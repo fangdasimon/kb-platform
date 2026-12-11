@@ -39,6 +39,7 @@ export class RetentionRunner implements OnApplicationBootstrap, OnApplicationShu
             {
               event: 'retention_cleanup_completed',
               auditDeleted: report.auditDeleted,
+              messagesDeleted: report.messagesDeleted,
               conversationsDeleted: report.conversationsDeleted,
             },
             'retention cleanup completed',

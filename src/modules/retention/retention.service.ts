@@ -2,8 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { MetricsService } from '../../common/metrics/metrics.service';
 import { AppConfigService } from '../../config/app-config.service';
-import type { RetentionReport, RetentionRepository } from './retention.repository';
-import { RETENTION_REPOSITORY } from './retention.repository';
+import {
+  RETENTION_REPOSITORY,
+  type RetentionReport,
+  type RetentionRepository,
+} from './retention.repository';
 
 export interface RetentionRunOptions {
   /** true counts eligible rows but deletes nothing (default). */
@@ -12,8 +15,10 @@ export interface RetentionRunOptions {
 }
 
 /**
- * Deletes data past its retention window in bounded batches. Defaults to a
- * dry-run so a human can see the volume before enabling deletion.
+ * Deletes data past its retention window in bounded batches. Messages are
+ * pruned by their own timestamp, so a long-lived conversation keeps its recent
+ * messages; old conversations left without any message are removed afterwards.
+ * Defaults to a dry-run so a human can see the volume before enabling deletion.
  */
 @Injectable()
 export class RetentionService {
@@ -26,25 +31,21 @@ export class RetentionService {
   async run(options: RetentionRunOptions = {}): Promise<RetentionReport> {
     const dryRun = options.dryRun ?? true;
     const now = options.now ?? new Date();
-    const auditCutoff = new Date(
-      now.getTime() - this.config.auditRetentionDays * 24 * 60 * 60 * 1000,
-    );
-    const conversationCutoff = new Date(
-      now.getTime() - this.config.conversationRetentionDays * 24 * 60 * 60 * 1000,
-    );
+    const auditCutoff = this.daysAgo(now, this.config.auditRetentionDays);
+    const messageCutoff = this.daysAgo(now, this.config.messageRetentionDays);
 
     const auditEligible = await this.repository.countAuditBefore(auditCutoff);
-    const conversationsEligible =
-      await this.repository.countConversationsBefore(conversationCutoff);
+    const messagesEligible = await this.repository.countMessagesBefore(messageCutoff);
 
     if (dryRun) {
       return {
         dryRun: true,
         auditCutoff,
-        conversationCutoff,
+        messageCutoff,
         auditEligible,
-        conversationsEligible,
+        messagesEligible,
         auditDeleted: 0,
+        messagesDeleted: 0,
         conversationsDeleted: 0,
       };
     }
@@ -53,17 +54,24 @@ export class RetentionService {
       () => this.repository.deleteAuditBatchBefore(auditCutoff, this.config.retentionBatchSize),
       auditEligible,
     );
+    const messagesDeleted = await this.deleteInBatches(
+      () => this.repository.deleteMessageBatchBefore(messageCutoff, this.config.retentionBatchSize),
+      messagesEligible,
+    );
     const conversationsDeleted = await this.deleteInBatches(
       () =>
-        this.repository.deleteConversationBatchBefore(
-          conversationCutoff,
+        this.repository.deleteEmptyConversationsBefore(
+          messageCutoff,
           this.config.retentionBatchSize,
         ),
-      conversationsEligible,
+      0,
     );
 
     if (auditDeleted > 0) {
       this.metrics.recordRetentionDeleted('audit_logs', auditDeleted);
+    }
+    if (messagesDeleted > 0) {
+      this.metrics.recordRetentionDeleted('messages', messagesDeleted);
     }
     if (conversationsDeleted > 0) {
       this.metrics.recordRetentionDeleted('conversations', conversationsDeleted);
@@ -72,12 +80,17 @@ export class RetentionService {
     return {
       dryRun: false,
       auditCutoff,
-      conversationCutoff,
+      messageCutoff,
       auditEligible,
-      conversationsEligible,
+      messagesEligible,
       auditDeleted,
+      messagesDeleted,
       conversationsDeleted,
     };
+  }
+
+  private daysAgo(now: Date, days: number): Date {
+    return new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
   }
 
   private async deleteInBatches(

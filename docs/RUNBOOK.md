@@ -253,7 +253,7 @@ pnpm loadtest:summary --file /tmp/kbtest/api.log --prefix k6-post
 
 ### 2.8 数据保留清理（T-044）
 
-- 规则：审计日志保留 `AUDIT_RETENTION_DAYS=365`，会话/消息保留 `CONVERSATION_RETENTION_DAYS=180`（SPEC §6）；会话删除会级联 `messages`。
+- 规则：审计日志保留 `AUDIT_RETENTION_DAYS=365`；消息保留 `MESSAGE_RETENTION_DAYS=180`（SPEC §6），按消息自身 `created_at` 清理，活跃会话保留近期消息；清理后删除没有消息的旧会话。
 - **默认关闭**（`RETENTION_CLEANUP_ENABLED=false`）。先看 dry-run：
 
 ```bash
@@ -262,8 +262,8 @@ pnpm retention:cleanup --apply    # 按 RETENTION_BATCH_SIZE 分批删除
 ```
 
 - 开启 worker 定时任务：`RETENTION_CLEANUP_ENABLED=true`，启动即跑一次，之后每 `RETENTION_CLEANUP_INTERVAL_MS`（默认 24h）。
-- 观察：`kb_retention_deleted_total{table}`；日志 `retention_cleanup_completed` / `retention_cleanup_failed`。
-- 索引：`idx_audit_logs_created_at`、`idx_conversations_created_at`（migration `20261211190000`）。
+- 观察：`kb_retention_deleted_total{table}`（audit_logs/messages/conversations）；日志 `retention_cleanup_completed` / `retention_cleanup_failed`。
+- 索引：`idx_audit_logs_created_at`、`idx_messages_created_at`（migration `20261211190000`）。
 - 首次开启前必须先做备份（§6），并确认 dry-run 数量符合预期。
 
 ---

@@ -87,8 +87,8 @@ export class AppConfigService {
     return this.config.get('AUDIT_RETENTION_DAYS', { infer: true });
   }
 
-  get conversationRetentionDays(): Env['CONVERSATION_RETENTION_DAYS'] {
-    return this.config.get('CONVERSATION_RETENTION_DAYS', { infer: true });
+  get messageRetentionDays(): Env['MESSAGE_RETENTION_DAYS'] {
+    return this.config.get('MESSAGE_RETENTION_DAYS', { infer: true });
   }
 
   get retentionBatchSize(): Env['RETENTION_BATCH_SIZE'] {

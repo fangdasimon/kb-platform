@@ -242,7 +242,7 @@ export class MetricsService {
     this.modelInFlight.dec({ endpoint });
   }
 
-  recordRetentionDeleted(table: 'audit_logs' | 'conversations', count: number): void {
+  recordRetentionDeleted(table: 'audit_logs' | 'messages' | 'conversations', count: number): void {
     this.retentionDeleted.inc({ table }, count);
   }
 }
