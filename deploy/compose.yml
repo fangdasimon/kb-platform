@@ -220,6 +220,23 @@ services:
     networks:
       - kb
 
+  alert-relay:
+    image: node:22-alpine
+    profiles: ['obs']
+    command: ['node', '/app/relay.cjs']
+    environment:
+      RELAY_PORT: '9099'
+      FEISHU_ALERT_WEBHOOK: ${FEISHU_ALERT_WEBHOOK:-}
+      FEISHU_ALERT_SIGN_SECRET: ${FEISHU_ALERT_SIGN_SECRET:-}
+      FEISHU_ALERT_KEYWORD: ${FEISHU_ALERT_KEYWORD:-KB告警}
+    volumes:
+      - ../scripts/alert-relay.cjs:/app/relay.cjs:ro
+    ports:
+      - '127.0.0.1:9099:9099'
+    restart: unless-stopped
+    networks:
+      - kb
+
   alertmanager:
     image: prom/alertmanager:v0.28.1
     profiles: ['obs']
@@ -231,7 +248,9 @@ services:
         exec /bin/alertmanager --config.file=/tmp/alertmanager.yml
         --storage.path=/alertmanager
     environment:
-      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://127.0.0.1:9/}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://alert-relay:9099/alert}
+    depends_on:
+      - alert-relay
     volumes:
       - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager

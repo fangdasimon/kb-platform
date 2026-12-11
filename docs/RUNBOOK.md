@@ -380,8 +380,13 @@ pnpm restore:db --dump backups/kb-<stamp>.dump --target kb_restore_<stamp> --rec
 规则与通知：
 
 - 规则文件：`deploy/observability/alerts.yml`（6 条：实例掉线、5xx、首字慢、模型熔断、无答案激增、入口限流），Prometheus 通过 `rule_files` 加载；`promtool check rules` 已验证。
-- `--profile obs` 会启动 Alertmanager（`127.0.0.1:9093`），Prometheus 自动向它发告警。`ALERT_WEBHOOK_URL` 填飞书/企微机器人 webhook；**留空时告警被丢弃**，上线前必须设置。
-- Alertmanager 的 webhook payload 是通用 JSON；飞书/企微自定义机器人需要中继适配（Alertmanager → relay → 机器人），**不要直接把机器人 webhook 填进 `ALERT_WEBHOOK_URL`**（机器人会返回 400）。
+- `--profile obs` 会启动 Alertmanager（`127.0.0.1:9093`）、飞书 relay（`127.0.0.1:9099`）与 Prometheus。Alertmanager 默认把告警发到 `http://alert-relay:9099/alert`，relay 再转成飞书机器人格式。
+- 飞书群配置：
+  1. 群设置 → 群机器人 → 添加机器人 → **自定义机器人**；
+  2. 安全设置二选一：**签名校验**（把 secret 填 `FEISHU_ALERT_SIGN_SECRET`）或**自定义关键词**（默认 `KB告警`，可改 `FEISHU_ALERT_KEYWORD`）；
+  3. 复制 webhook，填入服务器 `.env` 的 `FEISHU_ALERT_WEBHOOK`（不要提交/发送到聊天），然后 `docker compose -f deploy/compose.yml --profile obs up -d --force-recreate alert-relay alertmanager`。
+- 验证：`docker compose ... exec -T alertmanager amtool alert add alertname=p4_test severity=page --annotation=summary="relay test"`，飞书群应收到一条文本。
+- 没有配置 `FEISHU_ALERT_WEBHOOK` 时 relay 只记录日志、告警仍可在 Prometheus/Alertmanager 页面查看；生产上线前必须配置。
 - 本机 Grafana 匿名 Admin 仅开发便利；生产设 `GRAFANA_ANONYMOUS_ENABLED=false` 并配置管理员密码。
 
 ---
