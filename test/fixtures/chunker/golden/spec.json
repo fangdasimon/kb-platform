@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
-  "parentCount": 13,
-  "childCount": 56,
+  "parentCount": 14,
+  "childCount": 65,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -16,16 +16,16 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 1. 背景与目标",
-      "contentLength": 544,
-      "contentDigest": "f190fe9c1356e439c8664ffe7bca570c334ae941c9ff601e01e68049146046b6",
+      "contentLength": 556,
+      "contentDigest": "4a090b72620a4b1752155209e322fe4f1fcd893825591ff65e63ad5db032b62b",
       "children": [
         {
           "contentLength": 378,
           "contentDigest": "886500adc2b3774cd6c30163db33fe2150cec6b571c1de031c9b41a0ee5506ad"
         },
         {
-          "contentLength": 239,
-          "contentDigest": "6fac64856796e002a1dac313b26b7880575ecacc5be25317e514d6dca2bd1e4b"
+          "contentLength": 251,
+          "contentDigest": "dcac46306550ee57c4db2475b66b19fab53e0e854ec0f961a9af0e4b774a07c5"
         }
       ]
     },
@@ -42,8 +42,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 3. 权限矩阵",
-      "contentLength": 3446,
-      "contentDigest": "deb5aa339ab99d29c98104ce9d0d1d65f43e249b7725d3de548923d6eee6e8c5",
+      "contentLength": 3965,
+      "contentDigest": "626b0e49191807937d906d7d5fcdb104e622466307def69f3ce85f3941736f4d",
       "children": [
         {
           "contentLength": 287,
@@ -94,8 +94,51 @@
           "contentDigest": "1350648097006d229303a71bb3586c20e0397e91d8fb90ac36ab624aba31e265"
         },
         {
-          "contentLength": 217,
-          "contentDigest": "80230edd85a497ee15c110492831c54f3f62160ab2d227c7c2698e50b8f66083"
+          "contentLength": 339,
+          "contentDigest": "40eda4310d850df0e1d970f8b36f4b6fe0916c0f688186c3d01446219ac32b3d"
+        },
+        {
+          "contentLength": 383,
+          "contentDigest": "aa648093b57b54bd7775f460c9d86f947b31767677130dcf4c977000916e2557"
+        },
+        {
+          "contentLength": 101,
+          "contentDigest": "36783e9e940b280d7a1cfaefb0659d4bae86b3c93ca0b1257237af8d6390e9b4"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 3. 权限矩阵",
+      "contentLength": 1924,
+      "contentDigest": "27af217e4c076e758030f33b6a687c592469cedea558b0b57eef7343a174fc71",
+      "children": [
+        {
+          "contentLength": 329,
+          "contentDigest": "353a4dfd2ce92264c86faef5b5c184805b96ee25537894b31651c2f957bcf24b"
+        },
+        {
+          "contentLength": 366,
+          "contentDigest": "2995175a670922b1bba00205caa81a92ce4aa9b43ccc97ccf162fa65b7c4de23"
+        },
+        {
+          "contentLength": 175,
+          "contentDigest": "a0754879da383264c7c5cbcd14a7f7a466f6ca105232a105143c90f6916d4a11"
+        },
+        {
+          "contentLength": 367,
+          "contentDigest": "afd4bacc3269711c5d13f86201b3e4b4dce10155364eb76fe9c524e8cbd3c9cc"
+        },
+        {
+          "contentLength": 368,
+          "contentDigest": "517a45d033ea5b4a8783f0bc2461542276c40e0d77f203c0694f06cb31d5110b"
+        },
+        {
+          "contentLength": 249,
+          "contentDigest": "1f2b0804c42249514bc2c9e6e8546b48ff2c2f5f5bbf87ba657566d57169221b"
+        },
+        {
+          "contentLength": 382,
+          "contentDigest": "29ab1d209de46bd32f43cbbf5ec0f960f699db94f2bf88d39ef40bba88903a70"
         }
       ]
     },
@@ -150,16 +193,16 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
-      "contentLength": 4051,
-      "contentDigest": "4cd300da21308556e14667b2f92d809fee287815325f14cc71aea4faa527f556",
+      "contentLength": 4062,
+      "contentDigest": "8dc0856392ccf6e7f7f16d271aa26c5e6456ebb381475fd3065c20139354b1a7",
       "children": [
         {
           "contentLength": 358,
           "contentDigest": "23973bf7c83c785998b4dedd7ba4105df7b82560bbddb6d882111995e2916349"
         },
         {
-          "contentLength": 282,
-          "contentDigest": "7adb1cc326fc511324142d2bb26678aed29679a61be1ebdb6389012b5e83ed76"
+          "contentLength": 293,
+          "contentDigest": "3beb7886de223a934557a61350cb425f782842da553abbd9a8608d508609211b"
         },
         {
           "contentLength": 302,

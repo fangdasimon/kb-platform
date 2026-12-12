@@ -33,7 +33,7 @@
 - 不做自主 Agent（多步工具选择）、不做沙箱、不做代码执行。
 - 不接考勤/薪酬/审批等业务数据（只读也不接）。
 - 不做知识图谱、Wiki 自动生成、FAQ 库。
-- 不做管理端 Web 界面（v1.1 补），不做小程序。
+- 不做管理端 Web 界面（v1.1 由 P6 补，见 §3.8），不做小程序。
 - 不做多租户/对外 SaaS，只服务本公司。
 
 ---
@@ -145,6 +145,58 @@
 
 审计（P3 / T-038）：鉴权成功/失败、问答拒绝、上传成功/拒绝、状态拒绝、KB 创建/更新、管理 API 403、权限预览都写 `audit_logs`（拒绝带 reason）；`GET /admin/audit-logs` 仅平台管理员可查，支持按人/动作/资源/结果/时间过滤与 keyset 分页。
 
+### 3.8 v1.1 管理端（前端）
+
+**范围**：只做管理端（平台管理员、部门知识管理员）；员工问答入口仍是飞书（ADR-006），本期不做员工网页问答。
+
+**页面与能力**
+
+| 页面 | 能力 | 角色 |
+|---|---|---|
+| 登录 | 生产：飞书 OAuth；开发/内网：`x-union-id` 表单登录（仅非生产） | 全部 |
+| 知识库 | 列表、创建、编辑（owner 部门、默认权限、密级、额外 ACL 组）、有效 ACL 展示 | 平台管理员；知识管理员限所辖部门子树 |
+| 文档 | 按 KB 列表（分页/状态/密级）、上传（pdf/md/txt/docx）、状态与错误、文档 ACL 例外查看/修改 | 同上 |
+| 权限预览 | 指定 unionId + 文档，展示 allowed / reasons / clearance / groups / departments | 同上 |
+| 审计日志 | 按人/动作/资源/结果/时间过滤，keyset 分页 | 仅平台管理员 |
+| 试点看板（可选） | T-048 审计结果只读展示 | 平台管理员；可延后 |
+
+**认证（双模式）**
+
+- 生产：飞书 OAuth。`GET /auth/feishu/start` 生成 `state` 并跳转 `https://accounts.feishu.cn/open-apis/authen/v1/authorize`；回调 `GET /auth/feishu/callback` 校验 `state`，用 code 调 `POST https://accounts.feishu.cn/oauth/v3/token`，再用 `user_access_token` 调 `GET https://open.feishu.cn/open-apis/authen/v1/user_info` 取 `union_id`；只有 active 员工可建立会话。
+- 开发/内网：`AUTH_DEV_MODE=true` 且 `NODE_ENV != production` 时允许 `POST /auth/dev-login`（unionId）；生产启动时若 dev 模式开启必须失败。
+- 会话：Redis 随机会话 id，TTL 8h 滑动；Cookie `httpOnly + secure + sameSite=lax`；不把 token 放 localStorage/sessionStorage。
+- CSRF：写请求要求 `x-csrf-token`（`/auth/me` 下发、服务端会话校验）；OAuth 使用 `state`。
+- 授权：服务端复用 `AdminAccessService`/`EmployeeAuthGuard`；前端路由与菜单只是 UX，不作为安全边界。
+
+**API 增补**（复用现有管理 API，只补前端必需）
+
+- `GET /auth/me`（当前用户、角色、部门范围、CSRF token）
+- `POST /auth/dev-login`（仅非生产）、`GET /auth/feishu/start`、`GET /auth/feishu/callback`、`POST /auth/logout`
+- `GET /admin/departments`（部门树，按管理员范围裁剪）
+- `GET /admin/acl-groups`（组 id/名称/类型/密级，供 ACL 选择）
+- `GET /admin/kbs/:kbId/documents`（分页、状态/密级过滤）
+- 其余复用：KB CRUD、`POST /documents`、`GET /documents/:id`、文档 ACL GET/PATCH、权限预览、审计查询。
+
+**生产接入前提（用户操作，实施前确认）**
+
+1. 飞书开发者后台 → 应用 → 添加「网页应用」能力（可与现有机器人同一自建应用）。
+2. 开发配置 → 安全设置 → 重定向 URL 增加 `https://<域名>/auth/feishu/callback`；本地可用 `http://localhost:3000/auth/feishu/callback`（以后台允许为准）。
+3. 权限：`union_id` 无需额外 scope；本界面只用 `union_id` + 本地员工表，不申请手机号/邮箱权限。
+4. 版本管理与发布 → 创建版本 → 申请发布 → 企业管理员审核。
+5. `.env`：沿用 `FEISHU_APP_ID`/`FEISHU_APP_SECRET`，新增 `FEISHU_OAUTH_REDIRECT_URI`；生产 `AUTH_DEV_MODE=false`。密钥只放 `.env`，不写代码/日志。
+6. 应用可用范围包含目标平台管理员/知识管理员。
+
+**非目标**：员工网页问答、文档删除/替换、组织同步触发、模型/存储配置管理、移动端 App。
+
+**验收口径**
+
+- 平台管理员在浏览器完成：创建 KB → 上传文档 → 设文档 ACL → 权限预览 → 查审计。
+- 知识管理员只能看到/操作所辖部门子树的 KB 与文档，审计页不可见且 API 403。
+- 普通员工登录后只看到“无管理权限”，所有管理 API 403。
+- Cookie 为 httpOnly/secure/sameSite=lax；无 localStorage token；CSRF 缺失的写请求 403。
+- 键盘可操作、320/768/1024/1440 响应式、空/加载/错误/权限状态齐全；Playwright 覆盖正反向。
+- 每个新增 API 有正向 + 反向越权测试；UI 操作与管理 API 写同一份审计。
+
 ---
 
 ## 4. 核心用例与验收
@@ -245,7 +297,7 @@
 | `minio` | 原始文件 | MinIO（S3 API） | 同机 |
 | `model-gateway` | chat / embedding / rerank | 现有 ogllmapi（OpenAI 兼容） | 已有 |
 | `feishu` | 入口 + 身份 | 自建应用「企业知识库助手」+ 长连接 | 外部 |
-| `web-admin` | 管理界面 | **Vue 3 + TDesign**（v1.1） | — |
+| `web-admin` | 管理界面 | **Vue 3 + TDesign**（v1.1） | 同源静态，Nest 托管 |
 
 ### 7.2 数据流
 
