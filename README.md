@@ -33,6 +33,8 @@ docker compose -f deploy/compose.yml up -d postgres redis minio docreader
 brew install dbmate                          # 一次性；CI 用固定版本
 pnpm migrate                                 # 应用 db/migrations 下的纯 SQL 迁移
 pnpm dev
+pnpm web:dev                                 # 管理端前端（Vite 5173，代理到 3000；v1.1）
+pnpm web:build                               # 构建 web/dist，由 API 在 /ui/ 托管
 ```
 
 迁移用 dbmate，Prisma 只负责 Client 生成与 CRUD；不要使用 `prisma migrate dev`（见 `docs/adr/0008`）。

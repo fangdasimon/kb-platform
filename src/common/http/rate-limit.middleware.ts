@@ -34,6 +34,8 @@ export interface RateLimitMiddlewareOptions {
 /**
  * Per-identity (hashed union id) and per-peer token buckets. Health and
  * metrics probes are never limited so scrapes and liveness checks stay up.
+ * The SPA shell and its static assets are also exempt: one page load makes
+ * several requests and must not consume an admin's API burst budget.
  */
 export function createRateLimitMiddleware(
   options: RateLimitMiddlewareOptions,
@@ -45,7 +47,11 @@ export function createRateLimitMiddleware(
     }
 
     const path = pathWithoutQuery(request);
-    if (SKIPPED_PATHS.has(path)) {
+    const method = (request.method ?? 'GET').toUpperCase();
+    const isUiShell =
+      (path === '/' || path === '/ui' || path.startsWith('/ui/')) &&
+      (method === 'GET' || method === 'HEAD');
+    if (SKIPPED_PATHS.has(path) || isUiShell) {
       next();
       return;
     }

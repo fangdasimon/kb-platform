@@ -50,6 +50,38 @@ describe('rate limit middleware', () => {
     expect(check).not.toHaveBeenCalled();
   });
 
+  it('skips the SPA shell but still limits API paths', () => {
+    const check = vi.fn().mockReturnValue({ allowed: true, scope: 'identity' });
+    const limiter = { check } as unknown as RateLimiter;
+    const middleware = createRateLimitMiddleware({
+      limiter,
+      metrics: new MetricsService('kb-test'),
+      enabled: true,
+    });
+
+    const skipped: Array<[string, string]> = [
+      ['GET', '/'],
+      ['GET', '/ui'],
+      ['GET', '/ui/'],
+      ['GET', '/ui/assets/index.js'],
+      ['HEAD', '/ui/kbs'],
+    ];
+    for (const [method, path] of skipped) {
+      const next = vi.fn();
+      middleware({ method, originalUrl: path, headers: {} }, createResponse(), next);
+      expect(next).toHaveBeenCalledTimes(1);
+    }
+    expect(check).not.toHaveBeenCalled();
+
+    middleware(
+      { method: 'GET', originalUrl: '/admin/kbs', headers: {} },
+      createResponse(),
+      vi.fn(),
+    );
+    middleware({ method: 'POST', originalUrl: '/ui/', headers: {} }, createResponse(), vi.fn());
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
   it('returns a 429 envelope with Retry-After and counts the rejection', async () => {
     const metrics = new MetricsService('kb-test');
     const middleware = createRateLimitMiddleware({
