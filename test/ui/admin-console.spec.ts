@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import fixtures from '../fixtures/ui-e2e.json';
 
@@ -8,6 +8,20 @@ async function loginAt(page: Page, path: string, unionId: string, expected: RegE
   await page.getByLabel('本地开发 union id').fill(unionId);
   await page.getByRole('button', { name: '开发登录' }).click();
   await expect(page).toHaveURL(expected);
+}
+
+async function chooseSelect(
+  page: Page,
+  scope: Locator,
+  label: string,
+  option: string,
+): Promise<void> {
+  await scope.getByLabel(label, { exact: true }).click();
+  await page.locator('.t-select-option', { hasText: option }).first().click();
+}
+
+function apiUrl(page: Page, path: string): string {
+  return new URL(path, page.url()).toString();
 }
 
 function collectConsoleErrors(page: Page): string[] {
@@ -72,7 +86,7 @@ test('permission preview explains allow and deny decisions', async ({ page }) =>
   await page.getByLabel('文档 ID（UUID）').fill(fixtures.documents.readable);
   await page.getByRole('button', { name: '查询' }).click();
 
-  await expect(page.getByText('可访问')).toBeVisible();
+  await expect(page.getByText('可访问', { exact: true })).toBeVisible();
   await expect(page.getByText(fixtures.names.docReadable)).toBeVisible();
   await expect(page.getByText('满足组与密级条件')).toBeVisible();
 
@@ -125,6 +139,102 @@ test('session cookies are hardened and writes require the CSRF token', async ({ 
   expect(accepted.status()).toBe(200);
 });
 
+test('browser main flow: create KB, upload, save ACL, preview, audit', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAt(page, '/ui/kbs', fixtures.unions.admin, /\/ui\/kbs$/);
+
+  const kbName = `UI E2E 新建库 ${Date.now()}`;
+  await page.getByRole('button', { name: '新建知识库' }).click();
+  const kbDialog = page.getByRole('dialog');
+  await expect(kbDialog).toBeVisible();
+  await kbDialog.getByLabel('知识库名称').locator('input').fill(kbName);
+  await chooseSelect(page, kbDialog, '所属部门', fixtures.names.departmentPrimary);
+  const createResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname === '/admin/kbs',
+  );
+  await kbDialog.getByRole('button', { name: '保存' }).click();
+  expect((await createResponse).status()).toBe(201);
+  await expect(page.getByText(kbName).first()).toBeVisible();
+
+  const kbs = (await (
+    await page.request.get(apiUrl(page, '/admin/kbs?scope=managed'))
+  ).json()) as Array<{ id: string; name: string }>;
+  const kb = kbs.find((item) => item.name === kbName);
+  if (!kb) {
+    throw new Error(`created knowledge base not found: ${kbName}`);
+  }
+
+  await page.goto('/ui/documents');
+  await chooseSelect(page, page.locator('main'), '知识库', kbName);
+  await expect(page.getByText('暂无文档')).toBeVisible();
+  await page.getByRole('button', { name: '上传文档' }).click();
+  const uploadDialog = page.getByRole('dialog', { name: '上传文档' });
+  await expect(uploadDialog).toBeVisible();
+
+  await uploadDialog.evaluate((element) => (element as HTMLElement).focus());
+  await page.keyboard.press('Shift+Tab');
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+
+  await uploadDialog.locator('input[type=file]').setInputFiles('test/fixtures/ui-upload.md');
+  const docTitle = `UI E2E 上传文档 ${Date.now()}`;
+  await uploadDialog.getByLabel('文档标题').locator('input').fill(docTitle);
+  const uploadResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname === '/documents',
+  );
+  await uploadDialog.getByRole('button', { name: '上传' }).click();
+  expect((await uploadResponse).status()).toBe(201);
+  await expect(page.getByText(docTitle).first()).toBeVisible();
+  await expect(page.getByText('排队中').first()).toBeVisible();
+
+  const documents = (await (
+    await page.request.get(apiUrl(page, `/admin/kbs/${kb.id}/documents?limit=50`))
+  ).json()) as { data: Array<{ id: string; title: string; status: string }> };
+  const uploadedDocument = documents.data.find((item) => item.title === docTitle);
+  if (!uploadedDocument) {
+    throw new Error(`uploaded document not found: ${docTitle}`);
+  }
+  expect(uploadedDocument.status).toBe('pending');
+
+  await page.getByRole('button', { name: `设置 ${docTitle} 的 ACL` }).click();
+  const aclDialog = page.getByRole('dialog', { name: `文档 ACL · ${docTitle}` });
+  await expect(aclDialog).toBeVisible();
+  await expect(aclDialog.getByText('当前文档 ACL：')).toBeVisible();
+
+  await aclDialog.evaluate((element) => (element as HTMLElement).focus());
+  await page.keyboard.press('Shift+Tab');
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+
+  const aclResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/admin/documents/${uploadedDocument.id}/acl`,
+  );
+  await aclDialog.getByRole('button', { name: '保存' }).click();
+  expect((await aclResponse).status()).toBe(200);
+  await expect(aclDialog).toBeHidden();
+
+  await page.goto('/ui/preview');
+  await page.getByLabel('员工 union id').fill(fixtures.unions.employee);
+  await page.getByLabel('文档 ID（UUID）').fill(uploadedDocument.id);
+  await page.getByRole('button', { name: '查询' }).click();
+  await expect(page.getByText('可访问', { exact: true })).toBeVisible();
+  await expect(page.getByText(docTitle)).toBeVisible();
+
+  await page.goto('/ui/audit');
+  await page.getByLabel('动作', { exact: true }).fill('document.acl.update');
+  await page.getByLabel('资源 ID（UUID）').fill(uploadedDocument.id);
+  await page.getByRole('button', { name: '查询' }).click();
+  await expect(page.getByText('document.acl.update').first()).toBeVisible();
+  await expect(page.getByText(uploadedDocument.id).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('the create dialog traps focus and restores it on escape', async ({ page }) => {
   await loginAt(page, '/ui/kbs', fixtures.unions.admin, /\/ui\/kbs$/);
   const trigger = page.getByRole('button', { name: '新建知识库' });
@@ -136,7 +246,22 @@ test('the create dialog traps focus and restores it on escape', async ({ page })
     .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
     .toBe(true);
 
-  for (let index = 0; index < 8; index += 1) {
+  // Clicking the TDesign header focuses the panel container itself; Tab must
+  // still stay inside instead of leaking to the page behind the mask.
+  await dialog.evaluate((element) => (element as HTMLElement).focus());
+  await page.keyboard.press('Shift+Tab');
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe(
+    'dialog',
+  );
+
+  const focusable = dialog.locator(
+    'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+  );
+  const focusableCount = await focusable.count();
+  for (let index = 0; index <= focusableCount; index += 1) {
     await page.keyboard.press('Tab');
   }
   await expect
@@ -151,6 +276,8 @@ test('the create dialog traps focus and restores it on escape', async ({ page })
 for (const viewport of [
   { width: 320, height: 800 },
   { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
 ]) {
   test(`no horizontal overflow at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -163,11 +290,14 @@ for (const viewport of [
     await page.getByLabel('本地开发 union id').fill(fixtures.unions.admin);
     await page.getByRole('button', { name: '开发登录' }).click();
     await expect(page).toHaveURL(/\/ui\/$/);
-    await page.goto('/ui/kbs');
-    await expect(page.getByRole('heading', { name: '知识库' })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    ).toBeLessThanOrEqual(1);
+
+    for (const path of ['/ui/kbs', '/ui/documents', '/ui/preview', '/ui/audit']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading').first()).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(1);
+    }
     expect(errors).toEqual([]);
   });
 }

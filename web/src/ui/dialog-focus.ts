@@ -43,12 +43,21 @@ export function useDialogFocus() {
       panel.focus();
       return;
     }
-    if (event.shiftKey && document.activeElement === first) {
+    const active = document.activeElement;
+    const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
+    if (index === -1) {
+      // Focus can sit on the TDesign panel container after clicking its
+      // header; treat it like the boundary instead of letting Tab escape.
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
+    if (event.shiftKey && index === 0) {
       event.preventDefault();
       last.focus();
       return;
     }
-    if (!event.shiftKey && document.activeElement === last) {
+    if (!event.shiftKey && index === items.length - 1) {
       event.preventDefault();
       first.focus();
     }
@@ -79,7 +88,10 @@ export function useDialogFocus() {
 
   function onClosed(): void {
     stopListening();
-    returnFocus?.focus();
+    const target = returnFocus?.isConnected
+      ? returnFocus
+      : document.querySelector<HTMLElement>('#main-content');
+    target?.focus();
     returnFocus = null;
   }
 

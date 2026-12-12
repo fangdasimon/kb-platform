@@ -163,6 +163,21 @@ jobs:
       - name: Prepare env file
         run: cp .env.example .env
 
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs minio
+          exit 1
+
       - name: Install dbmate
         run: |
           curl -fsSL -o /tmp/dbmate https://github.com/amacneil/dbmate/releases/download/v2.38.2/dbmate-linux-amd64
@@ -197,6 +212,10 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+      - name: Stop MinIO
+        if: always()
+        run: docker rm -f minio || true
 
   queue:
     name: queue

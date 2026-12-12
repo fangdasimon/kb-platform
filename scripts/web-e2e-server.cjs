@@ -21,6 +21,13 @@ function required(name) {
   return value;
 }
 
+// Keep E2E sessions/queue isolated from the local dev worker (Redis DB 0).
+function testRedisUrl() {
+  const url = new URL(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379/0');
+  url.pathname = '/1';
+  return url.toString();
+}
+
 async function ensureGroup(prisma, type, name) {
   const existing = await prisma.aclGroup.findFirst({
     where: { type, refId: null, name },
@@ -46,6 +53,28 @@ async function seed() {
   try {
     const now = new Date();
     const { departments, employees, unions, subtreeGroups, kbs, documents, names } = fixtures;
+
+    // Remove KBs created by previous browser runs, including any chunks the
+    // local worker produced from the uploaded fixture document.
+    const staleKbs = await prisma.knowledgeBase.findMany({
+      where: { name: { startsWith: 'UI E2E ' } },
+      select: { id: true },
+    });
+    for (const stale of staleKbs) {
+      const staleDocs = await prisma.document.findMany({
+        where: { kbId: stale.id },
+        select: { id: true },
+      });
+      const docIds = staleDocs.map((document) => document.id);
+      if (docIds.length > 0) {
+        await prisma.auditLog.deleteMany({ where: { resourceId: { in: docIds } } });
+        await prisma.embedding.deleteMany({ where: { kbId: stale.id } });
+        await prisma.chunk.deleteMany({ where: { kbId: stale.id } });
+        await prisma.document.deleteMany({ where: { kbId: stale.id } });
+      }
+      await prisma.auditLog.deleteMany({ where: { resourceId: stale.id } });
+      await prisma.knowledgeBase.delete({ where: { id: stale.id } });
+    }
 
     for (const [id, name, path] of [
       [departments.primary, names.departmentPrimary, '/ui-e2e-primary'],
@@ -203,6 +232,7 @@ async function main() {
       NODE_ENV: 'test',
       PORT: String(PORT),
       SERVICE_NAME: 'kb-ui-e2e',
+      REDIS_URL: testRedisUrl(),
       AUTH_DEV_MODE: 'true',
       SESSION_COOKIE_SECURE: 'false',
       TRUST_PROXY: '',
