@@ -197,6 +197,7 @@ pnpm acl:reindex -- --kb <kb-uuid>          # 整个库
 
   输出 `documents/chunks/embeddings` 处理行数；指标 `kb_acl_reindex_total{trigger="ingest|ingest_failed|command",result}`，日志 `event=document_acl_reindexed`（整库为 `knowledge_base_acl_reindexed`）。
 - 文档 `classification` 不通过该接口修改；需要调整密级时按新需求走 SPEC 变更。
+- 权限矩阵回归：`pnpm test:kb` 运行 `test/acl-matrix.kb-spec.ts`（4 角色 × 4 文档 × 3 密级 = 48 格，逐格校验判定函数 + 向量/BM25/父块路径）；改动权限逻辑必须保持 0 失败。
 
 ### 2.3 组织同步（T-034）
 
