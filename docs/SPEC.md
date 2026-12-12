@@ -131,6 +131,8 @@
 
 **文档级 ACL 例外（P5 / T-045）**：`GET/PATCH /admin/documents/:id/acl`，权限同 KB 管理（平台管理员，或该文档所属库 owner 部门的知识管理员）。`aclGroupIds` 必须非空且都是已存在的 ACL 组；空数组返回 400，避免把文档意外隐藏给所有人。写入文档 `acl_group_ids` 的同一事务内同步刷新 `chunks` 与 `embeddings` 的副本，检索（向量/BM25/混合/父块）在请求返回后立即按新组过滤，不需要重新解析或重新 embedding。
 
+**ACL 索引一致性（P5 / T-046）**：文档是 ACL 的唯一事实来源，`chunks`/`embeddings` 只是检索用的副本。ingest 成功或失败后都会从当前 `documents` 行重新派生副本，覆盖 ACL 编辑与 ingest 并发时的竞态；`pnpm acl:reindex -- --document <uuid>` / `--kb <uuid>` 用于修复历史漂移，输出处理的 documents/chunks/embeddings 行数。指标 `kb_acl_reindex_total{trigger,result}`，日志 `event=document_acl_reindexed`（整库为 `knowledge_base_acl_reindexed`）。
+
 ### 3.7 拒绝必须是可解释的
 
 无权时不返回"未找到"，返回："该内容属于《薪酬管理制度》，你暂无权限。"并给出申请入口（v1 为固定文案 + 管理员联系方式）。

@@ -1,6 +1,6 @@
 import { extname } from 'node:path';
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { MetricsService } from '../../common/metrics/metrics.service';
 import {
@@ -16,6 +16,10 @@ import {
   OBJECT_STORAGE,
   type ObjectStorage,
 } from '../../infrastructure/storage/object-storage.port';
+import {
+  type AclReindexTrigger,
+  DocumentAclReindexService,
+} from '../admin/document-acl-reindex.service';
 import { chunkMarkdownParentChild } from './chunker/parent-child-chunker';
 import type { DocumentErrorCode } from './document-status.repository';
 import { DocumentStatusService } from './document-status.service';
@@ -25,6 +29,8 @@ import { INGEST_REPOSITORY, type IngestRepository, type NewChunkRow } from './in
 
 @Injectable()
 export class DocumentIngestProcessor implements IngestJobProcessor {
+  private readonly logger = new Logger(DocumentIngestProcessor.name);
+
   constructor(
     @Inject(INGEST_REPOSITORY) private readonly repository: IngestRepository,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
@@ -32,6 +38,7 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
     private readonly status: DocumentStatusService,
     private readonly indexer: EmbeddingIndexerService,
     private readonly metrics: MetricsService,
+    private readonly aclReindex: DocumentAclReindexService,
   ) {}
 
   async process({ documentId }: IngestJobContext): Promise<void> {
@@ -107,14 +114,36 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
       await this.status.markEmbedding(documentId);
       await this.indexer.indexDocument(documentId);
 
+      // A concurrent document-ACL edit may have committed while this job held
+      // an older document snapshot; re-derive the copies from the current row.
       stage = 'INDEX_FAILED';
+      await this.aclReindex.reindexDocument(documentId, 'ingest');
+
       await this.status.markCompleted(documentId);
       this.metrics.recordIngest('completed');
     } catch (error) {
       if (!(error instanceof PermanentJobError)) {
+        await this.reindexSafely(documentId, 'ingest_failed');
         await this.fail(documentId, stage, error);
       }
       throw error;
+    }
+  }
+
+  /**
+   * Failed ingests can leave chunks or a first embedding batch behind; their
+   * ACL copies must still match the document even though the job will retry.
+   */
+  private async reindexSafely(documentId: string, trigger: AclReindexTrigger): Promise<void> {
+    try {
+      await this.aclReindex.reindexDocument(documentId, trigger);
+    } catch (error) {
+      this.logger.warn({
+        event: 'document_acl_reindex_failed',
+        documentId,
+        trigger,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

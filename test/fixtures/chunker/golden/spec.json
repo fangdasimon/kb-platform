@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
   "parentCount": 13,
-  "childCount": 54,
+  "childCount": 55,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -42,8 +42,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 3. 权限矩阵",
-      "contentLength": 2967,
-      "contentDigest": "12928f71f839781d3f15ef1d2019f8afb5ef8952026d405b1dde68d0a4142d68",
+      "contentLength": 3320,
+      "contentDigest": "d9ba6d22d00c34267f535c923d7f1ed1b5796e7d4c77f4334008f6471a39e421",
       "children": [
         {
           "contentLength": 287,
@@ -78,8 +78,12 @@
           "contentDigest": "6934bbd6f777feabbfec1666fd01c1d10fc870d0e3ab22954be6f3a1751b817d"
         },
         {
-          "contentLength": 366,
-          "contentDigest": "8b5c84a7b53f46306837b75e29d08861eca68ceff9103cc830d5cff5c68076eb"
+          "contentLength": 347,
+          "contentDigest": "26210ee2ae9ca60dfa75a529a9a497daecc213eb2070c0d37368e9b93b4f64ae"
+        },
+        {
+          "contentLength": 372,
+          "contentDigest": "4abb2d8f3d7d75dfaac057910f30b5a6b06aef400c2228b3cfbc96eec8752b74"
         },
         {
           "contentLength": 262,

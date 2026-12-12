@@ -187,6 +187,15 @@ curl -X PATCH http://localhost:3000/admin/documents/<doc-uuid>/acl \
 - 校验：`aclGroupIds` 必须是非空 UUID 数组且组已存在；空数组 400 `ACL_EMPTY`，未知组 400 `GROUP_NOT_FOUND`，格式错误 400 `INVALID_INPUT`。
 - 写入在同一事务内同步 `documents`、`chunks`、`embeddings` 的 `acl_group_ids`；请求返回后向量/BM25/混合/父块检索立即按新组过滤，不需要重新解析或重新 embedding。
 - 审计：`document.acl.update`（allowed/denied）、`document.acl.read`（denied）；指标 `kb_acl_changes_total{result="updated|denied"}`；日志 `event=document_acl_updated`。
+- 生效时限：ACL 变更同步提交，检索在请求返回后立即变化（5 分钟 SLO 的实际值是秒级）；不需要重新解析或重新 embedding。
+- 一致性修复：ingest 成功/失败都会按当前文档 ACL 重算 `chunks`/`embeddings` 副本。历史漂移或人工改库后用命令修复：
+
+```bash
+pnpm acl:reindex -- --document <doc-uuid>   # 单篇
+pnpm acl:reindex -- --kb <kb-uuid>          # 整个库
+```
+
+  输出 `documents/chunks/embeddings` 处理行数；指标 `kb_acl_reindex_total{trigger="ingest|ingest_failed|command",result}`，日志 `event=document_acl_reindexed`（整库为 `knowledge_base_acl_reindexed`）。
 - 文档 `classification` 不通过该接口修改；需要调整密级时按新需求走 SPEC 变更。
 
 ### 2.3 组织同步（T-034）
