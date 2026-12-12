@@ -78,3 +78,26 @@
 - 模型网关渠道 `max_concurrency=0`、上游长挂起是外部限制；建议网关侧配置超时/快速失败。
 - 审阅 `prom-client` 已 deprecated（迁移 `@prometheus-io/client` 列入 backlog）。
 - 演示库“年假”问题被探测逻辑误报为无权限（P3 行为，需用户决策）。
+
+## 7. v1.1 管理端补充检查（P6，2026-12-13）
+
+| # | 检查项 | 证据 | 结果 |
+|---|---|---|---|
+| 7.1 | HTTPS 入口只绑内网/loopback，TLS 终止正常 | T-058 本地 Caddy 内部 CA 冒烟 10/10；`deploy/web-entry/Caddyfile.prod` 使用部署方证书 | ✅ 本地；⚠️ 生产填 `KB_WEB_HOST`/`KB_TLS_DIR`/`WEB_ENTRY_BIND` |
+| 7.2 | 飞书 OAuth 重定向 URL 与 `.env` 逐字符一致 | 飞书后台「安全设置 → 重定向 URL」登记 `https://localhost:8443/auth/feishu/callback`；真实浏览器登录成功 | ✅ 本地；⚠️ 生产域名需重新登记并发布 |
+| 7.3 | 生产只接受会话 Cookie | `POST /auth/dev-login` → 404；伪造 `x-union-id` → 401；`AUTH_DEV_MODE=false` | ✅ |
+| 7.4 | Secure/HttpOnly/SameSite + CSRF | HTTPS 冒烟 10/10；E2E 缺 CSRF 403 / 带 token 200 | ✅ |
+| 7.5 | 平台管理员与知识管理员主流程 | Playwright 13 项：建库、上传、文档 ACL、预览、审计；知识管理员建库/范围/越权 | ✅ |
+| 7.6 | 普通员工无管理入口 | E2E 登录后 `/ui/forbidden`，无主导航；API 403 由集成测试覆盖 | ✅ |
+| 7.7 | 安全头/CSP 不破坏 SPA | API 中间件 + Caddy；`/health`、`/ui/`、assets 均带头；E2E 无 CSP console error | ✅ |
+| 7.8 | 部署与排障文档 | RUNBOOK §2.9–§2.12 | ✅ |
+| 7.9 | 上线后监控 | P5 生产 ACL 7 天监控 + v1.1 登录/审计/5xx 告警 | ⚠️ 上线后执行 |
+| 7.10 | T-059 试点/审计看板（可选） | 未排期 | ☐ 未做（可选） |
+
+上线前需用户/部署方确认：
+
+- [ ] 生产 `KB_WEB_HOST`、内网 IP、证书路径；确认 `web-entry` 不绑公网。
+- [ ] 飞书后台为生产域名登记重定向 URL 并发布版本；更新 `.env` 的 `FEISHU_OAUTH_REDIRECT_URI`。
+- [ ] 平台管理员/知识管理员组已分配真实员工；普通员工不加入管理组。
+- [ ] `TRUST_PROXY` 使用精确反代网段；`api:3000` 不直接暴露。
+- [ ] 上线后跑 `pnpm acl:pilot:audit`（P5 欠账）与 30 分钟观察（错误率、登录、5xx）。
