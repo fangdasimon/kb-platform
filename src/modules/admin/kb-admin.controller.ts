@@ -2,20 +2,17 @@ import {
   BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
-  NotFoundException,
   Param,
   Patch,
   Post,
   Query,
   Req,
-  UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
 
 import { type AuthenticatedRequest, EmployeeAuthGuard } from '../auth/employee-auth.guard';
-import { KbAdminError } from './kb-admin.errors';
+import { mapKbAdminError } from './kb-admin.error-mapper';
 import {
   type CreateKnowledgeBaseDto,
   KbAdminService,
@@ -75,11 +72,12 @@ export class KbAdminController {
   @Get()
   async list(
     @Query('ownerDeptId') ownerDeptId: string | undefined,
+    @Query('scope') scope: string | undefined,
     @Req() request: AuthenticatedRequest,
   ): Promise<KnowledgeBaseDto[]> {
     const deptId = ownerDeptId === undefined ? undefined : assertUuid(ownerDeptId, 'ownerDeptId');
     try {
-      return await this.kbAdmin.list(request.access!, deptId);
+      return await this.kbAdmin.list(request.access!, deptId, scope);
     } catch (error) {
       throw mapKbAdminError(error);
     }
@@ -170,24 +168,6 @@ function assertUuid(value: unknown, field: string): string {
     throw new BadRequestException(envelope('INVALID_BODY', `${field} must be a UUID`));
   }
   return value;
-}
-
-function mapKbAdminError(error: unknown): unknown {
-  if (!(error instanceof KbAdminError)) {
-    return error;
-  }
-
-  const body = envelope(error.code, error.message);
-  if (error.code === 'FORBIDDEN') {
-    return new ForbiddenException(body);
-  }
-  if (error.code === 'KB_NOT_FOUND' || error.code === 'DEPT_NOT_FOUND') {
-    return new NotFoundException(body);
-  }
-  if (error.code === 'KB_ACL_NOT_CONFIGURED') {
-    return new UnprocessableEntityException(body);
-  }
-  return new BadRequestException(body);
 }
 
 function envelope(code: string, message: string): { error: { code: string; message: string } } {

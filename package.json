@@ -58,14 +58,16 @@
     "migrate:rollback": "node scripts/dbmate.mjs rollback",
     "prisma:generate": "prisma generate --config prisma7.config.ts",
     "postinstall": "prisma generate --config prisma7.config.ts",
-    "verify": "pnpm prisma:generate && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm web:lint && pnpm web:typecheck && pnpm web:test && pnpm test:e2e && pnpm test:alert-relay && pnpm test:acl-cli",
+    "verify": "pnpm prisma:generate && pnpm format:check && pnpm lint && pnpm typecheck && pnpm openapi:check && pnpm test && pnpm web:lint && pnpm web:typecheck && pnpm web:test && pnpm test:e2e && pnpm test:alert-relay && pnpm test:acl-cli",
     "test:alert-relay": "node --test scripts/alert-relay.test.cjs",
     "test:acl-cli": "node --test scripts/acl-reindex.test.cjs scripts/acl-pilot-audit.test.cjs",
     "web:dev": "pnpm --filter @kb-platform/web dev",
     "web:build": "pnpm --filter @kb-platform/web build",
     "web:test": "pnpm --filter @kb-platform/web test",
     "web:typecheck": "pnpm --filter @kb-platform/web typecheck",
-    "web:lint": "pnpm --filter @kb-platform/web lint"
+    "web:lint": "pnpm --filter @kb-platform/web lint",
+    "openapi:generate": "node scripts/openapi-v11.cjs",
+    "openapi:check": "node scripts/openapi-v11.cjs --check"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",
