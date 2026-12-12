@@ -118,7 +118,11 @@ describe('Q&A SSE stream', () => {
         },
         {
           provide: AppConfigService,
-          useValue: { authDevMode: true, sessionCookieName: 'kb_session' },
+          useValue: {
+            authDevMode: true,
+            sessionCookieName: 'kb_session',
+            redisUrl: process.env.REDIS_URL,
+          },
         },
       ],
     }).compile();
