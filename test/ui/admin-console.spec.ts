@@ -24,6 +24,34 @@ function apiUrl(page: Page, path: string): string {
   return new URL(path, page.url()).toString();
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+async function assertDialogFocusTrap(page: Page, dialog: Locator): Promise<void> {
+  // Must run as soon as the dialog is visible: the handler is registered
+  // synchronously on opening, not after TDesign's `opened` animation.
+  await dialog.evaluate((element) => (element as HTMLElement).focus());
+  await page.keyboard.press('Shift+Tab');
+  expect(
+    await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))),
+  ).toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe(
+    'dialog',
+  );
+
+  // Wait for the initial focus fallback, then verify the Tab cycle.
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+  const focusableCount = await dialog.locator(FOCUSABLE_SELECTOR).count();
+  for (let index = 0; index <= focusableCount; index += 1) {
+    await page.keyboard.press('Tab');
+  }
+  expect(
+    await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))),
+  ).toBe(true);
+}
+
 function collectConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (message) => {
@@ -58,6 +86,7 @@ test('unauthenticated routes redirect, keyboard works, and admin sees the consol
   await expect(page).toHaveURL(/\/ui\/kbs$/);
   await expect(page.getByRole('heading', { name: '知识库' })).toBeVisible();
   await expect(page.getByText(fixtures.names.kbPrimary).first()).toBeVisible();
+  await expect(page.getByText(fixtures.names.kbOther).first()).toBeVisible();
   await expect(page.getByRole('link', { name: '审计' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -72,6 +101,22 @@ test('knowledge admin only sees managed knowledge bases and cannot open audit', 
 
   await page.goto('/ui/audit');
   await expect(page).toHaveURL(/\/ui\/forbidden$/);
+});
+
+test('knowledge admin can create a knowledge base in the managed department', async ({ page }) => {
+  await loginAt(page, '/ui/kbs', fixtures.unions.kbAdmin, /\/ui\/kbs$/);
+  const name = `UI E2E KBAdmin ${Date.now()}`;
+  await page.getByRole('button', { name: '新建知识库' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('知识库名称').locator('input').fill(name);
+  await chooseSelect(page, dialog, '所属部门', fixtures.names.departmentPrimary);
+  const response = page.waitForResponse(
+    (candidate) =>
+      candidate.request().method() === 'POST' && new URL(candidate.url()).pathname === '/admin/kbs',
+  );
+  await dialog.getByRole('button', { name: '保存' }).click();
+  expect((await response).status()).toBe(201);
+  await expect(page.getByText(name).first()).toBeVisible();
 });
 
 test('an employee without an admin role lands on the forbidden page', async ({ page }) => {
@@ -171,12 +216,7 @@ test('browser main flow: create KB, upload, save ACL, preview, audit', async ({ 
   await page.getByRole('button', { name: '上传文档' }).click();
   const uploadDialog = page.getByRole('dialog', { name: '上传文档' });
   await expect(uploadDialog).toBeVisible();
-
-  await uploadDialog.evaluate((element) => (element as HTMLElement).focus());
-  await page.keyboard.press('Shift+Tab');
-  await expect
-    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
-    .toBe(true);
+  await assertDialogFocusTrap(page, uploadDialog);
 
   await uploadDialog.locator('input[type=file]').setInputFiles('test/fixtures/ui-upload.md');
   const docTitle = `UI E2E 上传文档 ${Date.now()}`;
@@ -202,13 +242,8 @@ test('browser main flow: create KB, upload, save ACL, preview, audit', async ({ 
   await page.getByRole('button', { name: `设置 ${docTitle} 的 ACL` }).click();
   const aclDialog = page.getByRole('dialog', { name: `文档 ACL · ${docTitle}` });
   await expect(aclDialog).toBeVisible();
+  await assertDialogFocusTrap(page, aclDialog);
   await expect(aclDialog.getByText('当前文档 ACL：')).toBeVisible();
-
-  await aclDialog.evaluate((element) => (element as HTMLElement).focus());
-  await page.keyboard.press('Shift+Tab');
-  await expect
-    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
-    .toBe(true);
 
   const aclResponse = page.waitForResponse(
     (response) =>
@@ -242,31 +277,7 @@ test('the create dialog traps focus and restores it on escape', async ({ page })
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
-    .toBe(true);
-
-  // Clicking the TDesign header focuses the panel container itself; Tab must
-  // still stay inside instead of leaking to the page behind the mask.
-  await dialog.evaluate((element) => (element as HTMLElement).focus());
-  await page.keyboard.press('Shift+Tab');
-  await expect
-    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
-    .toBe(true);
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe(
-    'dialog',
-  );
-
-  const focusable = dialog.locator(
-    'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
-  );
-  const focusableCount = await focusable.count();
-  for (let index = 0; index <= focusableCount; index += 1) {
-    await page.keyboard.press('Tab');
-  }
-  await expect
-    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
-    .toBe(true);
+  await assertDialogFocusTrap(page, dialog);
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

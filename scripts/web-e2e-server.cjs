@@ -28,6 +28,31 @@ function testRedisUrl() {
   return url.toString();
 }
 
+async function deleteStorageObjects(keys) {
+  if (keys.length === 0) {
+    return;
+  }
+  const { DeleteObjectCommand, S3Client } = require('@aws-sdk/client-s3');
+  const client = new S3Client({
+    endpoint: required('S3_ENDPOINT'),
+    region: process.env.S3_REGION ?? 'us-east-1',
+    forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== 'false',
+    credentials: {
+      accessKeyId: required('S3_ACCESS_KEY_ID'),
+      secretAccessKey: required('S3_SECRET_ACCESS_KEY'),
+    },
+  });
+  try {
+    for (const key of keys) {
+      await client
+        .send(new DeleteObjectCommand({ Bucket: required('S3_BUCKET'), Key: key }))
+        .catch(() => undefined);
+    }
+  } finally {
+    client.destroy();
+  }
+}
+
 async function ensureGroup(prisma, type, name) {
   const existing = await prisma.aclGroup.findFirst({
     where: { type, refId: null, name },
@@ -60,12 +85,18 @@ async function seed() {
       where: { name: { startsWith: 'UI E2E ' } },
       select: { id: true },
     });
+    const staleStorageKeys = [];
     for (const stale of staleKbs) {
       const staleDocs = await prisma.document.findMany({
         where: { kbId: stale.id },
-        select: { id: true },
+        select: { id: true, sourceUri: true },
       });
       const docIds = staleDocs.map((document) => document.id);
+      for (const document of staleDocs) {
+        if (document.sourceUri.startsWith('documents/')) {
+          staleStorageKeys.push(document.sourceUri);
+        }
+      }
       if (docIds.length > 0) {
         await prisma.auditLog.deleteMany({ where: { resourceId: { in: docIds } } });
         await prisma.embedding.deleteMany({ where: { kbId: stale.id } });
@@ -75,6 +106,7 @@ async function seed() {
       await prisma.auditLog.deleteMany({ where: { resourceId: stale.id } });
       await prisma.knowledgeBase.delete({ where: { id: stale.id } });
     }
+    await deleteStorageObjects(staleStorageKeys);
 
     for (const [id, name, path] of [
       [departments.primary, names.departmentPrimary, '/ui-e2e-primary'],

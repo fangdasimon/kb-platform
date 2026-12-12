@@ -70,18 +70,38 @@ export function useDialogFocus() {
     }
   }
 
+  function startListening(): void {
+    if (!listening) {
+      document.addEventListener('keydown', onKeydown, true);
+      listening = true;
+    }
+  }
+
+  function focusFirst(): void {
+    const panel = visibleDialog();
+    const target = panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? panel;
+    target?.focus();
+  }
+
   function rememberTrigger(): void {
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
 
+  /**
+   * Called synchronously when the owner flips `visible` to true. The keydown
+   * listener must exist before the enter animation finishes; otherwise focus
+   * can escape during the first frames (TDesign fires `opened` afterwards).
+   */
+  function onOpening(): void {
+    startListening();
+    void nextTick(focusFirst);
+  }
+
   function onOpened(): void {
+    startListening();
     void nextTick(() => {
-      const panel = visibleDialog();
-      const target = panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? panel;
-      target?.focus();
-      if (!listening) {
-        document.addEventListener('keydown', onKeydown, true);
-        listening = true;
+      if (!document.activeElement?.closest('[role="dialog"]')) {
+        focusFirst();
       }
     });
   }
@@ -97,5 +117,5 @@ export function useDialogFocus() {
 
   onBeforeUnmount(stopListening);
 
-  return { rememberTrigger, onOpened, onClosed };
+  return { rememberTrigger, onOpening, onOpened, onClosed };
 }

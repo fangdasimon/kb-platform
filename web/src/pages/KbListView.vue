@@ -146,6 +146,7 @@ function openCreate(): void {
   currentEffectiveAclIds.value = [];
   formError.value = null;
   dialogVisible.value = true;
+  dialogFocus.onOpening();
 }
 
 function openEdit(row: KnowledgeBase): void {
@@ -159,6 +160,7 @@ function openEdit(row: KnowledgeBase): void {
   currentEffectiveAclIds.value = [...row.effectiveAclGroupIds];
   formError.value = null;
   dialogVisible.value = true;
+  dialogFocus.onOpening();
 }
 
 async function save(): Promise<void> {

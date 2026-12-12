@@ -257,6 +257,7 @@ function openUpload(): void {
   uploadForm.aclGroupIds = [];
   uploadError.value = null;
   uploadVisible.value = true;
+  uploadFocus.onOpening();
 }
 
 function onFileChange(event: Event): void {
@@ -314,6 +315,7 @@ async function openAcl(row: DocumentRow): Promise<void> {
   const requestId = ++aclRequestId;
   aclDocument.value = row;
   aclVisible.value = true;
+  aclFocus.onOpening();
   aclLoading.value = true;
   aclError.value = null;
   aclForm.current = null;
