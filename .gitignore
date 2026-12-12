@@ -9,3 +9,5 @@ src/generated/
 *.tsbuildinfo
 backups/
 .DS_Store
+test-results/
+playwright-report/

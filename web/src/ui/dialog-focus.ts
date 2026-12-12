@@ -1,0 +1,89 @@
+import { nextTick, onBeforeUnmount } from 'vue';
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
+function visibleDialog(): HTMLElement | null {
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find(
+      (element) => element.getClientRects().length > 0,
+    ) ?? null
+  );
+}
+
+/**
+ * Focus lifecycle for TDesign dialogs: move focus inside on open, keep Tab
+ * within the panel, and return focus to the trigger on close.
+ */
+export function useDialogFocus() {
+  let returnFocus: HTMLElement | null = null;
+  let listening = false;
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') {
+      return;
+    }
+    const panel = visibleDialog();
+    if (!panel) {
+      return;
+    }
+    const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (element) => !element.hasAttribute('disabled') && element.getClientRects().length > 0,
+    );
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+      return;
+    }
+    if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function stopListening(): void {
+    if (listening) {
+      document.removeEventListener('keydown', onKeydown, true);
+      listening = false;
+    }
+  }
+
+  function rememberTrigger(): void {
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+
+  function onOpened(): void {
+    void nextTick(() => {
+      const panel = visibleDialog();
+      const target = panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? panel;
+      target?.focus();
+      if (!listening) {
+        document.addEventListener('keydown', onKeydown, true);
+        listening = true;
+      }
+    });
+  }
+
+  function onClosed(): void {
+    stopListening();
+    returnFocus?.focus();
+    returnFocus = null;
+  }
+
+  onBeforeUnmount(stopListening);
+
+  return { rememberTrigger, onOpened, onClosed };
+}

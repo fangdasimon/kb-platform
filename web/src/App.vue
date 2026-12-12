@@ -34,7 +34,7 @@ async function signOut(): Promise<void> {
         <button class="app-signout" type="button" @click="signOut">退出登录</button>
       </div>
     </header>
-    <main id="main-content" class="app-content">
+    <main id="main-content" class="app-content" tabindex="-1">
       <RouterView />
     </main>
   </div>
