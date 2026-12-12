@@ -116,7 +116,7 @@ describe('DocumentsView', () => {
 
     expect(wrapper.text()).toContain('年假制度.pdf');
     expect(wrapper.text()).toContain('已完成');
-    expect(wrapper.text()).toContain('1 个例外');
+    expect(wrapper.text()).toContain('已配置 1 组');
 
     await wrapper
       .findAll('button')
@@ -191,6 +191,9 @@ describe('DocumentsView', () => {
     expect(JSON.parse(String((patch![1] as RequestInit).body))).toEqual({
       aclGroupIds: ['group-1'],
     });
+    expect(
+      fetchMock.mock.calls.filter(([path]) => String(path).includes('/documents?')).length,
+    ).toBeGreaterThanOrEqual(2);
     wrapper.unmount();
     host.remove();
   });
@@ -233,6 +236,9 @@ describe('DocumentsView', () => {
     const headers = (post![1] as RequestInit).headers as Record<string, string>;
     expect(headers['x-kb-id']).toBe('kb-1');
     expect(headers['x-csrf-token']).toBe('csrf-1');
+    expect(
+      fetchMock.mock.calls.filter(([path]) => String(path).includes('/documents?')).length,
+    ).toBeGreaterThanOrEqual(2);
     wrapper.unmount();
     host.remove();
   });
@@ -321,6 +327,120 @@ describe('DocumentsView', () => {
     expect(JSON.parse(String((patch![1] as RequestInit).body))).toEqual({
       aclGroupIds: ['group-2'],
     });
+    wrapper.unmount();
+    host.remove();
+  });
+  it('renders a page-level error envelope', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: 'FORBIDDEN', message: '没有管理权限' } }), {
+          status: 403,
+        }),
+      ),
+    );
+    const wrapper = mount(DocumentsView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('没有管理权限');
+    expect(wrapper.text()).toContain('重试');
+    wrapper.unmount();
+  });
+
+  it('shows the failure code for failed documents', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string) => {
+        if (path === '/admin/kbs?scope=managed') {
+          return Promise.resolve(new Response(JSON.stringify([KB]), { status: 200 }));
+        }
+        if (path.startsWith('/admin/acl-groups')) {
+          return Promise.resolve(new Response('[]', { status: 200 }));
+        }
+        if (path.startsWith('/admin/kbs/kb-1/documents')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                data: [{ ...DOC, status: 'failed', errorCode: 'PARSE_FAILED' }],
+                nextCursor: null,
+              }),
+              { status: 200 },
+            ),
+          );
+        }
+        return Promise.resolve(new Response('{}', { status: 404 }));
+      }),
+    );
+    const wrapper = mount(DocumentsView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('PARSE_FAILED');
+    wrapper.unmount();
+  });
+
+  it('blocks saving an empty document ACL', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string, init?: RequestInit) => {
+        if (path === '/admin/kbs?scope=managed') {
+          return Promise.resolve(new Response(JSON.stringify([KB]), { status: 200 }));
+        }
+        if (path.startsWith('/admin/acl-groups')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify([
+                { id: 'group-1', name: 'HR 组', type: 'dept_subtree', classification: 1 },
+              ]),
+              { status: 200 },
+            ),
+          );
+        }
+        if (path.startsWith('/admin/kbs/kb-1/documents')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ data: [DOC], nextCursor: null }), { status: 200 }),
+          );
+        }
+        if (path === '/admin/documents/doc-1/acl' && !init?.method) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                documentId: 'doc-1',
+                kbId: 'kb-1',
+                title: DOC.title,
+                classification: 1,
+                aclGroupIds: [],
+                kbEffectiveAclGroupIds: ['group-1'],
+                updatedAt: DOC.updatedAt,
+              }),
+              { status: 200 },
+            ),
+          );
+        }
+        if (path === '/admin/documents/doc-1/acl' && init?.method === 'PATCH') {
+          return Promise.resolve(new Response('{}', { status: 200 }));
+        }
+        return Promise.resolve(new Response('{}', { status: 404 }));
+      }),
+    );
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const wrapper = mount(DocumentsView, { attachTo: host });
+    await flushPromises();
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.attributes('aria-label')?.includes(DOC.title))!
+      .trigger('click');
+    await flushPromises();
+    const saveButton = [...document.body.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('保存'),
+    );
+    saveButton!.click();
+    await flushPromises();
+
+    expect(document.body.textContent).toContain('文档 ACL 至少需要一个组');
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit)?.method === 'PATCH'),
+    ).toHaveLength(0);
     wrapper.unmount();
     host.remove();
   });

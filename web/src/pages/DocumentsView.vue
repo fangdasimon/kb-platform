@@ -10,7 +10,7 @@ import {
   Table as TTable,
   Tag as TTag,
 } from 'tdesign-vue-next';
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 import {
   type AclGroup,
@@ -67,6 +67,10 @@ let loadSeq = 0;
 let disposed = false;
 let aclRequestId = 0;
 const fileInput = ref<HTMLInputElement | null>(null);
+
+function currentKbCeiling(): number {
+  return kbs.value.find((item) => item.id === selectedKbId.value)?.classification ?? 2;
+}
 
 const uploadVisible = ref(false);
 const uploading = ref(false);
@@ -195,6 +199,9 @@ async function loadOptions(): Promise<void> {
   errorScope.value = 'options';
   try {
     const [kbRows, groupRows] = await Promise.all([listManagedKnowledgeBases(), listAclGroups()]);
+    if (disposed) {
+      return;
+    }
     kbs.value = kbRows;
     aclGroups.value = groupRows;
     selectedKbId.value = kbRows[0]?.id ?? '';
@@ -242,7 +249,7 @@ function openUpload(): void {
     fileInput.value.value = '';
   }
   uploadForm.title = '';
-  uploadForm.classification = 1;
+  uploadForm.classification = Math.min(1, currentKbCeiling());
   uploadForm.aclGroupIds = [];
   uploadError.value = null;
   uploadVisible.value = true;
@@ -346,6 +353,12 @@ async function saveAcl(): Promise<void> {
   }
 }
 
+watch(selectedKbId, () => {
+  if (uploadForm.classification > currentKbCeiling()) {
+    uploadForm.classification = currentKbCeiling();
+  }
+});
+
 onMounted(loadOptions);
 onBeforeUnmount(() => {
   disposed = true;
@@ -414,7 +427,7 @@ onBeforeUnmount(() => {
       <template #classification="{ row }">{{ classificationLabel(row.classification) }}</template>
       <template #aclGroupIds="{ row }">
         <TTag v-if="row.aclGroupIds.length > 0" variant="light"
-          >{{ row.aclGroupIds.length }} 个例外</TTag
+          >已配置 {{ row.aclGroupIds.length }} 组</TTag
         >
         <span v-else>继承</span>
       </template>
@@ -448,6 +461,7 @@ onBeforeUnmount(() => {
       <TForm label-width="100px">
         <TFormItem label="文件" required>
           <input
+            ref="fileInput"
             type="file"
             accept=".pdf,.md,.txt,.docx"
             aria-label="选择文档"
