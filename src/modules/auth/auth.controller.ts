@@ -4,6 +4,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Header,
   HttpCode,
   NotFoundException,
   Post,
@@ -41,6 +42,7 @@ export class AuthController {
 
   @Post('dev-login')
   @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   async devLogin(
     @Body() body: unknown,
     @Req() request: AuthenticatedRequest,
@@ -53,6 +55,15 @@ export class AuthController {
     const unionId = parseUnionId(body);
     const access = await this.auth.resolve(unionId);
     if (!access) {
+      await this.audit.record({
+        actorId: null,
+        action: 'auth.login_failed',
+        resourceType: 'employee',
+        resourceId: null,
+        result: 'denied',
+        reason: 'UNKNOWN_OR_INACTIVE',
+        ip: request.socket?.remoteAddress ?? null,
+      });
       throw new ForbiddenException(envelope('FORBIDDEN', 'employee is not active or not found'));
     }
 
@@ -74,6 +85,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @Header('Cache-Control', 'no-store')
   @UseGuards(EmployeeAuthGuard)
   me(@Req() request: AuthenticatedRequest): AuthMeDto {
     return this.toMe(request.access!, request.session?.csrfToken ?? null);

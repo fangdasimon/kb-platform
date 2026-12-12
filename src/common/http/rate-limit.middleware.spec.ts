@@ -190,7 +190,39 @@ describe('rate limit middleware', () => {
 
     expect(checks[0]).toMatch(/^s:[0-9a-f]{64}$/);
     expect(checks[0]).not.toContain('session-1');
-    expect(checks[1]).toBe('ip:10.0.0.8');
+    expect(checks[1]).toBe('ip:unknown');
+    expect(checks[2]).toBe('ip:10.0.0.8');
+  });
+
+  it('does not let random session cookies bypass the peer bucket', () => {
+    const keys: string[] = [];
+    const limiter = {
+      check: vi.fn((key: string) => {
+        keys.push(key);
+        return { allowed: true, scope: 'identity' as const, retryAfterMs: 0 };
+      }),
+    } as unknown as RateLimiter;
+    const middleware = createRateLimitMiddleware({
+      limiter,
+      metrics: new MetricsService('kb-test'),
+      enabled: true,
+    });
+
+    const request = (cookie: string) => ({
+      method: 'GET',
+      originalUrl: '/admin/kbs',
+      headers: { cookie: `kb_session=${cookie}` },
+      socket: { remoteAddress: '10.0.0.9' },
+    });
+    middleware(request('a'), createResponse(), vi.fn());
+    middleware(request('b'), createResponse(), vi.fn());
+
+    expect(keys).toEqual([
+      expect.stringMatching(/^s:/),
+      'ip:10.0.0.9',
+      expect.stringMatching(/^s:/),
+      'ip:10.0.0.9',
+    ]);
   });
 
   it('does nothing when disabled', () => {

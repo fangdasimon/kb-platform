@@ -6,7 +6,6 @@ import Redis from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppConfigModule } from '../src/config/app-config.module';
-import { AppConfigService } from '../src/config/app-config.service';
 import type { UserAccess } from '../src/modules/acl/acl.types';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { AuthService } from '../src/modules/auth/auth.service';
@@ -115,14 +114,6 @@ describe('Q&A SSE stream', () => {
         {
           provide: AuthSessionService,
           useValue: { find: vi.fn().mockResolvedValue(null), destroy: vi.fn() },
-        },
-        {
-          provide: AppConfigService,
-          useValue: {
-            authDevMode: true,
-            sessionCookieName: 'kb_session',
-            redisUrl: process.env.REDIS_URL,
-          },
         },
       ],
     }).compile();

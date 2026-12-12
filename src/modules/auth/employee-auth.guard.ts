@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 
 import {
@@ -41,20 +42,20 @@ export class EmployeeAuthGuard implements CanActivate {
     }
 
     if (!this.config.authDevMode) {
-      await this.record(request, 'auth.login', 'denied', null, 'SESSION_REQUIRED');
+      await this.record(request, 'auth.login_failed', 'denied', null, 'SESSION_REQUIRED');
       throw new UnauthorizedException(envelope('UNAUTHENTICATED', 'session cookie is required'));
     }
 
     const header = request.headers[UNION_ID_HEADER];
     const unionId = Array.isArray(header) ? header[0] : header;
     if (!unionId?.trim()) {
-      await this.record(request, 'auth.login', 'denied', null, 'MISSING_IDENTITY');
+      await this.record(request, 'auth.login_failed', 'denied', null, 'MISSING_IDENTITY');
       throw new UnauthorizedException(envelope('UNAUTHENTICATED', 'x-union-id is required'));
     }
 
     const access = await this.auth.resolve(unionId);
     if (!access) {
-      await this.record(request, 'auth.login', 'denied', null, 'UNKNOWN_OR_INACTIVE');
+      await this.record(request, 'auth.login_failed', 'denied', null, 'UNKNOWN_OR_INACTIVE');
       throw new ForbiddenException(envelope('FORBIDDEN', 'employee is not active or not found'));
     }
 
@@ -70,21 +71,21 @@ export class EmployeeAuthGuard implements CanActivate {
   ): Promise<boolean> {
     const session = await this.sessions.find(sessionId);
     if (!session) {
-      await this.record(request, 'auth.login', 'denied', null, 'SESSION_EXPIRED');
+      await this.record(request, 'auth.login_failed', 'denied', null, 'SESSION_EXPIRED');
       throw new UnauthorizedException(envelope('UNAUTHENTICATED', 'session expired'));
     }
 
     const access = await this.auth.resolve(session.unionId);
     if (!access) {
       await this.sessions.destroy(sessionId);
-      await this.record(request, 'auth.login', 'denied', null, 'UNKNOWN_OR_INACTIVE');
+      await this.record(request, 'auth.login_failed', 'denied', null, 'UNKNOWN_OR_INACTIVE');
       throw new ForbiddenException(envelope('FORBIDDEN', 'employee is not active or not found'));
     }
 
     if (WRITE_METHODS.has((request.method ?? 'GET').toUpperCase())) {
       const header = request.headers[CSRF_HEADER];
       const token = Array.isArray(header) ? header[0] : header;
-      if (token !== session.csrfToken) {
+      if (!tokensEqual(token, session.csrfToken)) {
         await this.record(request, 'auth.csrf', 'denied', access.employeeId, 'CSRF_INVALID');
         throw new ForbiddenException(envelope('CSRF_INVALID', 'invalid csrf token'));
       }
@@ -97,7 +98,7 @@ export class EmployeeAuthGuard implements CanActivate {
 
   private async record(
     request: AuthenticatedRequest,
-    action: 'auth.login' | 'auth.csrf',
+    action: 'auth.login_failed' | 'auth.csrf',
     result: 'allowed' | 'denied',
     actorId: string | null,
     reason: string | null,
@@ -112,6 +113,15 @@ export class EmployeeAuthGuard implements CanActivate {
       ip: request.socket?.remoteAddress ?? null,
     });
   }
+}
+
+function tokensEqual(actual: string | undefined, expected: string): boolean {
+  if (typeof actual !== 'string') {
+    return false;
+  }
+  const left = Buffer.from(actual);
+  const right = Buffer.from(expected);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 function envelope(code: string, message: string): { error: { code: string; message: string } } {

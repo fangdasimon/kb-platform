@@ -70,7 +70,7 @@ describe('EmployeeAuthGuard', () => {
     );
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: 'auth.login',
+        action: 'auth.login_failed',
         result: 'denied',
         reason: 'MISSING_IDENTITY',
       }),
@@ -84,7 +84,7 @@ describe('EmployeeAuthGuard', () => {
     await expect(guard.canActivate(contextFor(request))).rejects.toBeInstanceOf(ForbiddenException);
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: 'auth.login',
+        action: 'auth.login_failed',
         result: 'denied',
         reason: 'UNKNOWN_OR_INACTIVE',
       }),

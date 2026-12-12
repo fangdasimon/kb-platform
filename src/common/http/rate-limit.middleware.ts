@@ -61,46 +61,55 @@ export function createRateLimitMiddleware(
       return;
     }
 
-    const decision = options.limiter.check(identityKey(request, options));
-    if (decision.allowed) {
-      next();
+    // Always include the peer IP bucket. Without it a caller could rotate
+    // random session cookies (or dev headers) to get a fresh identity bucket
+    // and starve everyone through the shared global bucket.
+    for (const key of identityKeys(request, options)) {
+      const decision = options.limiter.check(key);
+      if (decision.allowed) {
+        continue;
+      }
+
+      options.metrics.recordRateLimited(decision.scope);
+      // Rejections happen before routing; give the HTTP metrics middleware a
+      // bounded label instead of falling back to "unmatched".
+      request.metricsRoute = 'rate_limited';
+      response.statusCode = 429;
+      response.setHeader(
+        'retry-after',
+        String(Math.max(1, Math.ceil(decision.retryAfterMs / 1_000))),
+      );
+      response.setHeader('content-type', 'application/json; charset=utf-8');
+      response.end(
+        JSON.stringify({
+          error: {
+            code: 'RATE_LIMITED',
+            message: 'too many requests',
+            requestId: currentRequestId() ?? null,
+          },
+        }),
+      );
       return;
     }
-
-    options.metrics.recordRateLimited(decision.scope);
-    // Rejections happen before routing; give the HTTP metrics middleware a
-    // bounded label instead of falling back to "unmatched".
-    request.metricsRoute = 'rate_limited';
-    response.statusCode = 429;
-    response.setHeader(
-      'retry-after',
-      String(Math.max(1, Math.ceil(decision.retryAfterMs / 1_000))),
-    );
-    response.setHeader('content-type', 'application/json; charset=utf-8');
-    response.end(
-      JSON.stringify({
-        error: {
-          code: 'RATE_LIMITED',
-          message: 'too many requests',
-          requestId: currentRequestId() ?? null,
-        },
-      }),
-    );
+    next();
   };
 }
 
-function identityKey(request: RateLimitRequest, options: RateLimitMiddlewareOptions): string {
+function identityKeys(request: RateLimitRequest, options: RateLimitMiddlewareOptions): string[] {
+  const peer = `ip:${request.socket?.remoteAddress ?? request.ip ?? 'unknown'}`;
   const sessionId = readCookie(request.headers.cookie, options.sessionCookieName ?? 'kb_session');
   if (sessionId) {
-    return `s:${createHash('sha256').update(sessionId).digest('hex')}`;
+    // A session key alone is spoofable with a random cookie; keep the peer
+    // bucket so rotating the cookie cannot create unlimited identities.
+    return [`s:${createHash('sha256').update(sessionId).digest('hex')}`, peer];
   }
   if (options.trustIdentityHeader ?? true) {
     const header = request.headers['x-union-id'];
     const unionId = Array.isArray(header) ? header[0] : header;
     if (unionId?.trim()) {
-      // Keep raw identities out of long-lived in-memory keys.
-      return `u:${createHash('sha256').update(unionId.trim()).digest('hex')}`;
+      // Dev-only channel: per-identity buckets keep API tests isolated.
+      return [`u:${createHash('sha256').update(unionId.trim()).digest('hex')}`];
     }
   }
-  return `ip:${request.socket?.remoteAddress ?? request.ip ?? 'unknown'}`;
+  return [peer];
 }

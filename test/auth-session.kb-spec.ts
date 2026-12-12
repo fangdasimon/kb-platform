@@ -60,7 +60,12 @@ describe('admin auth session', () => {
 
   async function cleanup(): Promise<void> {
     await prisma.auditLog.deleteMany({
-      where: { resourceType: 'employee', resourceId: EMPLOYEE },
+      where: {
+        OR: [
+          { resourceType: 'employee', resourceId: EMPLOYEE },
+          { action: 'auth.login_failed', resourceType: 'employee', resourceId: null },
+        ],
+      },
     });
     await prisma.aclGroupMember.deleteMany({ where: { subjectId: EMPLOYEE } });
     await prisma.employee.deleteMany({ where: { id: EMPLOYEE } });
@@ -142,10 +147,10 @@ describe('admin auth session', () => {
       csrfToken: me.csrfToken,
     });
 
-    const audit = await prisma.auditLog.findFirst({
+    const loginAudits = await prisma.auditLog.count({
       where: { actorId: EMPLOYEE, action: 'auth.login', result: 'allowed' },
     });
-    expect(audit).not.toBeNull();
+    expect(loginAudits).toBe(1);
   });
 
   it('requires csrf for session writes', async () => {
@@ -232,15 +237,52 @@ describe('admin auth session', () => {
     expect(audit).not.toBeNull();
   });
 
-  it('rejects unknown employees and is disabled outside dev mode', async () => {
+  it('rejects a bogus cookie without falling back to a valid dev header', async () => {
+    const request = {
+      method: 'GET',
+      headers: { cookie: 'kb_session=missing', 'x-union-id': 'auth-session-union' },
+      socket: {},
+    } as unknown as AuthenticatedRequest;
+
+    await expect(guard.canActivate(contextFor(request))).rejects.toMatchObject({
+      response: { error: { code: 'UNAUTHENTICATED' } },
+    });
+  });
+
+  it('revokes an existing session when the employee leaves', async () => {
+    const response = createResponse();
+    await controller.devLogin(
+      { unionId: 'auth-session-union' },
+      { headers: {}, socket: {} } as unknown as AuthenticatedRequest,
+      response as never,
+    );
+    const sessionId = sessionIdFrom(response.headers['set-cookie']);
+    await prisma.employee.update({ where: { id: EMPLOYEE }, data: { status: 'left' } });
+
+    const request = {
+      method: 'GET',
+      headers: { cookie: `kb_session=${sessionId}` },
+      socket: {},
+    } as unknown as AuthenticatedRequest;
+    await expect(guard.canActivate(contextFor(request))).rejects.toMatchObject({
+      response: { error: { code: 'FORBIDDEN' } },
+    });
+    expect(await sessions.find(sessionId)).toBeNull();
+  });
+
+  it('audits unknown employees on dev login', async () => {
     await expect(
       controller.devLogin(
         { unionId: UNKNOWN_UNION },
-        { headers: {}, socket: {} } as unknown as AuthenticatedRequest,
+        { headers: {}, socket: { remoteAddress: '127.0.0.1' } } as unknown as AuthenticatedRequest,
         createResponse() as never,
       ),
     ).rejects.toMatchObject({ status: 403 });
 
+    const audit = await prisma.auditLog.findFirst({
+      where: { action: 'auth.login_failed', result: 'denied', reason: 'UNKNOWN_OR_INACTIVE' },
+    });
+    expect(audit).not.toBeNull();
     expect(config.authDevMode).toBe(true);
   });
 });
