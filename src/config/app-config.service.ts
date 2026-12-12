@@ -9,6 +9,10 @@ export class AppConfigService {
     if (this.nodeEnv === 'production' && this.authDevMode) {
       throw new Error('AUTH_DEV_MODE must be false when NODE_ENV=production');
     }
+    const oauthRedirect = this.feishuOAuthRedirectUri;
+    if (this.nodeEnv === 'production' && oauthRedirect && !oauthRedirect.startsWith('https://')) {
+      throw new Error('FEISHU_OAUTH_REDIRECT_URI must use https when NODE_ENV=production');
+    }
   }
 
   get nodeEnv(): Env['NODE_ENV'] {
@@ -99,6 +103,30 @@ export class AppConfigService {
     return (
       this.config.get('SESSION_COOKIE_SECURE', { infer: true }) ?? this.nodeEnv === 'production'
     );
+  }
+
+  get feishuOAuthRedirectUri(): string | undefined {
+    return this.config.get('FEISHU_OAUTH_REDIRECT_URI', { infer: true });
+  }
+
+  get feishuOAuthEnabled(): boolean {
+    return Boolean(this.feishuOAuthRedirectUri);
+  }
+
+  get feishuOAuthAuthorizeUrl(): Env['FEISHU_OAUTH_AUTHORIZE_URL'] {
+    return this.config.get('FEISHU_OAUTH_AUTHORIZE_URL', { infer: true });
+  }
+
+  get feishuOAuthTokenUrl(): Env['FEISHU_OAUTH_TOKEN_URL'] {
+    return this.config.get('FEISHU_OAUTH_TOKEN_URL', { infer: true });
+  }
+
+  get feishuOAuthUserInfoUrl(): Env['FEISHU_OAUTH_USERINFO_URL'] {
+    return this.config.get('FEISHU_OAUTH_USERINFO_URL', { infer: true });
+  }
+
+  get feishuOAuthStateTtlSeconds(): Env['FEISHU_OAUTH_STATE_TTL_SECONDS'] {
+    return this.config.get('FEISHU_OAUTH_STATE_TTL_SECONDS', { infer: true });
   }
 
   get retentionCleanupEnabled(): Env['RETENTION_CLEANUP_ENABLED'] {
