@@ -1,0 +1,23 @@
+# LOCAL SMOKE ONLY. This override runs the API with NODE_ENV=development and
+# AUTH_DEV_MODE=true so the HTTPS entry can be tested with /auth/dev-login.
+# Never use it for a deployed environment; production refuses dev auth.
+#
+# Usage:
+#   docker compose -f deploy/compose.yml -f deploy/compose.web-entry-smoke.yml \
+#     up -d api web-entry
+#   node scripts/web-entry-smoke.cjs --ca <caddy-root.crt>
+#
+# Restore the production-shaped API afterwards:
+#   docker compose -f deploy/compose.yml up -d --no-deps api
+services:
+  api:
+    environment:
+      NODE_ENV: development
+      AUTH_DEV_MODE: 'true'
+      SESSION_COOKIE_SECURE: 'true'
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
+      FEISHU_OAUTH_REDIRECT_URI: ${FEISHU_OAUTH_REDIRECT_URI:-https://localhost:8443/auth/feishu/callback}
+
+  web-entry:
+    environment:
+      KB_WEB_HOST: ${KB_WEB_HOST:-localhost}

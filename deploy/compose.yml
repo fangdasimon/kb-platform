@@ -18,6 +18,9 @@ x-api-env: &api-env
   MODEL_MAX_CONCURRENCY: ${MODEL_MAX_CONCURRENCY:-8}
   MODEL_QUEUE_TIMEOUT_MS: ${MODEL_QUEUE_TIMEOUT_MS:-30000}
   AUTH_DEV_MODE: ${AUTH_DEV_MODE:-false}
+  # Caddy reaches the API from the Docker bridge; keep proxy trust scoped to
+  # private/loopback ranges so direct callers cannot spoof X-Forwarded-For.
+  TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
 
 x-api: &api
   image: kb-platform-api:local
@@ -177,6 +180,29 @@ services:
     networks:
       - kb
 
+  # Intranet HTTPS entry: terminates TLS, forwards to the API over the compose
+  # network. Default bind is loopback:8443; set WEB_ENTRY_BIND to an intranet
+  # address for real deployments. Use KB_CADDYFILE=Caddyfile.prod with
+  # company certificates mounted at KB_TLS_DIR (see docs/RUNBOOK.md §2.11).
+  web-entry:
+    image: caddy:2.10-alpine
+    environment:
+      KB_WEB_HOST: ${KB_WEB_HOST:-localhost}
+      KB_API_UPSTREAM: ${KB_API_UPSTREAM:-api:3000}
+    ports:
+      - '${WEB_ENTRY_BIND:-127.0.0.1}:${WEB_ENTRY_PORT:-8443}:443'
+    volumes:
+      - ./web-entry/${KB_CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ${KB_TLS_DIR:-./web-entry/certs}:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - kb
+
   worker:
     <<: *api
     command: ['node', 'dist/worker.js']
@@ -293,3 +319,5 @@ volumes:
   prometheus-data:
   grafana-data:
   alertmanager-data:
+  caddy-data:
+  caddy-config:

@@ -60,4 +60,12 @@ describe('AppConfigService auth session defaults', () => {
       service({ NODE_ENV: 'production', SESSION_COOKIE_SECURE: 'false' }).sessionCookieSecure,
     ).toBe(false);
   });
+
+  it('exposes trusted proxy ranges for Express', () => {
+    expect(service().trustProxy).toEqual([]);
+    expect(service({ TRUST_PROXY: 'loopback,uniquelocal' }).trustProxy).toEqual([
+      'loopback',
+      'uniquelocal',
+    ]);
+  });
 });

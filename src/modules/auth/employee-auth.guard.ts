@@ -23,6 +23,8 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export interface AuthenticatedRequest extends IncomingMessage {
   access?: UserAccess;
   session?: { id: string; csrfToken: string };
+  /** Express resolves this from X-Forwarded-For when TRUST_PROXY matches. */
+  ip?: string;
 }
 
 @Injectable()
@@ -110,7 +112,7 @@ export class EmployeeAuthGuard implements CanActivate {
       resourceId: actorId,
       result,
       reason,
-      ip: request.socket?.remoteAddress ?? null,
+      ip: request.ip ?? request.socket?.remoteAddress ?? null,
     });
   }
 }

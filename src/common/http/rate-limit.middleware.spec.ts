@@ -153,6 +153,35 @@ describe('rate limit middleware', () => {
     expect(checks[1]).toBe('ip:10.0.0.7');
   });
 
+  it('prefers the trusted proxy client address over the socket peer', () => {
+    const checks: string[] = [];
+    const limiter = {
+      checkMany: (keys: string[]) => {
+        checks.push(...keys);
+        return { allowed: true, scope: 'identity' as const, retryAfterMs: 0 };
+      },
+    } as unknown as RateLimiter;
+    const middleware = createRateLimitMiddleware({
+      limiter,
+      metrics: new MetricsService('kb-test'),
+      enabled: true,
+    });
+
+    middleware(
+      {
+        method: 'GET',
+        originalUrl: '/documents',
+        headers: {},
+        ip: '203.0.113.9',
+        socket: { remoteAddress: '172.18.0.5' },
+      },
+      createResponse(),
+      vi.fn(),
+    );
+
+    expect(checks).toEqual(['ip:203.0.113.9']);
+  });
+
   it('prefers the session hash and ignores a dev header in production', () => {
     const checks: string[] = [];
     const limiter = {

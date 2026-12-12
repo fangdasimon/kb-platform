@@ -1,4 +1,31 @@
+import { isIP } from 'node:net';
+
 import { z } from 'zod';
+
+/**
+ * Express `trust proxy` accepts named ranges or IP/CIDR values. Validate the
+ * shape at startup so a typo fails fast instead of throwing on first request.
+ */
+function isTrustedProxyToken(value: string): boolean {
+  if (value === 'loopback' || value === 'linklocal' || value === 'uniquelocal') {
+    return true;
+  }
+  const [address, prefix, ...rest] = value.split('/');
+  if (rest.length > 0 || address === undefined) {
+    return false;
+  }
+  const family = isIP(address);
+  if (family === 0) {
+    return false;
+  }
+  if (prefix === undefined) {
+    return true;
+  }
+  if (!/^\d{1,3}$/.test(prefix)) {
+    return false;
+  }
+  return Number(prefix) <= (family === 4 ? 32 : 128);
+}
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -42,6 +69,21 @@ export const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
   RATE_LIMIT_BURST: z.coerce.number().int().min(1).default(10),
   RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(600),
+  // Comma-separated trusted reverse-proxy ranges for X-Forwarded-For. Empty
+  // means proxy headers are ignored (the API is reached directly).
+  TRUST_PROXY: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((part) => part.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .refine(
+      (values) => values.every(isTrustedProxyToken),
+      'TRUST_PROXY must be a comma-separated list of loopback/linklocal/uniquelocal or IP/CIDR ranges',
+    ),
   // v1.1 admin session. AUTH_DEV_MODE defaults to true outside production.
   AUTH_DEV_MODE: z
     .enum(['true', 'false'])

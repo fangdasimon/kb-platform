@@ -1,0 +1,26 @@
+# Production / intranet HTTPS entry with certificates supplied by the
+# deployment (company CA or a public cert if the hostname has one).
+#
+# Required env:
+#   KB_WEB_HOST   exact hostname registered as the Feishu redirect host
+# Mount the certificate and key at /certs/fullchain.pem and /certs/privkey.pem.
+# Bind to an intranet address (never the public interface), e.g.
+#   WEB_ENTRY_BIND=192.168.1.10 WEB_ENTRY_PORT=443
+{
+	auto_https disable_redirects
+}
+
+{$KB_WEB_HOST} {
+	tls /certs/fullchain.pem /certs/privkey.pem
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	reverse_proxy {$KB_API_UPSTREAM:api:3000}
+}

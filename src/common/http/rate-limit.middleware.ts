@@ -93,7 +93,7 @@ export function createRateLimitMiddleware(
 }
 
 function identityKeys(request: RateLimitRequest, options: RateLimitMiddlewareOptions): string[] {
-  const peer = `ip:${request.socket?.remoteAddress ?? request.ip ?? 'unknown'}`;
+  const peer = `ip:${request.ip ?? request.socket?.remoteAddress ?? 'unknown'}`;
   const sessionId = readCookie(request.headers.cookie, options.sessionCookieName ?? 'kb_session');
   if (sessionId) {
     // A session key alone is spoofable with a random cookie; keep the peer
