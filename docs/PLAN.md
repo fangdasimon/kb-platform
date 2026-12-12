@@ -182,7 +182,7 @@
 | T-054 | KB 管理页（列表/创建/编辑/有效 ACL）                                 | T-052/T-053  | 表单校验；部门范围；错误信封展示                   | KB 页面           | 1.5d | 完成 |
 | T-055 | 文档管理页（列表/上传/状态/文档 ACL 例外）                           | T-052/T-053  | 上传→轮询状态；ACL 修改后立即生效；越权 403        | 文档页面          | 1.5d | 完成 |
 | T-056 | 权限预览 + 审计日志页                                                | T-053        | 预览原因可解释；审计过滤/分页；仅平台管理员        | 预览/审计页面     | 1.5d | 完成 |
-| T-058 | HTTPS 入口 + 真实飞书 OAuth 冒烟（TLS/Caddy 或既有入口，内网/loopback） | T-049/T-051 | 内网 HTTPS/证书；`Set-Cookie: Secure`；真实 code→union_id→会话 | HTTPS + 冒烟证据 | 1.5d | 待复审 |
+| T-058 | HTTPS 入口 + 真实飞书 OAuth 冒烟（TLS/Caddy 或既有入口，内网/loopback） | T-049/T-051 | 内网 HTTPS/证书；`Set-Cookie: Secure`；真实 code→union_id→会话 | HTTPS + 冒烟证据 | 1.5d | 完成 |
 | T-057 | E2E/可访问性/安全/部署收尾                                           | T-054~T-056/T-058 | Playwright 正反向；键盘/响应式；CSP/Cookie/CSRF | E2E + RUNBOOK     | 1.5d | 待办 |
 | T-059 | 试点/审计看板（只读，可选）                                          | T-057        | 展示 T-048 证据与 0 泄漏结论                       | 看板页面          | 1d   | 待办 |
 
