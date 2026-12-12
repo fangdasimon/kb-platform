@@ -129,6 +129,8 @@
 
 **实现口径（P3 / T-036）**：KB 的有效 ACL = `dept_subtree(owner_dept)` ∪ `knowledge_bases.acl_group_ids`；新文档未指定 `acl_groups` 时继承它。发布时校验 `文档 classification ≤ 库 classification`。管理入口：`平台管理员` 组可管理全部 KB；`知识管理员` 组只能管理自己直属部门（含子树）名下的 KB（直属部门，不含仅作为祖先的部门）。
 
+**文档级 ACL 例外（P5 / T-045）**：`GET/PATCH /admin/documents/:id/acl`，权限同 KB 管理（平台管理员，或该文档所属库 owner 部门的知识管理员）。`aclGroupIds` 必须非空且都是已存在的 ACL 组；空数组返回 400，避免把文档意外隐藏给所有人。写入文档 `acl_group_ids` 的同一事务内同步刷新 `chunks` 与 `embeddings` 的副本，检索（向量/BM25/混合/父块）在请求返回后立即按新组过滤，不需要重新解析或重新 embedding。
+
 ### 3.7 拒绝必须是可解释的
 
 无权时不返回"未找到"，返回："该内容属于《薪酬管理制度》，你暂无权限。"并给出申请入口（v1 为固定文案 + 管理员联系方式）。

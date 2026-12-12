@@ -165,11 +165,29 @@ curl 'http://localhost:3000/admin/audit-logs?resourceType=document&resourceId=<d
   -H 'x-union-id: <platform-admin-union>'
 ```
 
-- 记录：`auth.login`（每次 HTTP 鉴权，成功/失败）、`qa.answer`（权限拒绝/越权探测/跨员工重放拒绝）、`document.upload`（成功/策略拒绝）、`document.status`（状态接口 403）、`kb.create`/`kb.update`、`admin.denied`（管理 API 403）、`audit.read`（非平台管理员查审计被拒）、`permission.preview`。
+- 记录：`auth.login`（每次 HTTP 鉴权，成功/失败）、`qa.answer`（权限拒绝/越权探测/跨员工重放拒绝）、`document.upload`（成功/策略拒绝）、`document.status`（状态接口 403）、`document.acl.update`（文档级 ACL 变更/拒绝）、`document.acl.read`（读取被拒）、`kb.create`/`kb.update`、`admin.denied`（管理 API 403）、`audit.read`（非平台管理员查审计被拒）、`permission.preview`。
 - 字段：actor、action、resource_type/id、result（allowed/denied）、reason、ip、created_at；拒绝必带 reason。
 - 查询过滤：`actorId` / `action` / `resourceType` / `resourceId` / `result` / `from` / `to` / `limit`（1–100）/ `cursor`；按时间倒序，keyset 分页。
 - 审计写入 best-effort：审计库故障不会阻断问答/管理请求，但会打 error 日志；上线前需接告警（P4）。
 - 保留 365 天（SPEC §6），清理任务在 P4 接入。
+
+### 2.2.5 文档级 ACL 例外（T-045）
+
+```bash
+# 查看单篇文档当前 ACL（含 KB 默认有效 ACL 供对照）
+curl http://localhost:3000/admin/documents/<doc-uuid>/acl -H 'x-union-id: <admin-union>'
+
+# 覆盖单篇文档的可见组
+curl -X PATCH http://localhost:3000/admin/documents/<doc-uuid>/acl \
+  -H 'content-type: application/json' -H 'x-union-id: <admin-union>' \
+  -d '{"aclGroupIds":["<group-uuid>","<group-uuid>"]}'
+```
+
+- 权限：平台管理员，或该文档所属库 owner 部门的知识管理员；其他员工 403 `FORBIDDEN`，未知文档 404。
+- 校验：`aclGroupIds` 必须是非空 UUID 数组且组已存在；空数组 400 `ACL_EMPTY`，未知组 400 `GROUP_NOT_FOUND`，格式错误 400 `INVALID_INPUT`。
+- 写入在同一事务内同步 `documents`、`chunks`、`embeddings` 的 `acl_group_ids`；请求返回后向量/BM25/混合/父块检索立即按新组过滤，不需要重新解析或重新 embedding。
+- 审计：`document.acl.update`（allowed/denied）、`document.acl.read`（denied）；指标 `kb_acl_changes_total{result="updated|denied"}`；日志 `event=document_acl_updated`。
+- 文档 `classification` 不通过该接口修改；需要调整密级时按新需求走 SPEC 变更。
 
 ### 2.3 组织同步（T-034）
 
