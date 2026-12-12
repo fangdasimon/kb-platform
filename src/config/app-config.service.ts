@@ -5,7 +5,11 @@ import type { Env } from './env.schema';
 
 @Injectable()
 export class AppConfigService {
-  constructor(private readonly config: ConfigService<Env, true>) {}
+  constructor(private readonly config: ConfigService<Env, true>) {
+    if (this.nodeEnv === 'production' && this.authDevMode) {
+      throw new Error('AUTH_DEV_MODE must be false when NODE_ENV=production');
+    }
+  }
 
   get nodeEnv(): Env['NODE_ENV'] {
     return this.config.get('NODE_ENV', { infer: true });
@@ -77,6 +81,24 @@ export class AppConfigService {
 
   get rateLimitGlobalPerMinute(): Env['RATE_LIMIT_GLOBAL_PER_MINUTE'] {
     return this.config.get('RATE_LIMIT_GLOBAL_PER_MINUTE', { infer: true });
+  }
+
+  get authDevMode(): boolean {
+    return this.config.get('AUTH_DEV_MODE', { infer: true }) ?? this.nodeEnv !== 'production';
+  }
+
+  get sessionTtlSeconds(): Env['SESSION_TTL_SECONDS'] {
+    return this.config.get('SESSION_TTL_SECONDS', { infer: true });
+  }
+
+  get sessionCookieName(): Env['SESSION_COOKIE_NAME'] {
+    return this.config.get('SESSION_COOKIE_NAME', { infer: true });
+  }
+
+  get sessionCookieSecure(): boolean {
+    return (
+      this.config.get('SESSION_COOKIE_SECURE', { infer: true }) ?? this.nodeEnv === 'production'
+    );
   }
 
   get retentionCleanupEnabled(): Env['RETENTION_CLEANUP_ENABLED'] {

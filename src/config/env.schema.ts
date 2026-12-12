@@ -42,6 +42,17 @@ export const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(60),
   RATE_LIMIT_BURST: z.coerce.number().int().min(1).default(10),
   RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(600),
+  // v1.1 admin session. AUTH_DEV_MODE defaults to true outside production.
+  AUTH_DEV_MODE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
+  SESSION_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(28_800),
+  SESSION_COOKIE_NAME: z.string().min(1).default('kb_session'),
+  SESSION_COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
   // Retention cleanup (SPEC §6). Disabled by default; dry-run via CLI first.
   RETENTION_CLEANUP_ENABLED: z
     .enum(['true', 'false'])

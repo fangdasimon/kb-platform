@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { currentRequestId } from '../logging/request-context';
 import type { MetricsService } from '../metrics/metrics.service';
+import { readCookie } from './cookie';
 import type { RateLimiter } from './rate-limiter';
 import { pathWithoutQuery } from './request-path';
 
@@ -29,6 +30,10 @@ export interface RateLimitMiddlewareOptions {
   limiter: RateLimiter;
   metrics: MetricsService;
   enabled: boolean;
+  /** Session cookie name; requests with a session are keyed by its hash. */
+  sessionCookieName?: string;
+  /** Dev-only: accept x-union-id as identity when there is no session. */
+  trustIdentityHeader?: boolean;
 }
 
 /**
@@ -56,7 +61,7 @@ export function createRateLimitMiddleware(
       return;
     }
 
-    const decision = options.limiter.check(identityKey(request));
+    const decision = options.limiter.check(identityKey(request, options));
     if (decision.allowed) {
       next();
       return;
@@ -84,12 +89,18 @@ export function createRateLimitMiddleware(
   };
 }
 
-function identityKey(request: RateLimitRequest): string {
-  const header = request.headers['x-union-id'];
-  const unionId = Array.isArray(header) ? header[0] : header;
-  if (unionId?.trim()) {
-    // Keep raw identities out of long-lived in-memory keys.
-    return `u:${createHash('sha256').update(unionId.trim()).digest('hex')}`;
+function identityKey(request: RateLimitRequest, options: RateLimitMiddlewareOptions): string {
+  const sessionId = readCookie(request.headers.cookie, options.sessionCookieName ?? 'kb_session');
+  if (sessionId) {
+    return `s:${createHash('sha256').update(sessionId).digest('hex')}`;
+  }
+  if (options.trustIdentityHeader ?? true) {
+    const header = request.headers['x-union-id'];
+    const unionId = Array.isArray(header) ? header[0] : header;
+    if (unionId?.trim()) {
+      // Keep raw identities out of long-lived in-memory keys.
+      return `u:${createHash('sha256').update(unionId.trim()).digest('hex')}`;
+    }
   }
   return `ip:${request.socket?.remoteAddress ?? request.ip ?? 'unknown'}`;
 }

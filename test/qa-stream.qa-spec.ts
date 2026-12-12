@@ -6,9 +6,11 @@ import Redis from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppConfigModule } from '../src/config/app-config.module';
+import { AppConfigService } from '../src/config/app-config.service';
 import type { UserAccess } from '../src/modules/acl/acl.types';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { AuthService } from '../src/modules/auth/auth.service';
+import { AuthSessionService } from '../src/modules/auth/auth-session.service';
 import { EmployeeAuthGuard } from '../src/modules/auth/employee-auth.guard';
 import { QaService, UnknownEmployeeError } from '../src/modules/qa/qa.service';
 import { QA_EVENT_STORE, type QaEventStore } from '../src/modules/qa/stream/qa-event.types';
@@ -110,6 +112,14 @@ describe('Q&A SSE stream', () => {
         },
         EmployeeAuthGuard,
         { provide: AuditService, useValue: { record: auditRecord } },
+        {
+          provide: AuthSessionService,
+          useValue: { find: vi.fn().mockResolvedValue(null), destroy: vi.fn() },
+        },
+        {
+          provide: AppConfigService,
+          useValue: { authDevMode: true, sessionCookieName: 'kb_session' },
+        },
       ],
     }).compile();
 

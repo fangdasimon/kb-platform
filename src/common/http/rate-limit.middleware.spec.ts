@@ -153,6 +153,46 @@ describe('rate limit middleware', () => {
     expect(checks[1]).toBe('ip:10.0.0.7');
   });
 
+  it('prefers the session hash and ignores a dev header in production', () => {
+    const checks: string[] = [];
+    const limiter = {
+      check: (key: string) => {
+        checks.push(key);
+        return { allowed: true, scope: 'identity' as const, retryAfterMs: 0 };
+      },
+    } as unknown as RateLimiter;
+    const middleware = createRateLimitMiddleware({
+      limiter,
+      metrics: new MetricsService('kb-test'),
+      enabled: true,
+      trustIdentityHeader: false,
+    });
+
+    middleware(
+      {
+        method: 'GET',
+        originalUrl: '/admin/kbs',
+        headers: { cookie: 'kb_session=session-1', 'x-union-id': 'spoofed' },
+      },
+      createResponse(),
+      vi.fn(),
+    );
+    middleware(
+      {
+        method: 'GET',
+        originalUrl: '/admin/kbs',
+        headers: { 'x-union-id': 'spoofed' },
+        socket: { remoteAddress: '10.0.0.8' },
+      },
+      createResponse(),
+      vi.fn(),
+    );
+
+    expect(checks[0]).toMatch(/^s:[0-9a-f]{64}$/);
+    expect(checks[0]).not.toContain('session-1');
+    expect(checks[1]).toBe('ip:10.0.0.8');
+  });
+
   it('does nothing when disabled', () => {
     const check = vi.fn();
     const limiter = { check } as unknown as RateLimiter;
