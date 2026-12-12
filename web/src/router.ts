@@ -21,7 +21,7 @@ export function createAppRouter(
         meta: { public: true },
       },
       { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
-      { path: '/kbs', name: 'kbs', component: () => import('./pages/KbListPage.vue') },
+      { path: '/kbs', name: 'kbs', component: () => import('./pages/KbListView.vue') },
       {
         path: '/:pathMatch(.*)*',
         name: 'not-found',
