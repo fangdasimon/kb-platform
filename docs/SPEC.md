@@ -133,6 +133,8 @@
 
 **ACL 索引一致性（P5 / T-046）**：文档是 ACL 的唯一事实来源，`chunks`/`embeddings` 只是检索用的副本。ingest 成功或失败后都会从当前 `documents` 行重新派生副本，覆盖 ACL 编辑与 ingest 并发时的竞态；`pnpm acl:reindex -- --document <uuid>` / `--kb <uuid>` 用于修复历史漂移，输出处理的 documents/chunks/embeddings 行数。指标 `kb_acl_reindex_total{trigger,result}`，日志 `event=document_acl_reindexed`（整库为 `knowledge_base_acl_reindexed`）。
 
+**P5 验收状态（2026-12-12）**：文档级 ACL 已启用并验收。T-048 采用用户批准的提前验收口径：T-047 矩阵（48/48）+ Day-0 全量审计（46 人 × 104 文档，0 泄漏）；原 1 周观察改为上线后生产监控。
+
 ### 3.7 拒绝必须是可解释的
 
 无权时不返回"未找到"，返回："该内容属于《薪酬管理制度》，你暂无权限。"并给出申请入口（v1 为固定文案 + 管理员联系方式）。
