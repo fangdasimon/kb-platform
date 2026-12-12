@@ -17,7 +17,7 @@
 | 1.5 | 仓库无真实密钥 | 全仓扫描仅 `spikes/` 占位符；`.env.example` 全为示例值 | ✅ |
 | 1.6 | 飞书 App Secret / 模型 / DB / S3 密钥已轮换且仅存 `.env` | 用户确认（上线前在服务器执行轮换并验证） | ⚠️ 待用户确认 |
 | 1.7 | 对象存储桶私有；预签名 TTL ≤ 2h | `MAX_PRESIGN_TTL_SECONDS=7200`，默认 3600；MinIO 未配置匿名策略 | ✅ |
-| 1.8 | 飞书告警已配置 | `.env` 填 `FEISHU_ALERT_WEBHOOK`（+ 签名 secret 或用关键词）；relay 由 `obs` profile 启动；未填时仅页面可见 | ⚠️ 待用户填值 |
+| 1.8 | 飞书告警已配置 | `.env` 填 `FEISHU_ALERT_WEBHOOK` + 签名 secret；relay 由 `obs` profile 启动；2026-12-12 用户确认群内收到测试告警 | ✅ |
 
 ## 2. 数据与权限
 
@@ -40,7 +40,7 @@
 | 3.3 | 告警规则加载 | `promtool check rules` 6 条；`/api/v1/rules` 6 条；Alertmanager healthy（9093），Prometheus 已连接 | ✅ |
 | 3.4 | 看板可用 | Grafana UID `kb-platform`，13 面板（4 黄金信号 + 业务 + 韧性） | ✅ |
 | 3.5 | 日志带 request_id、无 PII | T-039/040 evidence；`qa_answer_completed` 只含 hash/length | ✅ |
-| 3.6 | 5xx/首字/熔断/无答案/限流告警可达 | 6 条规则 + Alertmanager + 飞书 relay（9099）；配置 `FEISHU_ALERT_WEBHOOK` 后群内可收 | ⚠️ 待 webhook |
+| 3.6 | 5xx/首字/熔断/无答案/限流告警可达 | 6 条规则 + Alertmanager + 飞书 relay（9099）；已实测 relay 投递，用户确认群内收到 | ✅ |
 | 3.7 | 生产关闭 Grafana 匿名 Admin | RUNBOOK §2.5：`GRAFANA_ANONYMOUS_ENABLED=false` | ⚠️ 部署时确认 |
 
 ## 4. 容量与质量
@@ -67,7 +67,7 @@
 ## 6. 上线前必须由用户确认/填写
 
 - [ ] 飞书 App Secret 已在开放平台轮换，服务器 `.env` 已更新并验证（1.6）。
-- [ ] `FEISHU_ALERT_WEBHOOK`（+ 签名 secret 或关键词）已填，飞书群收到测试告警（1.8/3.6）。
+- [x] 飞书告警已配置并验证：2026-12-12 用户确认群内收到 relay 测试消息（1.8/3.6）。
 - [ ] 生产备份计划与 PITR 已开启（2.7）。
 - [x] 已确认（2026-12-11）：接受“首字 P95 3s 在当前网关不可达”，按外部依赖收口（4.3）。
 - [ ] 生产 `LOG_FULL_CONTENT=false`、Grafana 匿名关闭、`/metrics` 不暴露公网（1.1/3.7）。
