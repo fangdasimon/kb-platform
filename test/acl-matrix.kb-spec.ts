@@ -100,6 +100,13 @@ const SCOPES: DocScope[] = [
   { key: 'hr-conf', label: 'HR 机密制度', groups: [HR_CONF_GROUP] },
 ];
 
+/** Multi-group document: visible to the union of the HR and RD subtrees. */
+const MULTI_SCOPE: DocScope = {
+  key: 'multi',
+  label: 'HR+RD 协作制度',
+  groups: [HR_SUBTREE, RD_SUBTREE],
+};
+
 interface MatrixDocument {
   id: string;
   kbId: string;
@@ -284,7 +291,7 @@ describe('T-047 ACL matrix: 4 roles × 4 documents × 3 classifications', () => 
     });
     await prisma.aclGroup.createMany({
       data: [
-        { id: ALL_GROUP, type: 'group', refId: null, name: '全员', classification: 0 },
+        { id: ALL_GROUP, type: 'group', refId: null, name: 'ACL Matrix 全员', classification: 0 },
         {
           id: HR_DEPT_GROUP,
           type: 'dept',
@@ -311,7 +318,7 @@ describe('T-047 ACL matrix: 4 roles × 4 documents × 3 classifications', () => 
           id: HR_CONF_GROUP,
           type: 'group',
           refId: null,
-          name: 'HR 机密组',
+          name: 'ACL Matrix HR 机密组',
           classification: 2,
         },
       ],
@@ -342,6 +349,7 @@ describe('T-047 ACL matrix: 4 roles × 4 documents × 3 classifications', () => 
         documents.set(documentKey(scope.key, level), await seedDocument(scope, level));
       }
     }
+    documents.set(documentKey(MULTI_SCOPE.key, 1), await seedDocument(MULTI_SCOPE, 1));
 
     for (const role of ROLES) {
       const roleAccess = await acl.getUserAccessByUnionId(role.unionId);
@@ -380,7 +388,7 @@ describe('T-047 ACL matrix: 4 roles × 4 documents × 3 classifications', () => 
         const groupMatched = scope.groups.some((groupId) => role.groups.includes(groupId));
         const titleExpected = groupMatched && role.clearance >= level;
 
-        it(`${role.label} × ${scope.label} × 密级 ${level} → ${titleExpected ? 'allow' : 'deny'}`, async () => {
+        it(`${role.key} × ${scope.key} × class ${level} → ${titleExpected ? 'allow' : 'deny'}`, async () => {
           const roleAccess = access.get(role.key)!;
           const target = documents.get(documentKey(scope.key, level));
           if (!target) {
@@ -420,7 +428,30 @@ describe('T-047 ACL matrix: 4 roles × 4 documents × 3 classifications', () => 
   }
 
   for (const role of ROLES) {
-    it(`${role.label} 的可见集合与矩阵期望完全一致（向量/BM25/混合）`, async () => {
+    const multiExpected =
+      MULTI_SCOPE.groups.some((groupId) => role.groups.includes(groupId)) && role.clearance >= 1;
+    it(`multi-group doc (HR+RD) × ${role.key} → ${multiExpected ? 'allow' : 'deny'}`, async () => {
+      const roleAccess = access.get(role.key)!;
+      const target = documents.get(documentKey(MULTI_SCOPE.key, 1));
+      if (!target) {
+        throw new Error('missing multi-group matrix document');
+      }
+      const scopeForUser = acl.toRetrievalScope(roleAccess);
+      const allowed = expectsAllowed(role, target);
+      expect(allowed).toBe(multiExpected);
+
+      expect(acl.canReadDocument(roleAccess, target).allowed).toBe(allowed);
+      const vector = await retrieval.search('年假', KB_ID, 50, scopeForUser);
+      expect(vector.some((row) => row.documentId === target.id)).toBe(allowed);
+      const keyword = await retrieval.searchKeyword('年假', KB_ID, 50, scopeForUser, 0);
+      expect(keyword.some((row) => row.documentId === target.id)).toBe(allowed);
+      const parents = await retrievalRepository.findDocumentChunks([target.id], scopeForUser);
+      expect(parents.length > 0).toBe(allowed);
+    });
+  }
+
+  for (const role of ROLES) {
+    it(`${role.key} sees exactly the expected set (vector/BM25/hybrid)`, async () => {
       const roleAccess = access.get(role.key)!;
       const scopeForUser = acl.toRetrievalScope(roleAccess);
       const expectedIds = new Set(
