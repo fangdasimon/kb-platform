@@ -1,4 +1,6 @@
-import { Inject, Injectable, Logger, type OnApplicationShutdown, Optional } from '@nestjs/common';
+import { writeSync } from 'node:fs';
+
+import { Inject, Injectable, type OnApplicationShutdown, Optional } from '@nestjs/common';
 
 import type { ErrorReporter } from './logging/error-reporter';
 import { APP_LOGGER, ERROR_REPORTER } from './logging/logging.module';
@@ -6,27 +8,18 @@ import type { RequestLogger } from './logging/pino-logger';
 
 const STDOUT_DRAIN_TIMEOUT_MS = 1_000;
 
-function boundedDelay(timeoutMs: number): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, timeoutMs);
-    timer.unref?.();
-  });
-}
-
 @Injectable()
 export class ShutdownService implements OnApplicationShutdown {
-  private readonly logger = new Logger(ShutdownService.name);
-
   constructor(
     @Optional() @Inject(ERROR_REPORTER) private readonly reporter?: ErrorReporter,
     @Optional() @Inject(APP_LOGGER) private readonly appLogger?: RequestLogger,
   ) {}
 
   async onApplicationShutdown(signal?: string): Promise<void> {
-    this.logger.log(signal ? `Shutdown complete (${signal})` : 'Shutdown complete');
-    // Nest re-raises the signal right after this hook resolves. Pino buffers
-    // through sonic-boom and the stdout pipe, so flush both before exit or the
-    // final line can be lost.
+    writeShutdownLog(signal);
+
+    // Pino buffers through sonic-boom; flush it before exit so earlier logs
+    // (e.g. the last request) are not lost when Nest re-raises the signal.
     await Promise.race([
       this.appLogger?.flush?.() ?? Promise.resolve(),
       boundedDelay(STDOUT_DRAIN_TIMEOUT_MS),
@@ -38,4 +31,33 @@ export class ShutdownService implements OnApplicationShutdown {
     // Give Sentry a bounded chance to deliver buffered errors before exit.
     await this.reporter?.flush?.();
   }
+}
+
+/**
+ * Exit-critical line. The signal is re-raised as soon as this hook resolves,
+ * so write synchronously to fd 1 instead of relying on the async logger.
+ */
+function writeShutdownLog(signal?: string): void {
+  const message = signal ? `Shutdown complete (${signal})` : 'Shutdown complete';
+  const entry = {
+    level: 30,
+    time: new Date().toISOString(),
+    service: process.env.SERVICE_NAME ?? 'kb-platform',
+    env: process.env.NODE_ENV ?? 'unknown',
+    event: 'shutdown_complete',
+    signal: signal ?? null,
+    msg: message,
+  };
+  try {
+    writeSync(1, `${JSON.stringify(entry)}\n`);
+  } catch {
+    // stdout may already be closed; shutdown must still complete.
+  }
+}
+
+function boundedDelay(timeoutMs: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    timer.unref?.();
+  });
 }
