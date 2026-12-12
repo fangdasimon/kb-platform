@@ -1,11 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
 import type { UserAccess } from '../acl/acl.types';
+import { KNOWLEDGE_ADMIN_GROUP, PLATFORM_ADMIN_GROUP } from '../acl/admin-groups';
 import { AuditService } from '../audit/audit.service';
 import { KbAdminError } from './kb-admin.errors';
-
-export const PLATFORM_ADMIN_GROUP = '平台管理员';
-export const KNOWLEDGE_ADMIN_GROUP = '知识管理员';
 
 /**
  * Platform admins manage every KB; knowledge admins only manage KBs owned by

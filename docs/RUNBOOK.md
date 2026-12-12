@@ -165,7 +165,7 @@ curl 'http://localhost:3000/admin/audit-logs?resourceType=document&resourceId=<d
   -H 'x-union-id: <platform-admin-union>'
 ```
 
-- 记录：`auth.login`（每次 HTTP 鉴权，成功/失败）、`qa.answer`（权限拒绝/越权探测/跨员工重放拒绝）、`document.upload`（成功/策略拒绝）、`document.status`（状态接口 403）、`document.acl.update`（文档级 ACL 变更/拒绝）、`document.acl.read`（读取被拒）、`kb.create`/`kb.update`、`admin.denied`（管理 API 403）、`audit.read`（非平台管理员查审计被拒）、`permission.preview`。
+- 记录：`auth.login`（登录成功）、`auth.login_failed`（登录拒绝）、`auth.logout`、`auth.csrf`（CSRF 拒绝）、`qa.answer`（权限拒绝/越权探测/跨员工重放拒绝）、`document.upload`（成功/策略拒绝）、`document.status`（状态接口 403）、`document.acl.update`（文档级 ACL 变更/拒绝）、`document.acl.read`（读取被拒）、`kb.create`/`kb.update`、`admin.denied`（管理 API 403）、`audit.read`（非平台管理员查审计被拒）、`permission.preview`。
 - 字段：actor、action、resource_type/id、result（allowed/denied）、reason、ip、created_at；拒绝必带 reason。
 - 查询过滤：`actorId` / `action` / `resourceType` / `resourceId` / `result` / `from` / `to` / `limit`（1–100）/ `cursor`；按时间倒序，keyset 分页。
 - 审计写入 best-effort：审计库故障不会阻断问答/管理请求，但会打 error 日志；上线前需接告警（P4）。
@@ -314,6 +314,23 @@ pnpm retention:cleanup --apply    # 按 RETENTION_BATCH_SIZE 分批删除
 - 校验：`pnpm web:lint`、`pnpm web:typecheck`、`pnpm web:test`；`pnpm verify` 会一并执行。
 - Docker：镜像构建阶段同时产出 `web/dist`，运行时由 `api` 容器托管；验证 `curl -I http://localhost:3000/ui/` 为 200，`/ui/kbs` 深链返回 `index.html`。
 - 路由约定：SPA 只占 `/ui/*`；`/admin`、`/auth`、`/documents`、`/health`、`/metrics` 仍是后端 API。
+
+### 2.10 管理端认证（T-050）
+
+- 会话：Redis `auth:session:<id>`，TTL `SESSION_TTL_SECONDS`（默认 8h，滑动续期）；Cookie `SESSION_COOKIE_NAME`（默认 `kb_session`），`HttpOnly + SameSite=Lax`，生产 `Secure`；登录成功轮换 session id，登出删除服务端会话。
+- 开发登录（仅 `AUTH_DEV_MODE=true && NODE_ENV != production`）：
+
+```bash
+curl -i -X POST http://localhost:3000/auth/dev-login   -H 'content-type: application/json' -d '{"unionId":"<union>"}'
+curl http://localhost:3000/auth/me -H 'cookie: kb_session=<id>'
+curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H 'x-csrf-token: <csrf-from-me>'
+```
+
+- CSRF：会话写请求（POST/PUT/PATCH/DELETE）必须带 `x-csrf-token`（`/auth/me` 返回）；缺失/不匹配 403 `CSRF_INVALID`。dev header 通道没有会话，不适用 CSRF。
+- **生产只接受会话 Cookie**；`x-union-id` 仅在 dev 模式生效。生产启动时若 `AUTH_DEV_MODE=true` 直接失败；compose 默认注入 `AUTH_DEV_MODE=false`。
+- 本地 compose 是 `NODE_ENV=production` 且 HTTP，`Secure` Cookie 不会被浏览器保存；本地管理端开发用 `pnpm dev` + `pnpm web:dev`，或临时 `SESSION_COOKIE_SECURE=false`。正式环境由 T-058 的 HTTPS 入口承载。
+- 限流：有会话时同时检查 session id 哈希与对端 IP 双桶（防止换随机 Cookie 绕过）；dev header 按身份；生产无会话按 IP。反向代理后需在 T-058 配置可信客户端 IP（当前读 socket IP）。
+- 审计：`auth.login`（成功）/ `auth.login_failed`（拒绝）/ `auth.logout` / `auth.csrf`；不再每个请求重复写登录成功。
 
 ---
 

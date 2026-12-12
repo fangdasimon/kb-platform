@@ -27,6 +27,8 @@ async function bootstrap(): Promise<void> {
       limiter: app.get<RateLimiter>(RATE_LIMITER),
       metrics: app.get<MetricsService>(MetricsService),
       enabled: config.rateLimitEnabled,
+      sessionCookieName: config.sessionCookieName,
+      trustIdentityHeader: config.authDevMode,
     }),
   );
   configureWebShell(app);

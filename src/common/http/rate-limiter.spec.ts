@@ -32,6 +32,23 @@ describe('RateLimiter', () => {
     expect(limiter.check('u:a').allowed).toBe(true);
   });
 
+  it('consumes exactly one global token for a multi-key request', () => {
+    const clock = createClock();
+    const limiter = new RateLimiter({
+      perMinute: 60,
+      burst: 2,
+      globalPerMinute: 2,
+      now: clock.now,
+    });
+
+    expect(limiter.checkMany(['s:a', 'ip:a']).allowed).toBe(true);
+    expect(limiter.checkMany(['s:b', 'ip:b']).allowed).toBe(true);
+    expect(limiter.checkMany(['s:c', 'ip:c'])).toMatchObject({
+      allowed: false,
+      scope: 'global',
+    });
+  });
+
   it('isolates identities', () => {
     const clock = createClock();
     const limiter = new RateLimiter({

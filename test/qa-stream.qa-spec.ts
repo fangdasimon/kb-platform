@@ -9,6 +9,7 @@ import { AppConfigModule } from '../src/config/app-config.module';
 import type { UserAccess } from '../src/modules/acl/acl.types';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { AuthService } from '../src/modules/auth/auth.service';
+import { AuthSessionService } from '../src/modules/auth/auth-session.service';
 import { EmployeeAuthGuard } from '../src/modules/auth/employee-auth.guard';
 import { QaService, UnknownEmployeeError } from '../src/modules/qa/qa.service';
 import { QA_EVENT_STORE, type QaEventStore } from '../src/modules/qa/stream/qa-event.types';
@@ -110,6 +111,10 @@ describe('Q&A SSE stream', () => {
         },
         EmployeeAuthGuard,
         { provide: AuditService, useValue: { record: auditRecord } },
+        {
+          provide: AuthSessionService,
+          useValue: { find: vi.fn().mockResolvedValue(null), destroy: vi.fn() },
+        },
       ],
     }).compile();
 

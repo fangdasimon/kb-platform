@@ -38,6 +38,8 @@ export default defineConfig({
       FEISHU_APP_SECRET: 'test-secret',
       FEISHU_BOT_MODE: 'websocket',
       FEISHU_ENABLED: 'false',
+      AUTH_DEV_MODE: 'true',
+      SESSION_COOKIE_SECURE: 'false',
     },
     testTimeout: 30_000,
     hookTimeout: 30_000,
