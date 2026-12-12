@@ -16,6 +16,10 @@ import { AdminModule } from '../src/modules/admin/admin.module';
 import { DocumentAclService } from '../src/modules/admin/document-acl.service';
 import { AuditModule } from '../src/modules/audit/audit.module';
 import { RetrievalModule } from '../src/modules/retrieval/retrieval.module';
+import {
+  RETRIEVAL_REPOSITORY,
+  type RetrievalRepository,
+} from '../src/modules/retrieval/retrieval.repository';
 import { RetrievalService } from '../src/modules/retrieval/retrieval.service';
 
 const SOURCE = 'document-acl-test';
@@ -46,6 +50,7 @@ describe('Document-level ACL admin API', () => {
   let prisma: PrismaService;
   let acl: AclService;
   let retrieval: RetrievalService;
+  let retrievalRepository: RetrievalRepository;
   let documentAcl: DocumentAclService;
   let metrics: MetricsService;
   let platform: Awaited<ReturnType<AclService['getUserAccessByUnionId']>>;
@@ -154,6 +159,7 @@ describe('Document-level ACL admin API', () => {
     prisma = moduleRef.get(PrismaService);
     acl = moduleRef.get(AclService);
     retrieval = moduleRef.get(RetrievalService);
+    retrievalRepository = moduleRef.get(RETRIEVAL_REPOSITORY);
     documentAcl = moduleRef.get(DocumentAclService);
     metrics = moduleRef.get(MetricsService);
 
@@ -314,6 +320,19 @@ describe('Document-level ACL admin API', () => {
     expect(await visibleDocuments('doc-acl-hr-user')).toEqual(new Set([HR_DOC, RD_DOC]));
     expect(await visibleDocuments('doc-acl-rd-user')).toEqual(new Set());
 
+    const hrScope = acl.toRetrievalScope(await accessOf('doc-acl-hr-user'));
+    const rdScope = acl.toRetrievalScope(await accessOf('doc-acl-rd-user'));
+    const hrKeyword = await retrieval.searchKeyword('年假', KB_ID, 10, hrScope, 0);
+    expect(new Set(hrKeyword.map((row) => row.documentId))).toEqual(new Set([HR_DOC, RD_DOC]));
+    const rdKeyword = await retrieval.searchKeyword('年假', KB_ID, 10, rdScope, 0);
+    expect(rdKeyword).toEqual([]);
+    const hrHybrid = await retrieval.hybridSearch('年假', KB_ID, 10, hrScope, {
+      keywordMinScore: 0,
+    });
+    expect(new Set(hrHybrid.map((row) => row.documentId))).toEqual(new Set([HR_DOC, RD_DOC]));
+    expect(await retrievalRepository.findDocumentChunks([RD_DOC], hrScope)).not.toEqual([]);
+    expect(await retrievalRepository.findDocumentChunks([RD_DOC], rdScope)).toEqual([]);
+
     const audit = await prisma.auditLog.findFirst({
       where: { actorId: PLATFORM, action: 'document.acl.update', resourceId: RD_DOC },
     });
@@ -324,7 +343,10 @@ describe('Document-level ACL admin API', () => {
 
   it('lets a knowledge admin of the owning department update a document ACL', async () => {
     const hrAdmin = await accessOf('doc-acl-hr-admin');
-    const updated = await documentAcl.updateAcl(hrAdmin, RD_DOC, [HR_SUBTREE, RD_SUBTREE]);
+    const updated = await documentAcl.updateAcl(hrAdmin, RD_DOC, [
+      HR_SUBTREE.toUpperCase(),
+      RD_SUBTREE,
+    ]);
     expect(updated.aclGroupIds).toEqual([HR_SUBTREE, RD_SUBTREE]);
   });
 
@@ -356,6 +378,7 @@ describe('Document-level ACL admin API', () => {
   it('enforces the same scope on reads and hides unknown documents', async () => {
     const hrAdmin = await accessOf('doc-acl-hr-admin');
     const hrUser = await accessOf('doc-acl-hr-user');
+    await documentAcl.updateAcl(hrAdmin, RD_DOC, [HR_SUBTREE, RD_SUBTREE]);
 
     await expect(documentAcl.getAcl(hrAdmin, RD_DOC)).resolves.toMatchObject({
       documentId: RD_DOC,
@@ -368,6 +391,9 @@ describe('Document-level ACL admin API', () => {
   });
 
   it('rejects empty, malformed and unknown ACL groups without changing the document', async () => {
+    const hrAdmin = await accessOf('doc-acl-hr-admin');
+    await documentAcl.updateAcl(hrAdmin, RD_DOC, [HR_SUBTREE, RD_SUBTREE]);
+
     await expect(documentAcl.updateAcl(platform!, RD_DOC, [])).rejects.toMatchObject({
       code: 'ACL_EMPTY',
     });

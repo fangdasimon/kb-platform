@@ -169,6 +169,7 @@ curl 'http://localhost:3000/admin/audit-logs?resourceType=document&resourceId=<d
 - 字段：actor、action、resource_type/id、result（allowed/denied）、reason、ip、created_at；拒绝必带 reason。
 - 查询过滤：`actorId` / `action` / `resourceType` / `resourceId` / `result` / `from` / `to` / `limit`（1–100）/ `cursor`；按时间倒序，keyset 分页。
 - 审计写入 best-effort：审计库故障不会阻断问答/管理请求，但会打 error 日志；上线前需接告警（P4）。
+- 保留 365 天（SPEC §6），清理任务在 P4 接入。
 
 ### 2.2.5 文档级 ACL 例外（T-045）
 
@@ -187,7 +188,6 @@ curl -X PATCH http://localhost:3000/admin/documents/<doc-uuid>/acl \
 - 写入在同一事务内同步 `documents`、`chunks`、`embeddings` 的 `acl_group_ids`；请求返回后向量/BM25/混合/父块检索立即按新组过滤，不需要重新解析或重新 embedding。
 - 审计：`document.acl.update`（allowed/denied）、`document.acl.read`（denied）；指标 `kb_acl_changes_total{result="updated|denied"}`；日志 `event=document_acl_updated`。
 - 文档 `classification` 不通过该接口修改；需要调整密级时按新需求走 SPEC 变更。
-- 保留 365 天（SPEC §6），清理任务在 P4 接入。
 
 ### 2.3 组织同步（T-034）
 

@@ -124,7 +124,7 @@ export class DocumentAclService {
         throw new DocumentAclError('INVALID_INPUT', 'aclGroupIds must be an array of UUIDs');
       }
     }
-    const unique = [...new Set(groupIds)];
+    const unique = [...new Set(groupIds.map((groupId) => groupId.toLowerCase()))];
     if (unique.length === 0) {
       throw new DocumentAclError(
         'ACL_EMPTY',
