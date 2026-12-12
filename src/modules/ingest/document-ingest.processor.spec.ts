@@ -24,6 +24,7 @@ function createProcessor(
     parsed?: Partial<{ markdown: string; metadata: Record<string, string> }>;
     parseError?: Error;
     missingDocument?: boolean;
+    beginProcessingError?: Error;
   } = {},
 ) {
   const findForProcessing = overrides.missingDocument
@@ -49,7 +50,9 @@ function createProcessor(
       });
   const parser = { parse } as unknown as DocumentParser;
 
-  const beginProcessing = vi.fn().mockResolvedValue(undefined);
+  const beginProcessing = overrides.beginProcessingError
+    ? vi.fn().mockRejectedValue(overrides.beginProcessingError)
+    : vi.fn().mockResolvedValue(undefined);
   const markChunking = vi.fn().mockResolvedValue(undefined);
   const markEmbedding = vi.fn().mockResolvedValue(undefined);
   const markCompleted = vi.fn().mockResolvedValue(undefined);
@@ -143,7 +146,7 @@ describe('DocumentIngestProcessor', () => {
       expect.stringMatching(/page limit/),
     );
     expect(indexDocument).not.toHaveBeenCalled();
-    expect(reindexDocument).not.toHaveBeenCalled();
+    expect(reindexDocument).toHaveBeenCalledWith('doc-1', 'ingest_failed');
   });
 
   it('marks parsing failures for retry and rethrows', async () => {
@@ -156,6 +159,16 @@ describe('DocumentIngestProcessor', () => {
     expect(error).not.toBeInstanceOf(PermanentJobError);
     expect((error as Error).message).toMatch(/docreader down/);
     expect(markFailed).toHaveBeenCalledWith('doc-1', 'PARSE_FAILED', 'docreader down');
+    expect(reindexDocument).toHaveBeenCalledWith('doc-1', 'ingest_failed');
+  });
+
+  it('reconciles ACL copies when processing cannot start', async () => {
+    const { processor, markFailed, reindexDocument } = createProcessor({
+      beginProcessingError: new Error('already completed'),
+    });
+
+    await expect(processor.process(context)).rejects.toBeInstanceOf(PermanentJobError);
+    expect(markFailed).toHaveBeenCalledWith('doc-1', 'UNKNOWN', 'already completed');
     expect(reindexDocument).toHaveBeenCalledWith('doc-1', 'ingest_failed');
   });
 

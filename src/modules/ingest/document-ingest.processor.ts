@@ -50,6 +50,7 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
     try {
       await this.status.beginProcessing(documentId);
     } catch (error) {
+      await this.reindexSafely(documentId, 'ingest_failed');
       await this.fail(documentId, 'UNKNOWN', error);
       throw new PermanentJobError(`document ${documentId} cannot start processing`);
     }
@@ -122,8 +123,10 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
       await this.status.markCompleted(documentId);
       this.metrics.recordIngest('completed');
     } catch (error) {
+      // Even a permanent failure can leave chunks from a previous ingest;
+      // reconcile them before recording the final status.
+      await this.reindexSafely(documentId, 'ingest_failed');
       if (!(error instanceof PermanentJobError)) {
-        await this.reindexSafely(documentId, 'ingest_failed');
         await this.fail(documentId, stage, error);
       }
       throw error;
