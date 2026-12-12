@@ -122,6 +122,22 @@ describe('KbListView', () => {
     host.remove();
   });
 
+  it('renders an API error envelope when the list cannot load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: 'FORBIDDEN', message: '没有管理权限' } }), {
+          status: 403,
+        }),
+      ),
+    );
+    const wrapper = mount(KbListView);
+    await flushPromises();
+    expect(wrapper.text()).toContain('没有管理权限');
+    expect(wrapper.text()).toContain('重试');
+    wrapper.unmount();
+  });
+
   it('prefills the edit form and sends the CSRF token on PATCH', async () => {
     const fetchMock = mockApi();
     const host = document.createElement('div');

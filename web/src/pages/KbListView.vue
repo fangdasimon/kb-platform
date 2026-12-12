@@ -297,7 +297,7 @@ onMounted(load);
           />
         </TFormItem>
         <TFormItem label="例外摘要">{{ selectedAclLabel }}</TFormItem>
-        <TFormItem label="有效 ACL">{{ currentEffectiveAclLabel }}</TFormItem>
+        <TFormItem label="当前已生效 ACL">{{ currentEffectiveAclLabel }}</TFormItem>
       </TForm>
       <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
     </TDialog>
