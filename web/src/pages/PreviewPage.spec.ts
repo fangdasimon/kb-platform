@@ -38,7 +38,8 @@ describe('PreviewPage', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    const url = String((globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]);
+    const calls = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    const url = String(calls[0]?.[0] ?? '');
     expect(url).toContain('unionId=u-1');
     expect(url).toContain('documentId=00000000-0000-4000-8000-000000000001');
     expect(wrapper.text()).toContain('不可访问');
