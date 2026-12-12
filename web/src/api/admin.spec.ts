@@ -44,6 +44,23 @@ describe('uploadDocument', () => {
     expect(headers['x-csrf-token']).toBe('csrf-1');
   });
 
+  it('rejects an oversized file before any network call', async () => {
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const file = new File([new Uint8Array(50 * 1024 * 1024 + 1)], 'big.pdf', {
+      type: 'application/pdf',
+    });
+    await expect(uploadDocument({ kbId: 'kb-1', file, classification: 1 })).rejects.toThrow(/50MB/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('omits the ACL override header when inheriting', async () => {
     setSessionForTest({
       employeeId: 'admin-1',

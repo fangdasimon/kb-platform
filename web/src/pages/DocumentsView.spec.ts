@@ -28,8 +28,8 @@ const DOC = {
   updatedAt: '2026-12-12T00:00:00Z',
 };
 
-function mockApi(): ReturnType<typeof vi.fn> {
-  const fetchMock = vi.fn((path: string) => {
+function mockApi(status = 'completed'): ReturnType<typeof vi.fn> {
+  const fetchMock = vi.fn((path: string, init?: RequestInit) => {
     if (path === '/admin/kbs?scope=managed') {
       return Promise.resolve(new Response(JSON.stringify([KB]), { status: 200 }));
     }
@@ -46,7 +46,30 @@ function mockApi(): ReturnType<typeof vi.fn> {
     }
     if (path.startsWith('/admin/kbs/kb-1/documents')) {
       return Promise.resolve(
-        new Response(JSON.stringify({ data: [DOC], nextCursor: null }), { status: 200 }),
+        new Response(JSON.stringify({ data: [{ ...DOC, status }], nextCursor: null }), {
+          status: 200,
+        }),
+      );
+    }
+    if (path === '/admin/documents/doc-1/acl' && init?.method === 'PATCH') {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            documentId: 'doc-1',
+            kbId: 'kb-1',
+            title: DOC.title,
+            classification: 1,
+            aclGroupIds: ['group-1'],
+            kbEffectiveAclGroupIds: ['group-2'],
+            updatedAt: DOC.updatedAt,
+          }),
+          { status: 200 },
+        ),
+      );
+    }
+    if (path === '/documents' && init?.method === 'POST') {
+      return Promise.resolve(
+        new Response(JSON.stringify({ documentId: 'doc-2', taskId: 'task-2' }), { status: 200 }),
       );
     }
     if (path === '/admin/documents/doc-1/acl') {
@@ -101,7 +124,203 @@ describe('DocumentsView', () => {
       .trigger('click');
     await flushPromises();
     expect(document.body.textContent).toContain('文档 ACL · 年假制度.pdf');
-    expect(document.body.textContent).toContain('有效 ACL：HR 组');
+    expect(document.body.textContent).toContain('当前文档 ACL：HR 组');
+    wrapper.unmount();
+    host.remove();
+  });
+  it('polls active documents and stops after unmount', async () => {
+    vi.useFakeTimers();
+    const fetchMock = mockApi('pending');
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const wrapper = mount(DocumentsView);
+    await flushPromises();
+    const documentCalls = () =>
+      fetchMock.mock.calls.filter(([path]) => String(path).includes('/documents?')).length;
+    expect(documentCalls()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    await flushPromises();
+    expect(documentCalls()).toBe(2);
+
+    wrapper.unmount();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(documentCalls()).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it('saves the document ACL with CSRF and refreshes the list', async () => {
+    const fetchMock = mockApi();
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const wrapper = mount(DocumentsView, { attachTo: host });
+    await flushPromises();
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.attributes('aria-label')?.includes('年假制度.pdf'))!
+      .trigger('click');
+    await flushPromises();
+    const saveButton = [...document.body.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('保存'),
+    );
+    expect(saveButton).toBeDefined();
+    saveButton!.click();
+    await flushPromises();
+
+    const patch = fetchMock.mock.calls.find(
+      ([path, init]) =>
+        path === '/admin/documents/doc-1/acl' && (init as RequestInit).method === 'PATCH',
+    );
+    expect(patch).toBeDefined();
+    expect(((patch![1] as RequestInit).headers as Record<string, string>)['x-csrf-token']).toBe(
+      'csrf-1',
+    );
+    expect(JSON.parse(String((patch![1] as RequestInit).body))).toEqual({
+      aclGroupIds: ['group-1'],
+    });
+    wrapper.unmount();
+    host.remove();
+  });
+
+  it('uploads a file with CSRF and KB headers then refreshes', async () => {
+    const fetchMock = mockApi();
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const wrapper = mount(DocumentsView, { attachTo: host });
+    await flushPromises();
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === '上传文档')!
+      .trigger('click');
+    await flushPromises();
+    const input = document.body.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['年假制度'], '年假.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new Event('change'));
+    await flushPromises();
+
+    const uploadButton = [...document.body.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === '上传',
+    );
+    uploadButton!.click();
+    await flushPromises();
+
+    const post = fetchMock.mock.calls.find(
+      ([path, init]) => path === '/documents' && (init as RequestInit).method === 'POST',
+    );
+    expect(post).toBeDefined();
+    const headers = (post![1] as RequestInit).headers as Record<string, string>;
+    expect(headers['x-kb-id']).toBe('kb-1');
+    expect(headers['x-csrf-token']).toBe('csrf-1');
+    wrapper.unmount();
+    host.remove();
+  });
+  it('ignores a stale ACL response when switching to another document', async () => {
+    let resolveA: ((response: Response) => void) | undefined;
+    const docA = { ...DOC, id: 'doc-A', title: '制度 A', aclGroupIds: ['group-1'] };
+    const docB = { ...DOC, id: 'doc-B', title: '制度 B', aclGroupIds: ['group-2'] };
+    const acl = (id: string, title: string, groups: string[]) =>
+      new Response(
+        JSON.stringify({
+          documentId: id,
+          kbId: 'kb-1',
+          title,
+          classification: 1,
+          aclGroupIds: groups,
+          kbEffectiveAclGroupIds: ['group-2'],
+          updatedAt: DOC.updatedAt,
+        }),
+        { status: 200 },
+      );
+    const fetchMock = vi.fn((path: string, init?: RequestInit) => {
+      if (path === '/admin/kbs?scope=managed') {
+        return Promise.resolve(new Response(JSON.stringify([KB]), { status: 200 }));
+      }
+      if (path.startsWith('/admin/acl-groups')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              { id: 'group-1', name: 'HR 组', type: 'dept_subtree', classification: 1 },
+              { id: 'group-2', name: 'HR 子树', type: 'dept_subtree', classification: 1 },
+            ]),
+            { status: 200 },
+          ),
+        );
+      }
+      if (path.startsWith('/admin/kbs/kb-1/documents')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: [docA, docB], nextCursor: null }), { status: 200 }),
+        );
+      }
+      if (path === '/admin/documents/doc-A/acl') {
+        return new Promise<Response>((resolve) => {
+          resolveA = resolve;
+        });
+      }
+      if (path === '/admin/documents/doc-B/acl') {
+        return Promise.resolve(acl('doc-B', '制度 B', ['group-2']));
+      }
+      if (path === '/admin/documents/doc-B/acl' && init?.method === 'PATCH') {
+        return Promise.resolve(acl('doc-B', '制度 B', ['group-2']));
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const wrapper = mount(DocumentsView, { attachTo: host });
+    await flushPromises();
+
+    const buttonFor = (title: string) =>
+      wrapper.findAll('button').find((button) => button.attributes('aria-label')?.includes(title))!;
+    await buttonFor('制度 A').trigger('click');
+    await buttonFor('制度 B').trigger('click');
+    await flushPromises();
+    resolveA?.(acl('doc-A', '制度 A', ['group-1']));
+    await flushPromises();
+
+    expect(document.body.textContent).toContain('文档 ACL · 制度 B');
+    const saveButton = [...document.body.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('保存'),
+    );
+    saveButton!.click();
+    await flushPromises();
+    const patch = fetchMock.mock.calls.find(
+      ([path, init]) =>
+        path === '/admin/documents/doc-B/acl' && (init as RequestInit).method === 'PATCH',
+    );
+    expect(patch).toBeDefined();
+    expect(JSON.parse(String((patch![1] as RequestInit).body))).toEqual({
+      aclGroupIds: ['group-2'],
+    });
     wrapper.unmount();
     host.remove();
   });

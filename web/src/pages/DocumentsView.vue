@@ -35,6 +35,7 @@ const STATUS_LABELS: Record<string, string> = {
   failed: '失败',
 };
 const ACTIVE_STATUSES = new Set(['pending', 'parsing', 'chunking', 'embedding']);
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const CLASSIFICATIONS = [
   { label: '公开（0）', value: 0 },
   { label: '内部（1）', value: 1 },
@@ -55,12 +56,17 @@ const documents = ref<DocumentRow[]>([]);
 const aclGroups = ref<AclGroup[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
+const errorScope = ref<'options' | 'page'>('options');
 const statusFilter = ref('');
 const classificationFilter = ref('');
 const cursor = ref<string | undefined>(undefined);
 const nextCursor = ref<string | null>(null);
 const cursorHistory = ref<Array<string | undefined>>([]);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
+let loadSeq = 0;
+let disposed = false;
+let aclRequestId = 0;
+const fileInput = ref<HTMLInputElement | null>(null);
 
 const uploadVisible = ref(false);
 const uploading = ref(false);
@@ -86,16 +92,25 @@ const kbOptions = computed(() => kbs.value.map((kb) => ({ label: kb.name, value:
 const aclGroupOptions = computed(() =>
   aclGroups.value.map((group) => ({ label: `${group.name} · ${group.type}`, value: group.id })),
 );
-const aclCurrentLabel = computed(() => {
-  const ids = aclForm.current?.aclGroupIds ?? [];
+function groupNames(ids: string[]): string {
   return (
     ids.map((id) => aclGroups.value.find((group) => group.id === id)?.name ?? id).join('、') || '—'
   );
+}
+
+const aclCurrentLabel = computed(() => groupNames(aclForm.current?.aclGroupIds ?? []));
+const aclKbDefaultLabel = computed(() => groupNames(aclForm.current?.kbEffectiveAclGroupIds ?? []));
+
+const uploadClassificationOptions = computed(() => {
+  const kb = kbs.value.find((item) => item.id === selectedKbId.value);
+  const max = kb?.classification ?? 2;
+  return CLASSIFICATIONS.filter((item) => item.value <= max);
 });
 
 const columns = [
   { colKey: 'title', title: '标题', ellipsis: true },
   { colKey: 'status', title: '状态', width: 110 },
+  { colKey: 'errorCode', title: '失败原因', width: 150, ellipsis: true },
   { colKey: 'progress', title: '进度', width: 90 },
   { colKey: 'classification', title: '密级', width: 110 },
   { colKey: 'aclGroupIds', title: '文档 ACL', width: 110 },
@@ -131,14 +146,16 @@ function stopPolling(): void {
 }
 
 async function loadDocuments(): Promise<void> {
+  const seq = ++loadSeq;
+  stopPolling();
   if (!selectedKbId.value) {
     documents.value = [];
     loading.value = false;
     return;
   }
-  stopPolling();
   loading.value = true;
   error.value = null;
+  errorScope.value = 'page';
   try {
     const page = await listDocuments(selectedKbId.value, {
       status: statusFilter.value || undefined,
@@ -147,23 +164,35 @@ async function loadDocuments(): Promise<void> {
       cursor: cursor.value,
       limit: 20,
     });
+    if (disposed || seq !== loadSeq) {
+      return;
+    }
     documents.value = page.data;
     nextCursor.value = page.nextCursor;
     if (page.data.some((document) => ACTIVE_STATUSES.has(document.status))) {
       pollTimer = globalThis.setTimeout(() => {
-        void loadDocuments();
+        if (!disposed && seq === loadSeq) {
+          void loadDocuments();
+        }
       }, 3_000);
     }
   } catch (failure) {
+    if (disposed || seq !== loadSeq) {
+      return;
+    }
     error.value = errorMessage(failure);
+    errorScope.value = 'page';
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) {
+      loading.value = false;
+    }
   }
 }
 
 async function loadOptions(): Promise<void> {
   loading.value = true;
   error.value = null;
+  errorScope.value = 'options';
   try {
     const [kbRows, groupRows] = await Promise.all([listManagedKnowledgeBases(), listAclGroups()]);
     kbs.value = kbRows;
@@ -172,8 +201,17 @@ async function loadOptions(): Promise<void> {
     await loadDocuments();
   } catch (failure) {
     error.value = errorMessage(failure);
+    errorScope.value = 'options';
     loading.value = false;
   }
+}
+
+function retry(): void {
+  if (errorScope.value === 'options') {
+    void loadOptions();
+    return;
+  }
+  void loadDocuments();
 }
 
 function resetPaging(): void {
@@ -200,6 +238,9 @@ function previousPage(): void {
 
 function openUpload(): void {
   uploadFile.value = null;
+  if (fileInput.value) {
+    fileInput.value.value = '';
+  }
   uploadForm.title = '';
   uploadForm.classification = 1;
   uploadForm.aclGroupIds = [];
@@ -209,7 +250,19 @@ function openUpload(): void {
 
 function onFileChange(event: Event): void {
   const input = event.target as HTMLInputElement;
-  uploadFile.value = input.files?.[0] ?? null;
+  const file = input.files?.[0] ?? null;
+  if (file && file.size === 0) {
+    uploadFile.value = null;
+    uploadError.value = '文件为空';
+    return;
+  }
+  if (file && file.size > MAX_UPLOAD_BYTES) {
+    uploadFile.value = null;
+    uploadError.value = '文件超过 50MB 上限';
+    return;
+  }
+  uploadError.value = null;
+  uploadFile.value = file;
 }
 
 async function submitUpload(): Promise<void> {
@@ -233,6 +286,10 @@ async function submitUpload(): Promise<void> {
     });
     MessagePlugin.success('已提交入库，状态会自动刷新');
     uploadVisible.value = false;
+    statusFilter.value = '';
+    classificationFilter.value = '';
+    cursor.value = undefined;
+    cursorHistory.value = [];
     await loadDocuments();
   } catch (failure) {
     uploadError.value = errorMessage(failure);
@@ -242,24 +299,33 @@ async function submitUpload(): Promise<void> {
 }
 
 async function openAcl(row: DocumentRow): Promise<void> {
+  const requestId = ++aclRequestId;
   aclDocument.value = row;
   aclVisible.value = true;
   aclLoading.value = true;
   aclError.value = null;
   aclForm.current = null;
+  aclForm.aclGroupIds = [];
   try {
     const current = await getDocumentAcl(row.id);
+    if (requestId !== aclRequestId || aclDocument.value?.id !== row.id) {
+      return;
+    }
     aclForm.current = current;
     aclForm.aclGroupIds = [...current.aclGroupIds];
   } catch (failure) {
-    aclError.value = errorMessage(failure);
+    if (requestId === aclRequestId && aclDocument.value?.id === row.id) {
+      aclError.value = errorMessage(failure);
+    }
   } finally {
-    aclLoading.value = false;
+    if (requestId === aclRequestId) {
+      aclLoading.value = false;
+    }
   }
 }
 
 async function saveAcl(): Promise<void> {
-  if (!aclDocument.value) {
+  if (!aclDocument.value || aclLoading.value) {
     return;
   }
   if (aclForm.aclGroupIds.length === 0) {
@@ -281,7 +347,11 @@ async function saveAcl(): Promise<void> {
 }
 
 onMounted(loadOptions);
-onBeforeUnmount(stopPolling);
+onBeforeUnmount(() => {
+  disposed = true;
+  loadSeq += 1;
+  stopPolling();
+});
 </script>
 
 <template>
@@ -319,7 +389,7 @@ onBeforeUnmount(stopPolling);
 
     <div v-if="error" class="page-error" role="alert">
       {{ error }}
-      <TButton variant="text" @click="loadOptions">重试</TButton>
+      <TButton variant="text" @click="retry">重试</TButton>
     </div>
 
     <TTable
@@ -388,7 +458,7 @@ onBeforeUnmount(stopPolling);
           <TInput v-model="uploadForm.title" aria-label="文档标题" placeholder="默认使用文件名" />
         </TFormItem>
         <TFormItem label="密级">
-          <TSelect v-model="uploadForm.classification" :options="CLASSIFICATIONS" />
+          <TSelect v-model="uploadForm.classification" :options="uploadClassificationOptions" />
         </TFormItem>
         <TFormItem label="文档 ACL" help="不选则继承知识库有效 ACL">
           <TSelect
@@ -406,15 +476,19 @@ onBeforeUnmount(stopPolling);
     <TDialog
       v-model:visible="aclVisible"
       :header="aclDocument ? `文档 ACL · ${aclDocument.title}` : '文档 ACL'"
-      :confirm-btn="{ content: '保存', loading: aclSaving }"
+      :confirm-btn="{ content: '保存', loading: aclSaving, disabled: aclLoading }"
       width="min(560px, 92vw)"
       @confirm="saveAcl"
     >
       <p v-if="aclLoading">加载中…</p>
       <template v-else>
-        <p>有效 ACL：{{ aclCurrentLabel }}</p>
+        <p>当前文档 ACL：{{ aclCurrentLabel }}</p>
+        <p>库默认 ACL：{{ aclKbDefaultLabel }}</p>
+        <label class="acl-label" for="document-acl-groups">文档 ACL 组</label>
         <TSelect
+          id="document-acl-groups"
           v-model="aclForm.aclGroupIds"
+          aria-label="文档 ACL 组"
           :options="aclGroupOptions"
           multiple
           filterable

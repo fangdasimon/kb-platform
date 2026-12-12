@@ -110,6 +110,7 @@ export interface UploadDocumentInput {
 }
 
 const FILE_TYPES = new Set(['pdf', 'md', 'txt', 'docx']);
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export function listDocuments(
   kbId: string,
@@ -148,6 +149,12 @@ export async function uploadDocument(input: UploadDocumentInput): Promise<{
   const extension = input.file.name.split('.').pop()?.toLowerCase() ?? '';
   if (!FILE_TYPES.has(extension)) {
     throw new Error('仅支持 pdf、md、txt、docx');
+  }
+  if (input.file.size === 0) {
+    throw new Error('文件为空');
+  }
+  if (input.file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('文件超过 50MB 上限');
   }
 
   const headers: Record<string, string> = {
