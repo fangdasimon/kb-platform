@@ -33,7 +33,7 @@
 - 不做自主 Agent（多步工具选择）、不做沙箱、不做代码执行。
 - 不接考勤/薪酬/审批等业务数据（只读也不接）。
 - 不做知识图谱、Wiki 自动生成、FAQ 库。
-- 不做管理端 Web 界面（v1.1 补），不做小程序。
+- 不做管理端 Web 界面（v1.1 由 P6 补，见 §3.8），不做小程序。
 - 不做多租户/对外 SaaS，只服务本公司。
 
 ---
@@ -43,8 +43,8 @@
 | 角色 | 是谁 | 核心诉求 | 频率 | 入口 |
 |---|---|---|---|---|
 | 员工 | 全员（约 300~400 人） | 快速查到制度原文与口径 | 每天 1~5 次 | 飞书 |
-| 知识管理员 | 各部门 1~2 人 | 维护本部门文档、处理无答案问题 | 每周 | API/脚本（v1.1 界面） |
-| 平台管理员 | 1~2 人 | 组织同步、权限、模型、审计、备份 | 每周 | API/脚本 + 运维 |
+| 知识管理员 | 各部门 1~2 人 | 维护本部门文档、处理无答案问题 | 每周 | Web 管理端（v1.1）+ API/脚本 |
+| 平台管理员 | 1~2 人 | 组织同步、权限、模型、审计、备份 | 每周 | Web 管理端（v1.1）+ API/脚本 + 运维 |
 
 > 角色与"部门"解耦：一个人可以是员工，同时是某部门的知识管理员。管理权限按部门授予，不按人全局授予。
 
@@ -145,6 +145,69 @@
 
 审计（P3 / T-038）：鉴权成功/失败、问答拒绝、上传成功/拒绝、状态拒绝、KB 创建/更新、管理 API 403、权限预览都写 `audit_logs`（拒绝带 reason）；`GET /admin/audit-logs` 仅平台管理员可查，支持按人/动作/资源/结果/时间过滤与 keyset 分页。
 
+### 3.8 v1.1 管理端（前端）
+
+**范围**：只做管理端（平台管理员、部门知识管理员）；员工问答入口仍是飞书（ADR-006），本期不做员工网页问答。
+
+**页面与能力**
+
+| 页面 | 能力 | 角色 |
+|---|---|---|
+| 登录 | 生产：飞书 OAuth；开发/内网：`x-union-id` 表单登录（仅非生产） | 全部 |
+| 知识库 | 列表、创建、编辑（owner 部门、默认权限、密级、额外 ACL 组）、有效 ACL 展示 | 平台管理员；知识管理员限所辖部门子树 |
+| 文档 | 按 KB 列表（分页/状态/密级）、上传（pdf/md/txt/docx）、状态与错误、文档 ACL 例外查看/修改 | 同上 |
+| 权限预览 | 指定 unionId + 文档，展示 allowed / reasons / clearance / groups / departments | 同上 |
+| 审计日志 | 按人/动作/资源/结果/时间过滤，keyset 分页 | 仅平台管理员 |
+| 试点看板（可选） | T-048 审计结果只读展示 | 平台管理员；可延后 |
+
+**认证（双模式）**
+
+- 生产：飞书 OAuth。`GET /auth/feishu/start` 生成 `state` 并跳转 `https://accounts.feishu.cn/open-apis/authen/v1/authorize`；回调 `GET /auth/feishu/callback` 校验 `state`，用 code 调 `POST https://accounts.feishu.cn/oauth/v3/token`，再用 `user_access_token` 调 `GET https://open.feishu.cn/open-apis/authen/v1/user_info` 取 `union_id`；只有 active 员工可建立会话。
+- **身份来源（硬性）**：生产**只接受会话 Cookie**。`x-union-id` 仅在 `AUTH_DEV_MODE=true && NODE_ENV != production` 时接受；其他情况一律 401。生产启动时若 `AUTH_DEV_MODE=true` 必须失败。必须有一条“非 dev 环境伪造 `x-union-id` → 401”的自动化测试。
+- 开发/内网：dev 模式允许 `POST /auth/dev-login`（unionId）；登录成功同样建立服务端会话，后续请求不带 `x-union-id`。
+- 会话：Redis 随机会话 id，TTL 8h 滑动；**登录成功轮换 session id**（防会话固定）；只存 `employeeId/unionId`，每个请求重新解析 `UserAccess`，不缓存 8h 权限；`POST /auth/logout` 删除服务端会话。Cookie `httpOnly + secure + sameSite=lax`；不把 token 放 localStorage/sessionStorage。
+- CSRF：写请求要求 `x-csrf-token`（`/auth/me` 下发、服务端会话校验）；登出/踢出后 token 失效；OAuth 使用 `state`。
+- OAuth `state`：服务端 Redis 一次性存储、TTL 5 分钟、与浏览器短时 cookie 绑定；回调不匹配/过期/重放一律拒绝。不启用 PKCE 的理由：服务端机密客户端使用 `client_secret` + 一次性 `state` + 精确 `redirect_uri` 已足够；PKCE 非必需，未来若改公共客户端再启用 S256。
+- 限流：已登录请求按会话 id 哈希限流，未登录按 IP；生产不得以 `x-union-id` 作为限流身份。
+- 审计：`auth.login`（成功）、`auth.login_failed`（拒绝）、`auth.logout`（登出）各一条；不再每个请求重复写成功审计。
+- 授权：服务端复用 `AdminAccessService`/`EmployeeAuthGuard`；前端路由与菜单只是 UX，不作为安全边界。
+- **HTTPS 拓扑**：应用仍是**一个 `api` 容器**（Nest 同源托管 SPA+API）；TLS 由 `web-entry` 终止（优先复用既有内网反向代理/入口网关；没有时用 compose 内 Caddy sidecar）。`web-entry` 默认只绑内网/loopback，**不上公网**（O6）；飞书后台登记的重定向 URL 用该内网 HTTPS 域名。`Secure` Cookie 与 OAuth 回调只在 HTTPS 下验证；没有可用 HTTPS 入口时 P6 不得验收。
+
+**API 增补**（复用现有管理 API，只补前端必需）
+
+- `GET /auth/me`（当前用户、角色、部门范围、CSRF token）
+- `POST /auth/dev-login`（仅非生产）、`GET /auth/feishu/start`、`GET /auth/feishu/callback`、`POST /auth/logout`
+- `GET /admin/departments`（部门树，按管理员范围裁剪）
+- `GET /admin/acl-groups`（组 id/名称/类型/密级，供 ACL 选择）
+- `GET /admin/kbs?scope=managed`（知识管理员按所辖部门子树返回 KB，供列表页使用）
+- `GET /admin/kbs/:kbId/documents`（分页、状态/密级过滤）
+- 其余复用：KB CRUD、`POST /documents`、`GET /documents/:id`、文档 ACL GET/PATCH、权限预览、审计查询。
+- **OpenAPI**：T-052 增加无新依赖的 `scripts/openapi-v11.cjs`，声明式生成 v1.1 路径（`/auth/*`、部门树、ACL 组、KB 列表/文档列表），`pnpm openapi:generate` 幂等写入 `docs/api/openapi.yaml`；CI 增加“生成结果与提交文件一致”的 drift check；生成器保留现有 `/health` 等路径；文件头标注“生成、不手改”。
+
+**生产接入前提（用户操作，实施前确认）**
+
+1. 飞书开发者后台 → 应用 → 添加「网页应用」能力（可与现有机器人同一自建应用）。
+2. 开发配置 → 安全设置 → 重定向 URL 增加 `https://<域名>/auth/feishu/callback`；本地可用 `http://localhost:3000/auth/feishu/callback`（以后台允许为准）。
+3. 权限：`union_id` 无需额外 scope；本界面只用 `union_id` + 本地员工表，不申请手机号/邮箱权限。
+4. 版本管理与发布 → 创建版本 → 申请发布 → 企业管理员审核。
+5. `.env`：沿用 `FEISHU_APP_ID`/`FEISHU_APP_SECRET`，新增 `FEISHU_OAUTH_REDIRECT_URI`；生产 `AUTH_DEV_MODE=false`。密钥只放 `.env`，不写代码/日志。
+6. 应用可用范围包含目标平台管理员/知识管理员。
+7. HTTPS 入口：域名、证书与 443 终止方式确认（反向代理/入口网关或 T-058 的 Caddy）；回调地址必须是 https（本地 dev 模式除外）。
+
+**非目标**：员工网页问答、文档删除/替换、组织同步触发、模型/存储配置管理、移动端 App。
+
+**验收口径**
+
+- 平台管理员在浏览器完成：创建 KB → 上传文档 → 设文档 ACL → 权限预览 → 查审计。
+- 知识管理员只能看到/操作所辖部门子树的 KB 与文档，审计页不可见且 API 403。
+- 普通员工登录后只看到“无管理权限”，所有管理 API 403。
+- Cookie 为 httpOnly/secure/sameSite=lax；无 localStorage token；CSRF 缺失的写请求 403。
+- 非 dev 环境伪造 `x-union-id` 返回 401；生产只接受会话 Cookie。
+- 真实飞书 OAuth 冒烟一次：真实 code → v3 token → user_info → union_id → Cookie 会话（测试管理员、已登记重定向）；state 过期/重放/不匹配均拒绝。
+- HTTPS 下返回 `Set-Cookie: Secure`，OAuth 回调可达。
+- 键盘可操作、320/768/1024/1440 响应式、空/加载/错误/权限状态齐全；Playwright 覆盖正反向。
+- 每个新增 API 有正向 + 反向越权测试；UI 操作与管理 API 写同一份审计。
+
 ---
 
 ## 4. 核心用例与验收
@@ -237,7 +300,7 @@
 
 | 组件 | 职责 | 技术 | 部署 |
 |---|---|---|---|
-| `api` | REST + SSE、鉴权、权限、问答编排 | NestJS 11 + TS strict | 单机 compose |
+| `api` | REST + SSE、鉴权、权限、问答编排、SPA 同源托管 | NestJS 11 + TS strict | 单机 compose；一个容器 |
 | `worker` | 入库、索引、同步、清理 | BullMQ（Redis） | 同机 |
 | `docreader` | 文档解析 → Markdown | Python（上游镜像，黑盒） | 同机容器 |
 | `postgres` | 业务数据 + 向量 + BM25 | PG 17 + ParadeDB（pgvector + pg_search） | 同机 |
@@ -245,7 +308,8 @@
 | `minio` | 原始文件 | MinIO（S3 API） | 同机 |
 | `model-gateway` | chat / embedding / rerank | 现有 ogllmapi（OpenAI 兼容） | 已有 |
 | `feishu` | 入口 + 身份 | 自建应用「企业知识库助手」+ 长连接 | 外部 |
-| `web-admin` | 管理界面 | **Vue 3 + TDesign**（v1.1） | — |
+| `web-admin` | 管理界面 | **Vue 3 + TDesign**（v1.1） | 由 `api` 托管，经 `web-entry` HTTPS |
+| `web-entry` | 内网 HTTPS 入口/TLS 终止（可选，无既有反代时） | Caddy 或既有反向代理 | 仅内网/loopback，不上公网 |
 
 ### 7.2 数据流
 
@@ -340,6 +404,8 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, reason, ip,
 | 模型输出 | 不可信 | 伪造引用、泄漏内部 ID | 别名映射 + 未知别名删除 | 引用篡改用例 |
 | 对象存储 | 内部 | 越权下载、URL 泄漏 | 桶私有 + 短 TTL 预签名 | 安全检查 |
 | 飞书事件 | 外部 | 伪造回调、重放 | 长连接 + 签名校验 + 事件去重 | 模拟重放 |
+| 管理端身份 | 外部 | 伪造 `x-union-id`、会话窃取 | 生产只接受 httpOnly 会话 Cookie；`x-union-id` 仅 dev 模式；CSRF token | 伪造头 401 + CSRF 用例 |
+| OAuth 回调 | 外部 | state 重放/授权码拦截 | state 一次性 + 5 分钟 TTL + 浏览器绑定；HTTPS | state 过期/不匹配/重放用例 |
 | 日志 | 内部 | 泄漏文档/个人信息 | 不记全文；PII 脱敏 | 日志抽查 |
 
 ---
@@ -450,7 +516,7 @@ Prompt 放 `src/prompts/`，有 ID 与版本，改动走 eval。
 | O3 | 评测基线 | 用现有 WeKnora 实例跑 50 题 | ✅ 已确认 |
 | O4 | 文档发送给模型网关的合规口径 | 仅限自建网关，不外发公网 | ✅ 已确认 |
 | O5 | 前端栈（v1.1） | **Vue 3 + TDesign**（与 WeKnora 同栈，便于参考） | ✅ 已确认 |
-| O6 | 演示环境 | 本机 + 内网，不上公网 | ✅ 已确认 |
+| O6 | 演示环境 | 本机 + 内网，不上公网；v1.1 管理端同样只经内网 HTTPS | ✅ 已确认 |
 | O7 | 单文档大小上限 / 页数上限 | 50MB / 300 页 | ✅ 已确认 |
 | O8 | 消息/会话保留期 | 消息 180 天（空会话清理） | ✅ 已确认 |
 
