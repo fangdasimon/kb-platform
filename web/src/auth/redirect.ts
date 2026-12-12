@@ -5,7 +5,7 @@ export function sanitizeRedirect(value: unknown, origin: string): string {
   }
   try {
     const url = new URL(value, origin);
-    if (url.origin !== origin || url.pathname === '/login') {
+    if (url.origin !== origin || url.pathname.replace(/\/+$/, '') === '/login') {
       return '/';
     }
     return `${url.pathname}${url.search}${url.hash}`;

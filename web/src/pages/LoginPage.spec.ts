@@ -1,9 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
 
 import { createAppRouter } from '../router';
 import LoginPage from './LoginPage.vue';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('LoginPage', () => {
   it('submits the dev union id and redirects to a safe internal path', async () => {
@@ -34,7 +38,7 @@ describe('LoginPage', () => {
     // what production browsers invoke.
     await wrapper.find('form').trigger('submit');
     await flushPromises();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/kbs'));
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/auth/dev-login',

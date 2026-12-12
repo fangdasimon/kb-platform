@@ -15,6 +15,7 @@ describe('sanitizeRedirect', () => {
     expect(sanitizeRedirect('/\\evil.test', origin)).toBe('/');
     expect(sanitizeRedirect('/login', origin)).toBe('/');
     expect(sanitizeRedirect('/login?x=1', origin)).toBe('/');
+    expect(sanitizeRedirect('/login/', origin)).toBe('/');
   });
 
   it('rejects non-string and non-path values', () => {
