@@ -307,6 +307,14 @@ pnpm retention:cleanup --apply    # 按 RETENTION_BATCH_SIZE 分批删除
 - 索引：`idx_audit_logs_created_at`、`idx_messages_created_at`（migration `20261211190000`）。
 - 首次开启前必须先做备份（§6），并确认 dry-run 数量符合预期。
 
+### 2.9 管理端前端（T-049）
+
+- 构建：`pnpm web:build` → `web/dist`；`api` 同源托管在 `/ui/`，`/` 302 到 `/ui/`。没有 `web/dist` 时 API 仍在“仅后端”模式，接口不受影响。
+- 开发：`pnpm web:dev` 启动 Vite（5173），`/admin`、`/auth`、`/documents`、`/qa`、`/health` 代理到 `127.0.0.1:3000`；访问 http://localhost:5173/ui/ 。
+- 校验：`pnpm web:lint`、`pnpm web:typecheck`、`pnpm web:test`；`pnpm verify` 会一并执行。
+- Docker：镜像构建阶段同时产出 `web/dist`，运行时由 `api` 容器托管；验证 `curl -I http://localhost:3000/ui/` 为 200，`/ui/kbs` 深链返回 `index.html`。
+- 路由约定：SPA 只占 `/ui/*`；`/admin`、`/auth`、`/documents`、`/health`、`/metrics` 仍是后端 API。
+
 ---
 
 ## 3. 发布

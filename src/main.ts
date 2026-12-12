@@ -1,11 +1,13 @@
 import 'reflect-metadata';
 
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 
 import { AppModule } from './app.module';
 import { createRateLimitMiddleware } from './common/http/rate-limit.middleware';
 import { RATE_LIMITER } from './common/http/rate-limit.module';
 import type { RateLimiter } from './common/http/rate-limiter';
+import { configureWebShell } from './common/http/web-shell';
 import { APP_LOGGER, NEST_LOGGER } from './common/logging/logging.module';
 import { NestPinoLogger } from './common/logging/nest-pino.logger';
 import { createPinoLogger, type RequestLogger } from './common/logging/pino-logger';
@@ -15,7 +17,7 @@ import { MetricsService } from './common/metrics/metrics.service';
 import { AppConfigService } from './config/app-config.service';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
   app.useLogger(app.get<NestPinoLogger>(NEST_LOGGER));
   app.use(createRequestIdMiddleware({ logger: app.get<RequestLogger>(APP_LOGGER) }));
   app.use(createHttpMetricsMiddleware({ metrics: app.get<MetricsService>(MetricsService) }));
@@ -27,6 +29,7 @@ async function bootstrap(): Promise<void> {
       enabled: config.rateLimitEnabled,
     }),
   );
+  configureWebShell(app);
   app.enableShutdownHooks();
 
   await app.listen(config.port);
