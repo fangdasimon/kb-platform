@@ -25,6 +25,7 @@ async function signOut(): Promise<void> {
       <nav v-if="canManage" class="app-nav" aria-label="主导航">
         <RouterLink to="/">概览</RouterLink>
         <RouterLink to="/kbs">知识库</RouterLink>
+        <RouterLink to="/documents">文档</RouterLink>
       </nav>
       <div v-if="user" class="app-account">
         <span class="app-user">{{ user.name }}</span>

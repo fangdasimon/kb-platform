@@ -139,6 +139,24 @@ body {
   margin-top: 0;
 }
 
+.toolbar {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.toolbar-kb {
+  min-width: 14rem;
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
 .page-error {
   padding: 1rem;
   border: 1px solid #e34d59;

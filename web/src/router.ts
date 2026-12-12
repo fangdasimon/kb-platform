@@ -23,6 +23,11 @@ export function createAppRouter(
       { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
       { path: '/kbs', name: 'kbs', component: () => import('./pages/KbListView.vue') },
       {
+        path: '/documents',
+        name: 'documents',
+        component: () => import('./pages/DocumentsView.vue'),
+      },
+      {
         path: '/:pathMatch(.*)*',
         name: 'not-found',
         component: () => import('./pages/NotFoundPage.vue'),
