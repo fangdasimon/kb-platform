@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setSessionForTest } from '../auth/session';
 import KbListView from './KbListView.vue';
 
 const KB = {
@@ -11,7 +12,7 @@ const KB = {
   defaultPermission: 'read',
   classification: 1,
   aclGroupIds: ['group-1'],
-  effectiveAclGroupIds: ['group-1'],
+  effectiveAclGroupIds: ['group-1', 'group-2'],
   createdAt: '2026-12-12T00:00:00Z',
   updatedAt: '2026-12-12T00:00:00Z',
 };
@@ -31,11 +32,15 @@ function mockApi(): ReturnType<typeof vi.fn> {
         ),
       );
     }
+    if (path === '/admin/kbs' || path === '/admin/kbs/kb-1') {
+      return Promise.resolve(new Response(JSON.stringify(KB), { status: 200 }));
+    }
     if (path.startsWith('/admin/acl-groups')) {
       return Promise.resolve(
         new Response(
           JSON.stringify([
             { id: 'group-1', name: 'HR 组', type: 'dept_subtree', classification: 1 },
+            { id: 'group-2', name: 'HR 子树', type: 'dept_subtree', classification: 1 },
           ]),
           { status: 200 },
         ),
@@ -49,6 +54,7 @@ function mockApi(): ReturnType<typeof vi.fn> {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  document.body.innerHTML = '';
 });
 
 describe('KbListView', () => {
@@ -56,12 +62,20 @@ describe('KbListView', () => {
     mockApi();
     const host = document.createElement('div');
     document.body.appendChild(host);
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
     const wrapper = mount(KbListView, { attachTo: host });
     await flushPromises();
 
     expect(wrapper.text()).toContain('部门制度库');
     expect(wrapper.text()).toContain('/company/hr');
     expect(wrapper.text()).toContain('1 个例外');
+    expect(wrapper.text()).toContain('HR 组、HR 子树');
 
     await wrapper
       .findAll('button')
@@ -72,5 +86,80 @@ describe('KbListView', () => {
     expect(document.body.textContent).toContain('新建知识库');
     expect(document.body.textContent).toContain('所属部门');
     wrapper.unmount();
+  });
+  it('validates the name before writing', async () => {
+    const fetchMock = mockApi();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const wrapper = mount(KbListView, { attachTo: host });
+    await flushPromises();
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('新建知识库'))!
+      .trigger('click');
+    await flushPromises();
+    const saveButton = [...document.body.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('保存'),
+    );
+    expect(saveButton).toBeDefined();
+    saveButton!.click();
+    await flushPromises();
+
+    expect(document.body.textContent).toContain('请填写知识库名称');
+    const postCalls = fetchMock.mock.calls.filter(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    );
+    expect(postCalls).toHaveLength(0);
+    wrapper.unmount();
+    host.remove();
+  });
+
+  it('prefills the edit form and sends the CSRF token on PATCH', async () => {
+    const fetchMock = mockApi();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const wrapper = mount(KbListView, { attachTo: host });
+    await flushPromises();
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.attributes('aria-label')?.includes('部门制度库'))!
+      .trigger('click');
+    await flushPromises();
+    expect(document.body.textContent).toContain('HR 组、HR 子树');
+
+    const saveButton = [...document.body.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('保存'),
+    );
+    saveButton!.click();
+    await flushPromises();
+
+    const patch = fetchMock.mock.calls.find(
+      ([path, init]) => path === '/admin/kbs/kb-1' && (init as RequestInit).method === 'PATCH',
+    );
+    expect(patch).toBeDefined();
+    const headers = (patch![1] as RequestInit).headers as Record<string, string>;
+    expect(headers['x-csrf-token']).toBe('csrf-1');
+    expect(JSON.parse(String((patch![1] as RequestInit).body))).toMatchObject({
+      name: '部门制度库',
+      aclGroupIds: ['group-1'],
+    });
+    wrapper.unmount();
+    host.remove();
   });
 });

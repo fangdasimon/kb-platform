@@ -32,7 +32,7 @@ const roleLabel = computed(() => {
       class="home-alert"
       theme="info"
       title="页面逐步接入"
-      message="T-054 知识库、T-055 文档与 ACL、T-056 权限预览与审计日志。"
+      message="T-055 文档与 ACL、T-056 权限预览与审计日志。"
     />
   </section>
 </template>

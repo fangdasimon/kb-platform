@@ -45,6 +45,7 @@ const loadError = ref<string | null>(null);
 const formError = ref<string | null>(null);
 const dialogVisible = ref(false);
 const editingId = ref<string | null>(null);
+const currentEffectiveAclIds = ref<string[]>([]);
 
 const form = reactive<KnowledgeBaseInput>({
   name: '',
@@ -74,15 +75,32 @@ const columns = [
   { colKey: 'defaultPermission', title: '默认权限' },
   { colKey: 'classification', title: '密级' },
   { colKey: 'aclGroupIds', title: '例外 ACL' },
+  { colKey: 'effectiveAclLabel', title: '有效 ACL' },
   { colKey: 'updatedAt', title: '更新时间' },
   { colKey: 'op', title: '操作', width: 90 },
 ];
 
-const effectiveAclLabel = computed(() => {
+const tableRows = computed(() =>
+  kbs.value.map((kb) => ({ ...kb, effectiveAclLabel: groupNames(kb.effectiveAclGroupIds) })),
+);
+
+function groupNames(ids: string[]): string {
+  const names = ids.map((id) => aclGroups.value.find((group) => group.id === id)?.name ?? id);
+  return names.length > 0 ? names.join('、') : '—';
+}
+
+const selectedAclLabel = computed(() => {
   const names = aclGroups.value
     .filter((group) => form.aclGroupIds.includes(group.id))
     .map((group) => group.name);
   return names.length > 0 ? names.join('、') : '无例外，继承库默认';
+});
+
+const currentEffectiveAclLabel = computed(() => {
+  if (editingId.value) {
+    return groupNames(currentEffectiveAclIds.value);
+  }
+  return '保存后由所属部门子树 + 例外组生成';
 });
 
 function formatDate(value: string): string {
@@ -118,10 +136,11 @@ async function load(): Promise<void> {
 function openCreate(): void {
   editingId.value = null;
   form.name = '';
-  form.ownerDeptId = departments.value[0]?.id ?? '';
+  form.ownerDeptId = '';
   form.defaultPermission = 'read';
   form.classification = 1;
   form.aclGroupIds = [];
+  currentEffectiveAclIds.value = [];
   formError.value = null;
   dialogVisible.value = true;
 }
@@ -133,6 +152,7 @@ function openEdit(row: KnowledgeBase): void {
   form.defaultPermission = row.defaultPermission;
   form.classification = row.classification;
   form.aclGroupIds = [...row.aclGroupIds];
+  currentEffectiveAclIds.value = [...row.effectiveAclGroupIds];
   formError.value = null;
   dialogVisible.value = true;
 }
@@ -195,7 +215,7 @@ onMounted(load);
       <TButton variant="text" @click="load">重试</TButton>
     </div>
 
-    <TTable v-else row-key="id" :data="kbs" :columns="columns" :loading="loading" :hover="true">
+    <TTable v-else row-key="id" :data="tableRows" :columns="columns" :loading="loading" :hover="true">
       <template #ownerDeptPath="{ row }">{{ row.ownerDeptPath || '—' }}</template>
       <template #defaultPermission="{ row }">
         {{
@@ -217,7 +237,9 @@ onMounted(load);
       </template>
       <template #updatedAt="{ row }">{{ formatDate(row.updatedAt) }}</template>
       <template #op="{ row }">
-        <TButton variant="text" @click="openEdit(row)">编辑</TButton>
+        <TButton variant="text" :aria-label="`编辑 ${row.name}`" @click="openEdit(row)"
+          >编辑</TButton
+        >
       </template>
       <template #empty>
         <div class="empty-state">
@@ -231,15 +253,26 @@ onMounted(load);
       v-model:visible="dialogVisible"
       :header="editingId ? '编辑知识库' : '新建知识库'"
       :confirm-btn="{ content: '保存', loading: saving }"
-      width="640px"
+      width="min(640px, 92vw)"
       @confirm="save"
     >
       <TForm label-width="110px">
         <TFormItem label="名称" required>
-          <TInput v-model="form.name" placeholder="例如 研发制度库" maxlength="120" />
+          <TInput
+            v-model="form.name"
+            aria-label="知识库名称"
+            placeholder="例如 研发制度库"
+            maxlength="120"
+          />
         </TFormItem>
         <TFormItem label="所属部门" required>
-          <TSelect v-model="form.ownerDeptId" :options="departmentOptions" filterable />
+          <TSelect
+            v-model="form.ownerDeptId"
+            aria-label="所属部门"
+            :options="departmentOptions"
+            placeholder="请选择部门"
+            filterable
+          />
         </TFormItem>
         <TFormItem label="默认权限">
           <TSelect v-model="form.defaultPermission" :options="PERMISSIONS" />
@@ -256,7 +289,8 @@ onMounted(load);
             placeholder="可多选"
           />
         </TFormItem>
-        <TFormItem label="当前例外">{{ effectiveAclLabel }}</TFormItem>
+        <TFormItem label="例外摘要">{{ selectedAclLabel }}</TFormItem>
+        <TFormItem label="有效 ACL">{{ currentEffectiveAclLabel }}</TFormItem>
       </TForm>
       <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
     </TDialog>
