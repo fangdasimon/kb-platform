@@ -332,6 +332,13 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 - 限流：有会话时同时检查 session id 哈希与对端 IP 双桶（防止换随机 Cookie 绕过）；dev header 按身份；生产无会话按 IP。反向代理后需在 T-058 配置可信客户端 IP（当前读 socket IP）。
 - 审计：`auth.login`（成功）/ `auth.login_failed`（拒绝）/ `auth.logout` / `auth.csrf`；不再每个请求重复写成功登录。
 
+管理端登录与路由（T-053）：
+
+- `/ui/login`：生产显示「使用飞书登录」；开发构建（Vite `DEV` 或 `VITE_AUTH_DEV_MODE=true`）额外显示 union id 开发登录。
+- 路由守卫：未登录跳 `/ui/login?redirect=<path>`；已登录但无管理角色显示 `/ui/forbidden`；未知路径显示 404。
+- 右上角「退出登录」调用 `POST /auth/logout`（带 `x-csrf-token`），成功后回登录页。
+- 页面内的写请求使用 `/auth/me` 下发的 CSRF token（`x-csrf-token`），Cookie 由浏览器自动携带。
+
 管理端参考数据 API（T-052）：
 
 ```bash

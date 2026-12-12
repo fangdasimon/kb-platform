@@ -1,7 +1,7 @@
 {
   "document": "docs/RUNBOOK.md",
   "parentCount": 15,
-  "childCount": 92,
+  "childCount": 94,
   "parents": [
     {
       "contextHeader": "# 运行手册（RUNBOOK）",
@@ -314,8 +314,8 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 2013,
-      "contentDigest": "51b0655f50a1f5383a9c306692e57b604fc682d78c785cb03c1ecf1fa0f23ec7",
+      "contentLength": 2335,
+      "contentDigest": "df0065ff5dae98bca30322fdbd2ca5edbce304a0157e1be0d607bdb08abcddbf",
       "children": [
         {
           "contentLength": 307,
@@ -330,20 +330,28 @@
           "contentDigest": "847608a15ecc9060f5a64de0d693a5bf0e861b1093d5c1c7903e2d2c54738770"
         },
         {
-          "contentLength": 303,
-          "contentDigest": "6f28b3f0939ffc23ee1dbd87c38e74f2ec9d21076dc6cf95082fc7890922d5cf"
+          "contentLength": 180,
+          "contentDigest": "b4f748ff349a357b74be27b0d015e9ea21d62af13b58a8de858e60f912f7daba"
         },
         {
-          "contentLength": 343,
-          "contentDigest": "14c9280275f3b75a471fdb6476f201defa6e5904f5a31ac4249798857d06cdd2"
+          "contentLength": 379,
+          "contentDigest": "03a109a90d6b4867af940cc1751f88e212fb2720e3f98c04532f5d774dd58a85"
         },
         {
-          "contentLength": 383,
-          "contentDigest": "bd9264e8a1fe49efa6a55a0c3436e6738e786ca022e47bed8cc59eb452e86ed2"
+          "contentLength": 359,
+          "contentDigest": "d4a8c2c126d8669916ec15489e2dd89155a410bca6484c8ffb38e484d7471434"
         },
         {
-          "contentLength": 311,
-          "contentDigest": "890a692d1a416b527d36b32f7004b6fae87db658d1bf87fcc0b9f5246704dbc2"
+          "contentLength": 363,
+          "contentDigest": "dc7d3844a011516bb7063752642a38f308200fe02577c8e92200f6f645939024"
+        },
+        {
+          "contentLength": 365,
+          "contentDigest": "e6c1370c266e9dbfd51c859bba8c5b9344b53de4d5ce8a127d2eaaba5b763f0b"
+        },
+        {
+          "contentLength": 139,
+          "contentDigest": "e968d76e4649b2f315183d29ecfbabe6ec0df6ce4af26cc3d0e22faad3891add"
         }
       ]
     },

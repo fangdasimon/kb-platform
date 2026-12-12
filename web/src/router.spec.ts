@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { createMemoryHistory } from 'vue-router';
+
+import { setSessionForTest, type AuthMe } from './auth/session';
+import { createAppRouter } from './router';
+
+const ADMIN: AuthMe = {
+  employeeId: 'employee-1',
+  name: 'Admin',
+  roles: { platformAdmin: true, knowledgeAdmin: false },
+  directDepartments: [],
+  csrfToken: 'csrf-1',
+};
+
+describe('router auth guard', () => {
+  it('redirects unauthenticated users to login with a return path', async () => {
+    setSessionForTest(null);
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/kbs');
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe('login');
+    expect(router.currentRoute.value.query.redirect).toBe('/kbs');
+  });
+
+  it('allows an authenticated admin into protected pages', async () => {
+    setSessionForTest(ADMIN);
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/kbs');
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe('kbs');
+  });
+
+  it('keeps public login and 404 routes accessible', async () => {
+    setSessionForTest(null);
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/login');
+    expect(router.currentRoute.value.name).toBe('login');
+    await router.push('/missing-page');
+    expect(router.currentRoute.value.name).toBe('not-found');
+  });
+});

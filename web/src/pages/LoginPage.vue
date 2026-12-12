@@ -1,0 +1,76 @@
+<script setup lang="ts">
+import {
+  Alert as TAlert,
+  Button as TButton,
+  Card as TCard,
+  Input as TInput,
+} from 'tdesign-vue-next';
+import { computed, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+
+import { ApiError } from '../api/client';
+import { useAuth } from '../auth/session';
+
+const route = useRoute();
+const router = useRouter();
+const { devLogin } = useAuth();
+
+const unionId = ref('');
+const busy = ref(false);
+const error = ref<string | null>(null);
+const devMode = import.meta.env.DEV || import.meta.env.VITE_AUTH_DEV_MODE === 'true';
+const oauthError = computed(() =>
+  route.query.error ? '飞书登录失败，请重试或联系管理员。' : null,
+);
+
+function redirectTarget(): string {
+  const value = route.query.redirect;
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
+    return '/';
+  }
+  return value;
+}
+
+async function submit(): Promise<void> {
+  if (!unionId.value.trim()) {
+    return;
+  }
+  busy.value = true;
+  error.value = null;
+  try {
+    await devLogin(unionId.value.trim());
+    await router.replace(redirectTarget());
+  } catch (failure) {
+    error.value = failure instanceof ApiError ? failure.message : '登录失败，请稍后重试';
+  } finally {
+    busy.value = false;
+  }
+}
+
+function feishuLogin(): void {
+  globalThis.location.assign('/auth/feishu/start');
+}
+</script>
+
+<template>
+  <section class="login-page">
+    <TCard class="login-card" title="企业知识助手 · 管理端">
+      <p class="login-intro">使用飞书账号登录；本地开发可使用 union id。</p>
+      <TAlert v-if="oauthError" theme="error" :message="oauthError" />
+      <div class="login-actions">
+        <TButton theme="primary" size="large" block @click="feishuLogin">使用飞书登录</TButton>
+      </div>
+      <form v-if="devMode" class="dev-login" @submit.prevent="submit">
+        <label for="union-id">本地开发 union id</label>
+        <TInput
+          id="union-id"
+          v-model="unionId"
+          placeholder="例如 mock-001"
+          autocomplete="username"
+        />
+        <TButton html-type="submit" :loading="busy" :disabled="!unionId.trim()">开发登录</TButton>
+      </form>
+      <TAlert v-if="error" theme="error" :message="error" />
+    </TCard>
+  </section>
+</template>
