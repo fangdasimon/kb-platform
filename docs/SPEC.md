@@ -43,8 +43,8 @@
 | 角色 | 是谁 | 核心诉求 | 频率 | 入口 |
 |---|---|---|---|---|
 | 员工 | 全员（约 300~400 人） | 快速查到制度原文与口径 | 每天 1~5 次 | 飞书 |
-| 知识管理员 | 各部门 1~2 人 | 维护本部门文档、处理无答案问题 | 每周 | API/脚本（v1.1 界面） |
-| 平台管理员 | 1~2 人 | 组织同步、权限、模型、审计、备份 | 每周 | API/脚本 + 运维 |
+| 知识管理员 | 各部门 1~2 人 | 维护本部门文档、处理无答案问题 | 每周 | Web 管理端（v1.1）+ API/脚本 |
+| 平台管理员 | 1~2 人 | 组织同步、权限、模型、审计、备份 | 每周 | Web 管理端（v1.1）+ API/脚本 + 运维 |
 
 > 角色与"部门"解耦：一个人可以是员工，同时是某部门的知识管理员。管理权限按部门授予，不按人全局授予。
 
@@ -163,10 +163,15 @@
 **认证（双模式）**
 
 - 生产：飞书 OAuth。`GET /auth/feishu/start` 生成 `state` 并跳转 `https://accounts.feishu.cn/open-apis/authen/v1/authorize`；回调 `GET /auth/feishu/callback` 校验 `state`，用 code 调 `POST https://accounts.feishu.cn/oauth/v3/token`，再用 `user_access_token` 调 `GET https://open.feishu.cn/open-apis/authen/v1/user_info` 取 `union_id`；只有 active 员工可建立会话。
-- 开发/内网：`AUTH_DEV_MODE=true` 且 `NODE_ENV != production` 时允许 `POST /auth/dev-login`（unionId）；生产启动时若 dev 模式开启必须失败。
-- 会话：Redis 随机会话 id，TTL 8h 滑动；Cookie `httpOnly + secure + sameSite=lax`；不把 token 放 localStorage/sessionStorage。
-- CSRF：写请求要求 `x-csrf-token`（`/auth/me` 下发、服务端会话校验）；OAuth 使用 `state`。
+- **身份来源（硬性）**：生产**只接受会话 Cookie**。`x-union-id` 仅在 `AUTH_DEV_MODE=true && NODE_ENV != production` 时接受；其他情况一律 401。生产启动时若 `AUTH_DEV_MODE=true` 必须失败。必须有一条“非 dev 环境伪造 `x-union-id` → 401”的自动化测试。
+- 开发/内网：dev 模式允许 `POST /auth/dev-login`（unionId）；登录成功同样建立服务端会话，后续请求不带 `x-union-id`。
+- 会话：Redis 随机会话 id，TTL 8h 滑动；**登录成功轮换 session id**（防会话固定）；只存 `employeeId/unionId`，每个请求重新解析 `UserAccess`，不缓存 8h 权限；`POST /auth/logout` 删除服务端会话。Cookie `httpOnly + secure + sameSite=lax`；不把 token 放 localStorage/sessionStorage。
+- CSRF：写请求要求 `x-csrf-token`（`/auth/me` 下发、服务端会话校验）；登出/踢出后 token 失效；OAuth 使用 `state`。
+- OAuth `state`：服务端 Redis 一次性存储、TTL 5 分钟、与浏览器短时 cookie 绑定；回调不匹配/过期/重放一律拒绝。服务端机密客户端，不启用 PKCE（v3 下 `code_verifier` 无 `code_challenge` 会被拒），在 ADR-010 记录理由。
+- 限流：已登录请求按会话 id 哈希限流，未登录按 IP；生产不得以 `x-union-id` 作为限流身份。
+- 审计：登录/登出/失败各写一条 `auth.login`；不再每个请求重复写成功审计。
 - 授权：服务端复用 `AdminAccessService`/`EmployeeAuthGuard`；前端路由与菜单只是 UX，不作为安全边界。
+- **HTTPS**：生产必须经 TLS 终止（反向代理/入口网关或 compose 内 Caddy），443 暴露、证书来源明确；`Secure` Cookie 与 OAuth 回调只在 HTTPS 下验证。没有 HTTPS 入口时 P6 不得验收。
 
 **API 增补**（复用现有管理 API，只补前端必需）
 
@@ -174,8 +179,10 @@
 - `POST /auth/dev-login`（仅非生产）、`GET /auth/feishu/start`、`GET /auth/feishu/callback`、`POST /auth/logout`
 - `GET /admin/departments`（部门树，按管理员范围裁剪）
 - `GET /admin/acl-groups`（组 id/名称/类型/密级，供 ACL 选择）
+- `GET /admin/kbs?scope=managed`（知识管理员按所辖部门子树返回 KB，供列表页使用）
 - `GET /admin/kbs/:kbId/documents`（分页、状态/密级过滤）
 - 其余复用：KB CRUD、`POST /documents`、`GET /documents/:id`、文档 ACL GET/PATCH、权限预览、审计查询。
+- **OpenAPI**：T-052 增加无新依赖的 `scripts/openapi-v11.cjs`，声明式生成 v1.1 路径（`/auth/*`、部门树、ACL 组、KB 列表/文档列表），`pnpm openapi:generate` 幂等写入 `docs/api/openapi.yaml`；文件头标注“生成、不手改”。
 
 **生产接入前提（用户操作，实施前确认）**
 
@@ -185,6 +192,7 @@
 4. 版本管理与发布 → 创建版本 → 申请发布 → 企业管理员审核。
 5. `.env`：沿用 `FEISHU_APP_ID`/`FEISHU_APP_SECRET`，新增 `FEISHU_OAUTH_REDIRECT_URI`；生产 `AUTH_DEV_MODE=false`。密钥只放 `.env`，不写代码/日志。
 6. 应用可用范围包含目标平台管理员/知识管理员。
+7. HTTPS 入口：域名、证书与 443 终止方式确认（反向代理/入口网关或 T-058 的 Caddy）；回调地址必须是 https（本地 dev 模式除外）。
 
 **非目标**：员工网页问答、文档删除/替换、组织同步触发、模型/存储配置管理、移动端 App。
 
@@ -194,6 +202,9 @@
 - 知识管理员只能看到/操作所辖部门子树的 KB 与文档，审计页不可见且 API 403。
 - 普通员工登录后只看到“无管理权限”，所有管理 API 403。
 - Cookie 为 httpOnly/secure/sameSite=lax；无 localStorage token；CSRF 缺失的写请求 403。
+- 非 dev 环境伪造 `x-union-id` 返回 401；生产只接受会话 Cookie。
+- 真实飞书 OAuth 冒烟一次：真实 code → v3 token → user_info → union_id → Cookie 会话（测试管理员、已登记重定向）；state 过期/重放/不匹配均拒绝。
+- HTTPS 下返回 `Set-Cookie: Secure`，OAuth 回调可达。
 - 键盘可操作、320/768/1024/1440 响应式、空/加载/错误/权限状态齐全；Playwright 覆盖正反向。
 - 每个新增 API 有正向 + 反向越权测试；UI 操作与管理 API 写同一份审计。
 
@@ -392,6 +403,8 @@ audit_logs(id, actor_id, action, resource_type, resource_id, result, reason, ip,
 | 模型输出 | 不可信 | 伪造引用、泄漏内部 ID | 别名映射 + 未知别名删除 | 引用篡改用例 |
 | 对象存储 | 内部 | 越权下载、URL 泄漏 | 桶私有 + 短 TTL 预签名 | 安全检查 |
 | 飞书事件 | 外部 | 伪造回调、重放 | 长连接 + 签名校验 + 事件去重 | 模拟重放 |
+| 管理端身份 | 外部 | 伪造 `x-union-id`、会话窃取 | 生产只接受 httpOnly 会话 Cookie；`x-union-id` 仅 dev 模式；CSRF token | 伪造头 401 + CSRF 用例 |
+| OAuth 回调 | 外部 | state 重放/授权码拦截 | state 一次性 + 5 分钟 TTL + 浏览器绑定；HTTPS | state 过期/不匹配/重放用例 |
 | 日志 | 内部 | 泄漏文档/个人信息 | 不记全文；PII 脱敏 | 日志抽查 |
 
 ---
