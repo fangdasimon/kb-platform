@@ -119,16 +119,6 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.2(@types/node@22.20.7)(jiti@2.7.0)(terser@5.51.4))
 
   web:
-    dependencies:
-      tdesign-vue-next:
-        specifier: ^1.21.1
-        version: 1.21.1(vue@3.5.47(typescript@5.9.3))
-      vue:
-        specifier: ^3.5.47
-        version: 3.5.47(typescript@5.9.3)
-      vue-router:
-        specifier: ^5.7.1
-        version: 5.7.1(@vue/compiler-sfc@3.5.47)(rolldown@1.4.0)(vite@8.4.2(@types/node@22.20.7)(jiti@2.7.0)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))(webpack@5.106.2(@swc/core@1.16.30))
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -151,6 +141,9 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
+      tdesign-vue-next:
+        specifier: ^1.21.1
+        version: 1.21.1(vue@3.5.47(typescript@5.9.3))
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -163,6 +156,12 @@ importers:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.2(@types/node@22.20.7)(jiti@2.7.0)(terser@5.51.4))
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@5.9.3)
+      vue-router:
+        specifier: ^5.7.1
+        version: 5.7.1(@vue/compiler-sfc@3.5.47)(rolldown@1.4.0)(vite@8.4.2(@types/node@22.20.7)(jiti@2.7.0)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))(webpack@5.106.2(@swc/core@1.16.30))
       vue-tsc:
         specifier: ^3.4.1
         version: 3.4.1(typescript@5.9.3)

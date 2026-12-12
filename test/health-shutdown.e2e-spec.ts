@@ -163,11 +163,32 @@ describe('service lifecycle', () => {
 
     const shell = await fetch(`http://127.0.0.1:${port}/ui/`);
     expect(shell.status).toBe(200);
-    expect(await shell.text()).toContain('id="app"');
+    const shellHtml = await shell.text();
+    expect(shellHtml).toContain('id="app"');
+
+    const assets = [
+      ...new Set(
+        [...shellHtml.matchAll(/(?:src|href)="(\/ui\/assets\/[^"]+)"/g)].map((match) => match[1]),
+      ),
+    ];
+    expect(assets.length).toBeGreaterThan(0);
+    for (const asset of assets) {
+      const response = await fetch(`http://127.0.0.1:${port}${asset}`);
+      expect(response.status, asset).toBe(200);
+    }
 
     const deepLink = await fetch(`http://127.0.0.1:${port}/ui/kbs`);
     expect(deepLink.status).toBe(200);
     expect(await deepLink.text()).toContain('id="app"');
+
+    // The SPA fallback must not shadow API routes.
+    const health = await fetch(`http://127.0.0.1:${port}/health`);
+    expect(health.status).toBe(200);
+    expect(health.headers.get('content-type')).toContain('application/json');
+
+    const admin = await fetch(`http://127.0.0.1:${port}/admin/kbs`);
+    expect(admin.status).toBe(401);
+    expect(admin.headers.get('content-type')).toContain('application/json');
   });
 
   it('fails fast and names the missing field when NODE_ENV is absent', async () => {
