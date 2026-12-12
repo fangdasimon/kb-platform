@@ -340,6 +340,13 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 - 右上角「退出登录」调用 `POST /auth/logout`（带 `x-csrf-token`），成功后回登录页。
 - 页面内的写请求使用 `/auth/me` 下发的 CSRF token（`x-csrf-token`），Cookie 由浏览器自动携带。
 
+文档页与上传（T-055）：
+
+- `/ui/documents`：选择知识库后按状态/密级过滤，keyset 分页；有排队/解析/分块/向量化文档时每 3 秒刷新当前页。
+- 上传：`POST /documents`，`content-type: application/octet-stream`，headers `x-kb-id` / `x-file-name`(URL 编码) / `x-file-type` / `x-classification` / 可选 `x-title`、`x-acl-group-ids`(JSON) 和会话 CSRF `x-csrf-token`。
+- 文档 ACL：`GET/PATCH /admin/documents/:id/acl`；PATCH 带 CSRF，空数组被后端拒绝。
+- 页面只展示文档元数据，不展示正文。
+
 管理端参考数据 API（T-052）：
 
 ```bash

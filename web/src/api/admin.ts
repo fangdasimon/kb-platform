@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, ApiError } from './client';
 import { csrfHeaders } from '../auth/session';
 
 export interface KnowledgeBase {
@@ -65,4 +65,130 @@ export function updateKnowledgeBase(
     headers: csrfHeaders(),
     body: JSON.stringify(input),
   });
+}
+
+export interface DocumentRow {
+  id: string;
+  title: string;
+  status: string;
+  progress: number;
+  classification: number;
+  aclGroupIds: string[];
+  errorCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentPage {
+  data: DocumentRow[];
+  nextCursor: string | null;
+}
+
+export interface DocumentAcl {
+  documentId: string;
+  kbId: string;
+  title: string;
+  classification: number;
+  aclGroupIds: string[];
+  kbEffectiveAclGroupIds: string[];
+  updatedAt: string;
+}
+
+export interface DocumentListParams {
+  status?: string;
+  classification?: number;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface UploadDocumentInput {
+  kbId: string;
+  file: File;
+  title?: string;
+  classification: number;
+  aclGroupIds?: string[];
+}
+
+const FILE_TYPES = new Set(['pdf', 'md', 'txt', 'docx']);
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+export function listDocuments(
+  kbId: string,
+  params: DocumentListParams = {},
+): Promise<DocumentPage> {
+  const query = new URLSearchParams();
+  if (params.status) {
+    query.set('status', params.status);
+  }
+  if (params.classification !== undefined) {
+    query.set('classification', String(params.classification));
+  }
+  if (params.cursor) {
+    query.set('cursor', params.cursor);
+  }
+  query.set('limit', String(params.limit ?? 20));
+  return apiFetch<DocumentPage>(`/admin/kbs/${kbId}/documents?${query.toString()}`);
+}
+
+export function getDocumentAcl(documentId: string): Promise<DocumentAcl> {
+  return apiFetch<DocumentAcl>(`/admin/documents/${documentId}/acl`);
+}
+
+export function updateDocumentAcl(documentId: string, aclGroupIds: string[]): Promise<DocumentAcl> {
+  return apiFetch<DocumentAcl>(`/admin/documents/${documentId}/acl`, {
+    method: 'PATCH',
+    headers: csrfHeaders(),
+    body: JSON.stringify({ aclGroupIds }),
+  });
+}
+
+export async function uploadDocument(input: UploadDocumentInput): Promise<{
+  documentId: string;
+  taskId: string;
+}> {
+  const extension = input.file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (!FILE_TYPES.has(extension)) {
+    throw new Error('仅支持 pdf、md、txt、docx');
+  }
+  if (input.file.size === 0) {
+    throw new Error('文件为空');
+  }
+  if (input.file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('文件超过 50MB 上限');
+  }
+
+  const headers: Record<string, string> = {
+    'content-type': 'application/octet-stream',
+    'x-kb-id': input.kbId,
+    'x-file-name': encodeURIComponent(input.file.name),
+    'x-file-type': extension,
+    'x-classification': String(input.classification),
+    ...csrfHeaders(),
+  };
+  if (input.title?.trim()) {
+    headers['x-title'] = encodeURIComponent(input.title.trim());
+  }
+  if (input.aclGroupIds && input.aclGroupIds.length > 0) {
+    headers['x-acl-group-ids'] = JSON.stringify(input.aclGroupIds);
+  }
+
+  const response = await fetch('/documents', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers,
+    body: input.file,
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    documentId?: string;
+    taskId?: string;
+    error?: { code?: string; message?: string };
+  };
+  if (!response.ok || !body.documentId || !body.taskId) {
+    throw new ApiError(
+      response.status,
+      body.error?.code ?? 'UPLOAD_FAILED',
+      body.error?.message ?? '上传失败',
+    );
+  }
+  return { documentId: body.documentId, taskId: body.taskId };
 }

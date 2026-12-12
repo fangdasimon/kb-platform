@@ -2,8 +2,24 @@ import js from '@eslint/js';
 import pluginVue from 'eslint-plugin-vue';
 import tseslint from 'typescript-eslint';
 
+const browserGlobals = {
+  window: 'readonly',
+  document: 'readonly',
+  fetch: 'readonly',
+  Response: 'readonly',
+  RequestInit: 'readonly',
+  File: 'readonly',
+  FileList: 'readonly',
+  Event: 'readonly',
+  HTMLInputElement: 'readonly',
+  URL: 'readonly',
+  setTimeout: 'readonly',
+  clearTimeout: 'readonly',
+};
+
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**'] },
+  { languageOptions: { globals: browserGlobals } },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/essential'],
