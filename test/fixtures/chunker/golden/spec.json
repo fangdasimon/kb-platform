@@ -1,7 +1,7 @@
 {
   "document": "docs/SPEC.md",
-  "parentCount": 14,
-  "childCount": 70,
+  "parentCount": 15,
+  "childCount": 71,
   "parents": [
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1",
@@ -109,8 +109,8 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 3. 权限矩阵",
-      "contentLength": 3108,
-      "contentDigest": "ab8a1bb40e73a06aedd6c68c6ada7ffc913287792d0dff6a3cfaf11c3572832f",
+      "contentLength": 3353,
+      "contentDigest": "1f7670008cea59df44d164f26a940228ace9583667470bdba4a727acc00b6c43",
       "children": [
         {
           "contentLength": 329,
@@ -125,20 +125,24 @@
           "contentDigest": "269bbab4cc9fe72c8ef8bbe4ee017ca97cd174043739a8a6b6aab80c34fe4a59"
         },
         {
-          "contentLength": 328,
-          "contentDigest": "d531679c766158595feb72cbadbb42b8cb61dd58aed034ca1e77fdca93a052e4"
+          "contentLength": 309,
+          "contentDigest": "bd4fc6455f7f472d4dfab810ed2cbe021a36ca5cf631479fcb761b1fbd8ca272"
         },
         {
-          "contentLength": 322,
-          "contentDigest": "d3a655ef54bc28e39d97f9486d37ea397a0757796c64a39c993684a187ae600b"
+          "contentLength": 213,
+          "contentDigest": "5d84e9ab55804856aaf291d4fa0cdd93221684f191b600c44f2b3ed7f5e69229"
+        },
+        {
+          "contentLength": 362,
+          "contentDigest": "506ef71b61f3a85a25e9c67a3c0641c4c1d64f19bf42c02c63c91f1014b10308"
         },
         {
           "contentLength": 375,
           "contentDigest": "ceecace1408a8d8cc1d81a2d132ec710e466a6d9cd9ff34d225fc63a38970994"
         },
         {
-          "contentLength": 367,
-          "contentDigest": "5504a72b3108044ad0562fcf0f3eff10869b4d1d3d9f6a126a08302a30e4d41d"
+          "contentLength": 376,
+          "contentDigest": "ae09bda1ecaa5718c0d5e9a5d2cc62d12b8a6724246ff56c1f07ee84de03301e"
         },
         {
           "contentLength": 296,
@@ -209,16 +213,16 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
-      "contentLength": 4062,
-      "contentDigest": "8dc0856392ccf6e7f7f16d271aa26c5e6456ebb381475fd3065c20139354b1a7",
+      "contentLength": 3736,
+      "contentDigest": "134838c714ec2534eecaa39184f6b5ee4407aa4f32338fa376b57ace2a7b4411",
       "children": [
         {
-          "contentLength": 358,
-          "contentDigest": "23973bf7c83c785998b4dedd7ba4105df7b82560bbddb6d882111995e2916349"
+          "contentLength": 372,
+          "contentDigest": "13f189669ddad9cb55d019bf0ade753cd3940b66497b4de4ae7019f009a3dd70"
         },
         {
-          "contentLength": 293,
-          "contentDigest": "3beb7886de223a934557a61350cb425f782842da553abbd9a8608d508609211b"
+          "contentLength": 374,
+          "contentDigest": "7b9828ee665968636c0e00027e0c8c50a321da0bac023aa32b1605c58d21a597"
         },
         {
           "contentLength": 302,
@@ -265,12 +269,19 @@
           "contentDigest": "f820628d963f561ab854898be7d8a1510819ba6bd7a352b830da97dea9d8ccab"
         },
         {
-          "contentLength": 344,
-          "contentDigest": "397f8800acdc7e9453ccdbe91023580428f35e0b80be51ae908e22dac49318b7"
-        },
+          "contentLength": 238,
+          "contentDigest": "a91fe212874844d7a4b2d71c85127ae69a1d67289c36263ab58b34f2c603b937"
+        }
+      ]
+    },
+    {
+      "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 7. 架构",
+      "contentLength": 442,
+      "contentDigest": "bea90fb7678b7f463af54a0f72fc5f67923891a2bbdab1ef4190834596111f35",
+      "children": [
         {
-          "contentLength": 325,
-          "contentDigest": "ce29cfaf7b2bccab7a532bc78cec599d07c3fa3577be67f299d38e7f7d124e6b"
+          "contentLength": 362,
+          "contentDigest": "1c0b5ac4fe8e3ba1322c530d9f594a8955cd59f5b8205084ca4e7f49d6ae68f2"
         },
         {
           "contentLength": 155,
@@ -356,16 +367,16 @@
     },
     {
       "contextHeader": "# 项目规格（SPEC）— 企业知识助手 v0.1\n## 12. 待确认（需要你拍板）",
-      "contentLength": 1391,
-      "contentDigest": "ace24c9cabd0f174abf72cd97f9e7cdd85a997d65f762ae47b08541fda00b6f8",
+      "contentLength": 1412,
+      "contentDigest": "343c262249f299c4664e1d448b36fb34605778ea575cd34e00928dbf32a26399",
       "children": [
         {
-          "contentLength": 361,
-          "contentDigest": "9203b42ad7a50b4ea90904c76bb9cd1b1316f1afd9129f277d845db2de5a6d40"
+          "contentLength": 382,
+          "contentDigest": "5ad14c75499d48c246274a02577d53cc013293b8e4a590434ea67f1c7c799f26"
         },
         {
-          "contentLength": 325,
-          "contentDigest": "629ddc4f48a046ac12cacfd8be3eb336a9661c0f2d4e0db4d2800b2e60301e80"
+          "contentLength": 346,
+          "contentDigest": "46e321520a101907b10020edd204828f9f540df68d6648e3b8e409926ea87f60"
         },
         {
           "contentLength": 363,

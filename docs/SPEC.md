@@ -167,11 +167,11 @@
 - 开发/内网：dev 模式允许 `POST /auth/dev-login`（unionId）；登录成功同样建立服务端会话，后续请求不带 `x-union-id`。
 - 会话：Redis 随机会话 id，TTL 8h 滑动；**登录成功轮换 session id**（防会话固定）；只存 `employeeId/unionId`，每个请求重新解析 `UserAccess`，不缓存 8h 权限；`POST /auth/logout` 删除服务端会话。Cookie `httpOnly + secure + sameSite=lax`；不把 token 放 localStorage/sessionStorage。
 - CSRF：写请求要求 `x-csrf-token`（`/auth/me` 下发、服务端会话校验）；登出/踢出后 token 失效；OAuth 使用 `state`。
-- OAuth `state`：服务端 Redis 一次性存储、TTL 5 分钟、与浏览器短时 cookie 绑定；回调不匹配/过期/重放一律拒绝。服务端机密客户端，不启用 PKCE（v3 下 `code_verifier` 无 `code_challenge` 会被拒），在 ADR-010 记录理由。
+- OAuth `state`：服务端 Redis 一次性存储、TTL 5 分钟、与浏览器短时 cookie 绑定；回调不匹配/过期/重放一律拒绝。不启用 PKCE 的理由：服务端机密客户端使用 `client_secret` + 一次性 `state` + 精确 `redirect_uri` 已足够；PKCE 非必需，未来若改公共客户端再启用 S256。
 - 限流：已登录请求按会话 id 哈希限流，未登录按 IP；生产不得以 `x-union-id` 作为限流身份。
-- 审计：登录/登出/失败各写一条 `auth.login`；不再每个请求重复写成功审计。
+- 审计：`auth.login`（成功）、`auth.login_failed`（拒绝）、`auth.logout`（登出）各一条；不再每个请求重复写成功审计。
 - 授权：服务端复用 `AdminAccessService`/`EmployeeAuthGuard`；前端路由与菜单只是 UX，不作为安全边界。
-- **HTTPS**：生产必须经 TLS 终止（反向代理/入口网关或 compose 内 Caddy），443 暴露、证书来源明确；`Secure` Cookie 与 OAuth 回调只在 HTTPS 下验证。没有 HTTPS 入口时 P6 不得验收。
+- **HTTPS 拓扑**：应用仍是**一个 `api` 容器**（Nest 同源托管 SPA+API）；TLS 由 `web-entry` 终止（优先复用既有内网反向代理/入口网关；没有时用 compose 内 Caddy sidecar）。`web-entry` 默认只绑内网/loopback，**不上公网**（O6）；飞书后台登记的重定向 URL 用该内网 HTTPS 域名。`Secure` Cookie 与 OAuth 回调只在 HTTPS 下验证；没有可用 HTTPS 入口时 P6 不得验收。
 
 **API 增补**（复用现有管理 API，只补前端必需）
 
@@ -182,7 +182,7 @@
 - `GET /admin/kbs?scope=managed`（知识管理员按所辖部门子树返回 KB，供列表页使用）
 - `GET /admin/kbs/:kbId/documents`（分页、状态/密级过滤）
 - 其余复用：KB CRUD、`POST /documents`、`GET /documents/:id`、文档 ACL GET/PATCH、权限预览、审计查询。
-- **OpenAPI**：T-052 增加无新依赖的 `scripts/openapi-v11.cjs`，声明式生成 v1.1 路径（`/auth/*`、部门树、ACL 组、KB 列表/文档列表），`pnpm openapi:generate` 幂等写入 `docs/api/openapi.yaml`；文件头标注“生成、不手改”。
+- **OpenAPI**：T-052 增加无新依赖的 `scripts/openapi-v11.cjs`，声明式生成 v1.1 路径（`/auth/*`、部门树、ACL 组、KB 列表/文档列表），`pnpm openapi:generate` 幂等写入 `docs/api/openapi.yaml`；CI 增加“生成结果与提交文件一致”的 drift check；生成器保留现有 `/health` 等路径；文件头标注“生成、不手改”。
 
 **生产接入前提（用户操作，实施前确认）**
 
@@ -300,7 +300,7 @@
 
 | 组件 | 职责 | 技术 | 部署 |
 |---|---|---|---|
-| `api` | REST + SSE、鉴权、权限、问答编排 | NestJS 11 + TS strict | 单机 compose |
+| `api` | REST + SSE、鉴权、权限、问答编排、SPA 同源托管 | NestJS 11 + TS strict | 单机 compose；一个容器 |
 | `worker` | 入库、索引、同步、清理 | BullMQ（Redis） | 同机 |
 | `docreader` | 文档解析 → Markdown | Python（上游镜像，黑盒） | 同机容器 |
 | `postgres` | 业务数据 + 向量 + BM25 | PG 17 + ParadeDB（pgvector + pg_search） | 同机 |
@@ -308,7 +308,8 @@
 | `minio` | 原始文件 | MinIO（S3 API） | 同机 |
 | `model-gateway` | chat / embedding / rerank | 现有 ogllmapi（OpenAI 兼容） | 已有 |
 | `feishu` | 入口 + 身份 | 自建应用「企业知识库助手」+ 长连接 | 外部 |
-| `web-admin` | 管理界面 | **Vue 3 + TDesign**（v1.1） | 同源静态，Nest 托管 |
+| `web-admin` | 管理界面 | **Vue 3 + TDesign**（v1.1） | 由 `api` 托管，经 `web-entry` HTTPS |
+| `web-entry` | 内网 HTTPS 入口/TLS 终止（可选，无既有反代时） | Caddy 或既有反向代理 | 仅内网/loopback，不上公网 |
 
 ### 7.2 数据流
 
@@ -515,7 +516,7 @@ Prompt 放 `src/prompts/`，有 ID 与版本，改动走 eval。
 | O3 | 评测基线 | 用现有 WeKnora 实例跑 50 题 | ✅ 已确认 |
 | O4 | 文档发送给模型网关的合规口径 | 仅限自建网关，不外发公网 | ✅ 已确认 |
 | O5 | 前端栈（v1.1） | **Vue 3 + TDesign**（与 WeKnora 同栈，便于参考） | ✅ 已确认 |
-| O6 | 演示环境 | 本机 + 内网，不上公网 | ✅ 已确认 |
+| O6 | 演示环境 | 本机 + 内网，不上公网；v1.1 管理端同样只经内网 HTTPS | ✅ 已确认 |
 | O7 | 单文档大小上限 / 页数上限 | 50MB / 300 页 | ✅ 已确认 |
 | O8 | 消息/会话保留期 | 消息 180 天（空会话清理） | ✅ 已确认 |
 

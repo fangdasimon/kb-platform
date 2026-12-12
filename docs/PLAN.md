@@ -170,20 +170,20 @@
 ### P6 — v1.1 管理端（Vue 3 + TDesign，16d）
 
 **进入**：P5 验收通过；用户确认 §3.8 范围与 ADR-010；前端依赖获批（Vue 3/TDesign/Vite/vue-router/测试工具）。
-**前置**：依赖获批（Vue 3、TDesign Vue Next、Vite、vue-router、@vitejs/plugin-vue、vue-tsc、eslint-plugin-vue、vitest、@vue/test-utils、happy-dom、@playwright/test）；飞书后台登记重定向 URL；HTTPS 入口可用（本地可先用 `AUTH_DEV_MODE`）。
+**前置**：依赖获批（Vue 3、TDesign Vue Next、Vite、vue-router、@vitejs/plugin-vue、vue-tsc、eslint-plugin-vue、vitest、@vue/test-utils、happy-dom、@playwright/test）；飞书后台登记重定向 URL；HTTPS 域名/证书/入口方案已确认（可由 T-058 搭建），本地可先用 `AUTH_DEV_MODE`。
 
 | ID    | 任务                                                                 | 依赖         | 自测点                                             | 交付物            | 估时 | 状态 |
 | ----- | -------------------------------------------------------------------- | ------------ | -------------------------------------------------- | ----------------- | ---- | ---- |
 | T-049 | 前端脚手架 + 同源静态托管（Vue3/Vite/TDesign，Docker/CI 构建）        | P5           | `web:build`/`web:test` 通过；`/` 与深链返回 SPA   | `web/` + 构建接线 | 1.5d | 待办 |
-| T-050 | 会话与开发登录（Redis session、cookie、CSRF、`/auth/me`、guard cookie） | T-049        | 生产/非 dev 伪造 `x-union-id` 401；Cookie 属性；登录轮换 session；登出失效；CSRF 403；限流按会话；未知/离职 401 | 认证基础          | 1.5d | 待办 |
+| T-050 | 会话与开发登录（Redis session、cookie、CSRF、`/auth/me`、guard cookie） | T-049        | 生产/非 dev 伪造 `x-union-id` 401；Cookie 属性；登录轮换 session；`auth.login` 只写一条；`auth.logout` 失效+审计；CSRF 403；限流按会话；未知/离职 401 | 认证基础          | 1.5d | 待办 |
 | T-051 | 飞书 OAuth（authorize→v3 token→user_info union_id）+ 生产 guard      | T-050        | mock 全流程；state 过期/重放/不匹配拒绝；生产禁 dev | OAuth 登录        | 1.5d | 待办 |
-| T-052 | 管理参考数据 API（部门树、ACL 组、`kbs?scope=managed`、KB 文档列表）  | T-049        | 分页/过滤；知识管理员可见子部门 KB；正反向越权；`openapi:generate` 幂等 | API + 生成 OpenAPI | 1.5d | 待办 |
+| T-052 | 管理参考数据 API（部门树、ACL 组、`kbs?scope=managed`、KB 文档列表）  | T-049        | 分页/过滤；知识管理员可见子部门 KB；正反向越权；`openapi:generate` 幂等且 CI drift check 通过（保留 `/health`） | API + 生成 OpenAPI | 1.5d | 待办 |
 | T-053 | 前端基础框架（布局/路由/登录页/角色菜单/403/404）                     | T-050/T-051  | 三种角色路由与菜单；无权限页                       | 页面骨架          | 1.5d | 待办 |
 | T-054 | KB 管理页（列表/创建/编辑/有效 ACL）                                 | T-052/T-053  | 表单校验；部门范围；错误信封展示                   | KB 页面           | 1.5d | 待办 |
 | T-055 | 文档管理页（列表/上传/状态/文档 ACL 例外）                           | T-052/T-053  | 上传→轮询状态；ACL 修改后立即生效；越权 403        | 文档页面          | 1.5d | 待办 |
 | T-056 | 权限预览 + 审计日志页                                                | T-053        | 预览原因可解释；审计过滤/分页；仅平台管理员        | 预览/审计页面     | 1.5d | 待办 |
+| T-058 | HTTPS 入口 + 真实飞书 OAuth 冒烟（TLS/Caddy 或既有入口，内网/loopback） | T-049/T-051 | 内网 HTTPS/证书；`Set-Cookie: Secure`；真实 code→union_id→会话 | HTTPS + 冒烟证据 | 1.5d | 待办 |
 | T-057 | E2E/可访问性/安全/部署收尾                                           | T-054~T-056/T-058 | Playwright 正反向；键盘/响应式；CSP/Cookie/CSRF | E2E + RUNBOOK     | 1.5d | 待办 |
-| T-058 | HTTPS 入口 + 真实飞书 OAuth 冒烟（TLS/Caddy 或既有入口）             | T-049/T-051  | 443/证书；`Set-Cookie: Secure`；真实 code→union_id→会话 | HTTPS + 冒烟证据 | 1.5d | 待办 |
 | T-059 | 试点/审计看板（只读，可选）                                          | T-057        | 展示 T-048 证据与 0 泄漏结论                       | 看板页面          | 1d   | 待办 |
 
 **P6 退出条件**：平台管理员与知识管理员可在浏览器完成主流程；普通员工无管理入口且 API 403；生产只接受会话 Cookie（伪造 `x-union-id` 401）；Cookie/CSRF/a11y/E2E 全绿；HTTPS 下 Secure Cookie 与**真实飞书 OAuth 冒烟**通过；部署与 RUNBOOK 更新。
@@ -265,7 +265,7 @@
 2. 认证先做会话 + dev 登录，再接飞书 OAuth；生产默认关闭 dev 模式。
 3. API 先做只读参考数据（部门/ACL 组/文档列表），再做写操作页面。
 4. 页面按 KB → 文档 → ACL → 预览/审计 的顺序，每页先写验收清单。
-5. 收尾做 Playwright 正反向、键盘/响应式、Cookie/CSRF/CSP 检查与部署文档。
+5. 先做 T-058 的 HTTPS 入口与真实 OAuth 冒烟，再做 T-057 的 Playwright 正反向、键盘/响应式、Cookie/CSRF/CSP 与部署文档。
    **退出**：主流程端到端通过；越权 0；安全与可访问性检查通过。
 
 
