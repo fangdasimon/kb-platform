@@ -281,6 +281,10 @@ describe('admin reference APIs', () => {
     expect(rd.map((department) => department.id)).toEqual([RD]);
 
     await expect(reference.departments(hrUser)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const denied = await prisma.auditLog.findFirst({
+      where: { actorId: HR_USER, action: 'admin.denied', resourceType: 'department' },
+    });
+    expect(denied).toMatchObject({ result: 'denied', reason: 'FORBIDDEN' });
   });
 
   it('lists ACL groups with type/query/limit and rejects invalid types', async () => {
@@ -296,6 +300,15 @@ describe('admin reference APIs', () => {
     await expect(
       reference.aclGroups(hrAdmin, { type: 'invalid', limit: 10 }),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+
+    const hrUser = await access('ref-hr-user');
+    await expect(reference.aclGroups(hrUser, { limit: 10 })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    const denied = await prisma.auditLog.findFirst({
+      where: { actorId: HR_USER, action: 'admin.denied', resourceType: 'acl_group' },
+    });
+    expect(denied).toMatchObject({ result: 'denied', reason: 'FORBIDDEN' });
   });
 
   it('returns managed KBs for the admin scope only', async () => {
@@ -337,6 +350,16 @@ describe('admin reference APIs', () => {
     expect(second.data[0]?.id).not.toBe(first.data[0]?.id);
     expect(second.nextCursor).not.toBeNull();
 
+    const third = await reference.documents(hrAdmin, HR_KB, {
+      limit: 1,
+      cursor: second.nextCursor ?? undefined,
+    });
+    expect(third.data).toHaveLength(1);
+    expect(third.nextCursor).toBeNull();
+
+    const empty = await reference.documents(hrAdmin, HR_KB, { status: 'parsing', limit: 20 });
+    expect(empty).toEqual({ data: [], nextCursor: null });
+
     const failed = await reference.documents(hrAdmin, HR_KB, { status: 'failed', limit: 20 });
     expect(failed.data.map((document) => document.id)).toEqual([DOC_2]);
 
@@ -347,6 +370,10 @@ describe('admin reference APIs', () => {
     expect(confidential.data.map((document) => document.id)).toEqual([DOC_2]);
 
     await expect(reference.documents(rdAdmin, HR_KB, { limit: 20 })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    const hrUser = await access('ref-hr-user');
+    await expect(reference.documents(hrUser, HR_KB, { limit: 20 })).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
     await expect(

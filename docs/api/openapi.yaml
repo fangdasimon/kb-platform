@@ -324,10 +324,20 @@ components:
         directDepartments:
           type: "array"
           items:
-            "$ref": "#/components/schemas/Department"
+            "$ref": "#/components/schemas/DirectDepartment"
         csrfToken:
           type: "string"
           nullable: true
+    DirectDepartment:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        path:
+          type: "string"
     Department:
       type: "object"
       properties:
@@ -388,6 +398,12 @@ components:
           items:
             type: "string"
             format: "uuid"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
     Document:
       type: "object"
       properties:

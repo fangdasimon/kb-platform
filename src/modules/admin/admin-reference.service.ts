@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { UserAccess } from '../acl/acl.types';
+import { AuditService } from '../audit/audit.service';
 import { AdminAccessService } from './admin-access.service';
 import {
   ADMIN_REFERENCE_REPOSITORY,
@@ -38,10 +39,11 @@ export class AdminReferenceService {
     @Inject(ADMIN_REFERENCE_REPOSITORY)
     private readonly repository: AdminReferenceRepository,
     private readonly adminAccess: AdminAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async departments(actor: UserAccess): Promise<DepartmentDto[]> {
-    const scope = this.adminScope(actor);
+    const scope = await this.adminScope(actor, 'department');
     const rows = await this.repository.listDepartments(scope);
     return rows.map((row) => ({
       id: row.id,
@@ -52,7 +54,7 @@ export class AdminReferenceService {
   }
 
   async aclGroups(actor: UserAccess, input: ListAclGroupsInput): Promise<AclGroupDto[]> {
-    this.adminScope(actor);
+    await this.adminScope(actor, 'acl_group');
     if (input.type !== undefined && !ACL_GROUP_TYPES.has(input.type)) {
       throw new KbAdminError('INVALID_INPUT', 'type is not a valid ACL group type');
     }
@@ -83,13 +85,24 @@ export class AdminReferenceService {
   }
 
   /** null = all departments (platform admin); otherwise direct-dept subtrees. */
-  private adminScope(actor: UserAccess): string[] | null {
+  private async adminScope(
+    actor: UserAccess,
+    resourceType: 'department' | 'acl_group',
+  ): Promise<string[] | null> {
     if (this.adminAccess.isPlatformAdmin(actor)) {
       return null;
     }
     if (this.adminAccess.isKnowledgeAdmin(actor)) {
       return actor.directDepartments.map((department) => department.path);
     }
+    await this.audit.record({
+      actorId: actor.employeeId,
+      action: 'admin.denied',
+      resourceType,
+      resourceId: null,
+      result: 'denied',
+      reason: 'FORBIDDEN',
+    });
     throw new KbAdminError('FORBIDDEN', 'admin role is required');
   }
 }

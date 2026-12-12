@@ -35,7 +35,7 @@ const authMeSchema = {
     },
     directDepartments: {
       type: 'array',
-      items: { $ref: '#/components/schemas/Department' },
+      items: { $ref: '#/components/schemas/DirectDepartment' },
     },
     csrfToken: { type: 'string', nullable: true },
   },
@@ -263,6 +263,14 @@ const spec = {
     schemas: {
       Error: errorSchema,
       AuthMe: authMeSchema,
+      DirectDepartment: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          name: { type: 'string' },
+          path: { type: 'string' },
+        },
+      },
       Department: {
         type: 'object',
         properties: {
@@ -292,6 +300,8 @@ const spec = {
           classification: { type: 'integer' },
           aclGroupIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
           effectiveAclGroupIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
         },
       },
       Document: {
