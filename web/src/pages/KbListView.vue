@@ -215,7 +215,14 @@ onMounted(load);
       <TButton variant="text" @click="load">重试</TButton>
     </div>
 
-    <TTable v-else row-key="id" :data="tableRows" :columns="columns" :loading="loading" :hover="true">
+    <TTable
+      v-else
+      row-key="id"
+      :data="tableRows"
+      :columns="columns"
+      :loading="loading"
+      :hover="true"
+    >
       <template #ownerDeptPath="{ row }">{{ row.ownerDeptPath || '—' }}</template>
       <template #defaultPermission="{ row }">
         {{
