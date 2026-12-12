@@ -49,6 +49,20 @@ describe('auth session', () => {
     expect(csrfHeaders()).toEqual({});
   });
 
+  it('clears the local session when logout fails', async () => {
+    setSessionForTest(USER);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ error: { code: 'UNAUTHENTICATED' } }), { status: 401 }),
+        ),
+    );
+    await expect(logout()).resolves.toBeUndefined();
+    expect(csrfHeaders()).toEqual({});
+  });
+
   it('throws ApiError for non-auth failures', async () => {
     vi.stubGlobal(
       'fetch',

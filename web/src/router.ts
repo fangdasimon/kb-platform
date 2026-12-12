@@ -46,6 +46,10 @@ export function createAppRouter(
     if (!state.user) {
       return { name: 'login', query: { redirect: to.fullPath } };
     }
+    const canManage = state.user.roles.platformAdmin || state.user.roles.knowledgeAdmin;
+    if (!canManage) {
+      return { name: 'forbidden' };
+    }
     if (to.meta.platformAdmin === true && !state.user.roles.platformAdmin) {
       return { name: 'forbidden' };
     }

@@ -55,12 +55,19 @@ export async function devLogin(unionId: string): Promise<AuthMe> {
 }
 
 export async function logout(): Promise<void> {
-  await apiFetch<void>('/auth/logout', {
-    method: 'POST',
-    headers: csrfHeaders(),
-  });
-  state.user = null;
-  loaded = true;
+  try {
+    await apiFetch<void>('/auth/logout', {
+      method: 'POST',
+      headers: csrfHeaders(),
+    });
+  } catch {
+    // Session already expired or CSRF failed; still leave the UI signed out.
+  } finally {
+    // Local state is cleared even if the server call failed; the server-side
+    // TTL cleans up a session that could not be deleted.
+    state.user = null;
+    loaded = true;
+  }
 }
 
 /** Headers for authenticated writes; empty when there is no CSRF token. */

@@ -7,6 +7,9 @@ import { useAuth } from './auth/session';
 const router = useRouter();
 const { state, logout } = useAuth();
 const user = computed(() => state.user);
+const canManage = computed(() =>
+  Boolean(state.user?.roles.platformAdmin || state.user?.roles.knowledgeAdmin),
+);
 
 async function signOut(): Promise<void> {
   await logout();
@@ -19,12 +22,14 @@ async function signOut(): Promise<void> {
   <div class="app-shell">
     <header class="app-header">
       <RouterLink class="app-brand" to="/">企业知识助手 · 管理端</RouterLink>
-      <nav v-if="user" class="app-nav" aria-label="主导航">
+      <nav v-if="canManage" class="app-nav" aria-label="主导航">
         <RouterLink to="/">概览</RouterLink>
         <RouterLink to="/kbs">知识库</RouterLink>
-        <button class="app-signout" type="button" @click="signOut">退出登录</button>
       </nav>
-      <span v-if="user" class="app-user">{{ user.name }}</span>
+      <div v-if="user" class="app-account">
+        <span class="app-user">{{ user.name }}</span>
+        <button class="app-signout" type="button" @click="signOut">退出登录</button>
+      </div>
     </header>
     <main id="main-content" class="app-content">
       <RouterView />

@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import {
-  Alert as TAlert,
-  Button as TButton,
-  Card as TCard,
-  Input as TInput,
-} from 'tdesign-vue-next';
+import { Alert as TAlert, Button as TButton, Card as TCard } from 'tdesign-vue-next';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -25,10 +20,18 @@ const oauthError = computed(() =>
 
 function redirectTarget(): string {
   const value = route.query.redirect;
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.includes('\\')) {
     return '/';
   }
-  return value;
+  try {
+    const url = new globalThis.URL(value, globalThis.location.origin);
+    if (url.origin !== globalThis.location.origin || url.pathname === '/login') {
+      return '/';
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return '/';
+  }
 }
 
 async function submit(): Promise<void> {
@@ -54,7 +57,8 @@ function feishuLogin(): void {
 
 <template>
   <section class="login-page">
-    <TCard class="login-card" title="企业知识助手 · 管理端">
+    <TCard class="login-card">
+      <h1 class="login-title">企业知识助手 · 管理端</h1>
       <p class="login-intro">使用飞书账号登录；本地开发可使用 union id。</p>
       <TAlert v-if="oauthError" theme="error" :message="oauthError" />
       <div class="login-actions">
@@ -62,11 +66,14 @@ function feishuLogin(): void {
       </div>
       <form v-if="devMode" class="dev-login" @submit.prevent="submit">
         <label for="union-id">本地开发 union id</label>
-        <TInput
+        <input
           id="union-id"
           v-model="unionId"
+          class="dev-input"
+          type="text"
           placeholder="例如 mock-001"
           autocomplete="username"
+          required
         />
         <TButton html-type="submit" :loading="busy" :disabled="!unionId.trim()">开发登录</TButton>
       </form>

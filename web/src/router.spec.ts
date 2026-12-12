@@ -30,6 +30,22 @@ describe('router auth guard', () => {
     expect(router.currentRoute.value.name).toBe('kbs');
   });
 
+  it('sends an authenticated employee without an admin role to forbidden', async () => {
+    setSessionForTest({ ...ADMIN, roles: { platformAdmin: false, knowledgeAdmin: false } });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/kbs');
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe('forbidden');
+  });
+
+  it('allows a knowledge admin into protected pages', async () => {
+    setSessionForTest({ ...ADMIN, roles: { platformAdmin: false, knowledgeAdmin: true } });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/kbs');
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe('kbs');
+  });
+
   it('keeps public login and 404 routes accessible', async () => {
     setSessionForTest(null);
     const router = createAppRouter(createMemoryHistory());

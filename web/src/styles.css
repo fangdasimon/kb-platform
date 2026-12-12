@@ -90,6 +90,12 @@ body {
   color: #0052d9;
 }
 
+.app-account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 .app-user {
   color: #4b5160;
   font-size: 0.875rem;
@@ -129,6 +135,11 @@ body {
   max-width: 26rem;
 }
 
+.login-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+}
+
 .login-intro {
   color: #4b5160;
   margin-top: 0;
@@ -150,6 +161,22 @@ body {
 .dev-login label {
   font-size: 0.875rem;
   color: #4b5160;
+}
+
+.dev-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #c5c8ce;
+  border-radius: 3px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+.dev-input:focus-visible {
+  outline: 2px solid #0052d9;
+  outline-offset: 1px;
+  border-color: #0052d9;
 }
 
 @media (max-width: 767px) {

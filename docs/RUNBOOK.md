@@ -336,6 +336,7 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 
 - `/ui/login`：生产显示「使用飞书登录」；开发构建（Vite `DEV` 或 `VITE_AUTH_DEV_MODE=true`）额外显示 union id 开发登录。
 - 路由守卫：未登录跳 `/ui/login?redirect=<path>`；已登录但无管理角色显示 `/ui/forbidden`；未知路径显示 404。
+- `redirect` 仅 dev 登录回跳；飞书 OAuth 回调固定回 `/ui/`（生产深链回跳列入后续）。
 - 右上角「退出登录」调用 `POST /auth/logout`（带 `x-csrf-token`），成功后回登录页。
 - 页面内的写请求使用 `/auth/me` 下发的 CSRF token（`x-csrf-token`），Cookie 由浏览器自动携带。
 
