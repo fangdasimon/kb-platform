@@ -22,7 +22,7 @@ const roleLabel = computed(() => {
     <h1>欢迎，{{ user?.name ?? '管理员' }}</h1>
     <p>
       管理端正在按阶段接入：知识库、文档与文档
-      ACL、权限预览、审计日志。当前登录身份与后续页面共用同一 服务端会话与 CSRF 保护。
+      ACL、权限预览、审计日志。当前登录身份与后续页面共用同一服务端会话与 CSRF 保护。
     </p>
     <TSpace size="small">
       <TTag theme="primary" variant="light">{{ roleLabel }}</TTag>

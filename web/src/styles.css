@@ -179,6 +179,26 @@ body {
   border-color: #0052d9;
 }
 
+.dev-submit {
+  padding: 0.5rem 1rem;
+  border: 1px solid #0052d9;
+  border-radius: 3px;
+  background: #0052d9;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dev-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dev-submit:focus-visible {
+  outline: 2px solid #0052d9;
+  outline-offset: 2px;
+}
+
 @media (max-width: 767px) {
   .app-header {
     height: auto;

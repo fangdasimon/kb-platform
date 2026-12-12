@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { ApiError } from '../api/client';
+import { sanitizeRedirect } from '../auth/redirect';
 import { useAuth } from '../auth/session';
 
 const route = useRoute();
@@ -19,19 +20,7 @@ const oauthError = computed(() =>
 );
 
 function redirectTarget(): string {
-  const value = route.query.redirect;
-  if (typeof value !== 'string' || !value.startsWith('/') || value.includes('\\')) {
-    return '/';
-  }
-  try {
-    const url = new globalThis.URL(value, globalThis.location.origin);
-    if (url.origin !== globalThis.location.origin || url.pathname === '/login') {
-      return '/';
-    }
-    return `${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return '/';
-  }
+  return sanitizeRedirect(route.query.redirect, globalThis.location.origin);
 }
 
 async function submit(): Promise<void> {
@@ -75,7 +64,9 @@ function feishuLogin(): void {
           autocomplete="username"
           required
         />
-        <TButton html-type="submit" :loading="busy" :disabled="!unionId.trim()">开发登录</TButton>
+        <button class="dev-submit" type="submit" :disabled="busy || !unionId.trim()">
+          {{ busy ? '登录中…' : '开发登录' }}
+        </button>
       </form>
       <TAlert v-if="error" theme="error" :message="error" />
     </TCard>
