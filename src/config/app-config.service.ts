@@ -87,6 +87,11 @@ export class AppConfigService {
     return this.config.get('RATE_LIMIT_GLOBAL_PER_MINUTE', { infer: true });
   }
 
+  /** Trusted proxy ranges for Express; an empty list ignores X-Forwarded-For. */
+  get trustProxy(): Env['TRUST_PROXY'] {
+    return this.config.get('TRUST_PROXY', { infer: true });
+  }
+
   get authDevMode(): boolean {
     return this.config.get('AUTH_DEV_MODE', { infer: true }) ?? this.nodeEnv !== 'production';
   }

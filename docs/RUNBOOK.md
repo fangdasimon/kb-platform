@@ -328,8 +328,8 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 
 - CSRF：会话写请求（POST/PUT/PATCH/DELETE）必须带 `x-csrf-token`（`/auth/me` 返回）；缺失/不匹配 403 `CSRF_INVALID`。dev header 通道没有会话，不适用 CSRF。
 - **生产只接受会话 Cookie**；`x-union-id` 仅在 dev 模式生效。生产启动时若 `AUTH_DEV_MODE=true` 直接失败；compose 默认注入 `AUTH_DEV_MODE=false`。
-- 本地 compose 是 `NODE_ENV=production` 且 HTTP，`Secure` Cookie 不会被浏览器保存；本地管理端开发用 `pnpm dev` + `pnpm web:dev`，或临时 `SESSION_COOKIE_SECURE=false`。正式环境由 T-058 的 HTTPS 入口承载。
-- 限流：有会话时同时检查 session id 哈希与对端 IP 双桶（防止换随机 Cookie 绕过）；dev header 按身份；生产无会话按 IP。反向代理后需在 T-058 配置可信客户端 IP（当前读 socket IP）。
+- 本地 compose 是 `NODE_ENV=production` 且 HTTP，`Secure` Cookie 不会被浏览器保存；本地管理端开发用 `pnpm dev` + `pnpm web:dev`，或临时 `SESSION_COOKIE_SECURE=false`。正式环境由 §2.11 的 HTTPS 入口承载。
+- 限流：有会话时同时检查 session id 哈希与对端 IP 双桶（防止换随机 Cookie 绕过）；dev header 按身份；生产无会话按 IP。经反向代理时由 `TRUST_PROXY` 决定是否采信 `X-Forwarded-For`（§2.11）；未配置时读 socket IP。
 - 审计：`auth.login`（成功）/ `auth.login_failed`（拒绝）/ `auth.logout` / `auth.csrf`；不再每个请求重复写成功登录。
 
 管理端登录与路由（T-053）：
@@ -373,7 +373,68 @@ curl 'http://localhost:3000/admin/kbs/<kb>/documents?status=completed&limit=20' 
 2. `.env` 设置 `FEISHU_OAUTH_REDIRECT_URI`（与后台完全一致）；`FEISHU_APP_ID/SECRET` 沿用机器人应用。
 3. 浏览器访问 `GET /auth/feishu/start` → 飞书授权 → 回调 `GET /auth/feishu/callback`；成功后建会话并跳 `/ui/`。
 4. state 存 Redis、一次性、5 分钟 TTL、与浏览器 cookie 绑定；过期/重放/不匹配一律拒绝并审计 `auth.login_failed`。
-5. 只有 active 员工可登录；未知/离职不建会话。真实 OAuth 冒烟在 T-058（HTTPS 入口）执行。
+5. 只有 active 员工可登录；未知/离职不建会话。真实 OAuth 冒烟在 §2.11 执行。
+
+### 2.11 内网 HTTPS 入口（T-058）
+
+拓扑：`api` 仍是一个容器，Nest 同源托管 SPA+API；TLS 由入口终止。二选一：
+
+- 复用既有内网反向代理/入口网关（推荐已有时）：转发到 `api:3000`，保留 `Host`，设置 `X-Forwarded-Proto` 与 `X-Forwarded-For`，并把 `TRUST_PROXY` 设为该代理的精确 IP/CIDR。
+- 没有既有入口时用 compose 的 `web-entry`（Caddy 2.10）：默认 `127.0.0.1:8443`，**不绑公网**。`Caddyfile` 用 Caddy 内部 CA（本地/内网验证）；`Caddyfile.prod` 用部署方证书。
+
+本地验证（HTTP 之上不验收；以下全程 HTTPS）：
+
+```bash
+# 1) 启动 API + Caddy；首次构建会同时产出 web/dist
+docker compose -f deploy/compose.yml up -d --build api web-entry
+
+# 2) 取出 Caddy 内部 CA 根证书（只用于本机信任，不提交）
+docker compose -f deploy/compose.yml exec -T web-entry \
+  cat /data/caddy/pki/authorities/local/root.crt > /tmp/kb-caddy-root.crt
+curl --cacert /tmp/kb-caddy-root.crt https://localhost:8443/health
+
+# 3) 浏览器访问 https://localhost:8443/ui/ 前，把 root.crt 导入本机/浏览器信任库
+#    Caddyfile 对 localhost 不下发 HSTS，避免把本机其他 HTTP 开发端口锁到 HTTPS
+```
+
+HTTPS 冒烟（不接触真实飞书登录）：
+
+```bash
+docker compose -f deploy/compose.yml -f deploy/compose.web-entry-smoke.yml \
+  up -d api web-entry
+node scripts/web-entry-smoke.cjs --ca /tmp/kb-caddy-root.crt \
+  --redirect-uri https://localhost:8443/auth/feishu/callback
+# 覆盖：HTTPS /health、SPA、/ → /ui/、Secure+HttpOnly+SameSite 会话 Cookie、
+#       /auth/me、缺 CSRF 403、登出吊销会话、OAuth start 的 state/redirect_uri、
+#       OAuth 回调 state 不匹配拒绝
+docker compose -f deploy/compose.yml up -d --no-deps api   # 恢复生产形态（dev 登录关闭）
+```
+
+> `compose.web-entry-smoke.yml` 仅本地使用：它把 API 设为 `NODE_ENV=development + AUTH_DEV_MODE=true` 以便调用 dev-login；生产启动会拒绝 dev 模式。
+
+正式部署：
+
+```bash
+# .env（示例；值由部署方提供）
+KB_WEB_HOST=kb.example.internal          # 与飞书后台重定向 URL 主机完全一致
+WEB_ENTRY_BIND=192.168.1.10              # 内网地址；不要写 0.0.0.0/公网
+WEB_ENTRY_PORT=443
+KB_CADDYFILE=Caddyfile.prod
+KB_TLS_DIR=/etc/kb-platform/tls          # fullchain.pem + privkey.pem
+FEISHU_OAUTH_REDIRECT_URI=https://kb.example.internal/auth/feishu/callback
+TRUST_PROXY=loopback,uniquelocal         # 或更精确的 Docker/反代网段
+```
+
+- 证书：`KB_TLS_DIR` 放 `fullchain.pem` 与 `privkey.pem`；不要提交证书/私钥。公司 CA 签发时，把根证书导入客户端信任库。
+- 生产只接受会话 Cookie：`POST /auth/dev-login` 应 404；伪造 `x-union-id` 应 401。
+- 验证：`curl -sI https://<host>/health` 为 200；`curl -si https://<host>/auth/dev-login -X POST ...` 为 404；`curl -si https://<host>/auth/feishu/start` 为 302 且 `Set-Cookie` 含 `Secure`。
+- 真实 OAuth 冒烟（需人工在浏览器完成飞书登录）：
+  1. 浏览器打开 `https://<host>/auth/feishu/start`，完成飞书授权；
+  2. 回调后应落到 `/ui/`，`/auth/me` 返回 active 员工；Cookie 为 `HttpOnly + Secure + SameSite=Lax`；
+  3. 审计出现一条 `auth.login`（allowed）；OAuth `code` 不写日志；
+  4. 重放同一回调 URL 应被拒绝（state 一次性），审计 `auth.login_failed`。
+- 反向代理已存在时可不启 `web-entry`；但必须把 `TRUST_PROXY` 指到代理地址，否则审计/限流看到的是代理 IP。`api` 的 3000 端口只应绑 loopback 或内网，不要直接暴露。
+- 故障排查：502 看 `api` health；证书名不匹配检查 `KB_WEB_HOST`/证书 SAN；飞书回调报 `redirect_uri` 错误时核对 `.env` 与开发者后台是否逐字符一致；`OAUTH_STATE_INVALID` 检查浏览器是否带 `kb_oauth_state`、是否超过 5 分钟或已重放。
 
 ---
 

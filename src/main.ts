@@ -22,6 +22,9 @@ async function bootstrap(): Promise<void> {
   app.use(createRequestIdMiddleware({ logger: app.get<RequestLogger>(APP_LOGGER) }));
   app.use(createHttpMetricsMiddleware({ metrics: app.get<MetricsService>(MetricsService) }));
   const config = app.get(AppConfigService);
+  // Only trust X-Forwarded-For from configured proxy ranges; direct clients
+  // cannot spoof their audit/rate-limit address.
+  app.set('trust proxy', config.trustProxy.length > 0 ? config.trustProxy : false);
   app.use(
     createRateLimitMiddleware({
       limiter: app.get<RateLimiter>(RATE_LIMITER),

@@ -1,0 +1,26 @@
+# Local / intranet HTTPS entry with Caddy's internal CA.
+# Default bind is 127.0.0.1:8443 (see deploy/compose.yml). For a real intranet
+# deployment prefer Caddyfile.prod with certificates from the company CA, or
+# put this service behind the existing reverse proxy and skip web-entry.
+{
+	auto_https disable_redirects
+}
+
+{$KB_WEB_HOST:localhost} {
+	tls internal
+	encode zstd gzip
+
+	# HSTS is skipped for localhost so other local HTTP dev servers on this
+	# machine are not pinned to HTTPS by a browser that visited this page.
+	@hsts not host localhost
+	header @hsts Strict-Transport-Security "max-age=31536000"
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	reverse_proxy {$KB_API_UPSTREAM:api:3000}
+}

@@ -1,0 +1,3 @@
+# Certificates are deployment-owned and must never be committed.
+*
+!.gitignore

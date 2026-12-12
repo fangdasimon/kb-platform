@@ -77,6 +77,20 @@ describe('EmployeeAuthGuard', () => {
     );
   });
 
+  it('records the trusted proxy client address instead of the socket peer', async () => {
+    const { guard, record } = createGuard();
+    const request = {
+      headers: {},
+      ip: '203.0.113.9',
+      socket: { remoteAddress: '172.18.0.5' },
+    } as unknown as AuthenticatedRequest;
+
+    await expect(guard.canActivate(contextFor(request))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ ip: '203.0.113.9' }));
+  });
+
   it('rejects unknown or left employees', async () => {
     const { guard, record } = createGuard();
     const request = { headers: { 'x-union-id': 'left-union' } } as unknown as AuthenticatedRequest;

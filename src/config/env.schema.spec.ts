@@ -94,6 +94,7 @@ describe('validateEnv', () => {
       RATE_LIMIT_PER_MINUTE: 60,
       RATE_LIMIT_BURST: 10,
       RATE_LIMIT_GLOBAL_PER_MINUTE: 600,
+      TRUST_PROXY: [],
       SESSION_TTL_SECONDS: 28_800,
       SESSION_COOKIE_NAME: 'kb_session',
       FEISHU_OAUTH_AUTHORIZE_URL: 'https://accounts.feishu.cn/open-apis/authen/v1/authorize',
@@ -147,6 +148,29 @@ describe('validateEnv', () => {
   it('rejects a non-redis REDIS_URL', () => {
     expect(() => validateEnv({ ...BASE_ENV, REDIS_URL: 'http://localhost:6379' })).toThrowError(
       /REDIS_URL/,
+    );
+  });
+
+  it('defaults TRUST_PROXY to no trusted proxy', () => {
+    expect(validateEnv(BASE_ENV).TRUST_PROXY).toEqual([]);
+  });
+
+  it('parses named and CIDR TRUST_PROXY ranges', () => {
+    expect(
+      validateEnv({
+        ...BASE_ENV,
+        TRUST_PROXY: 'loopback, uniquelocal, 172.18.0.0/16',
+      }).TRUST_PROXY,
+    ).toEqual(['loopback', 'uniquelocal', '172.18.0.0/16']);
+  });
+
+  it('rejects an unknown TRUST_PROXY range', () => {
+    expect(() => validateEnv({ ...BASE_ENV, TRUST_PROXY: 'public' })).toThrowError(/TRUST_PROXY/);
+  });
+
+  it('rejects a TRUST_PROXY CIDR with an out-of-range prefix', () => {
+    expect(() => validateEnv({ ...BASE_ENV, TRUST_PROXY: '10.0.0.0/33' })).toThrowError(
+      /TRUST_PROXY/,
     );
   });
 });

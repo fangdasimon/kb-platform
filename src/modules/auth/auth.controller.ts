@@ -72,7 +72,7 @@ export class AuthController {
         resourceId: null,
         result: 'denied',
         reason: 'UNKNOWN_OR_INACTIVE',
-        ip: request.socket?.remoteAddress ?? null,
+        ip: request.ip ?? request.socket?.remoteAddress ?? null,
       });
       throw new ForbiddenException(envelope('FORBIDDEN', 'employee is not active or not found'));
     }
@@ -89,7 +89,7 @@ export class AuthController {
       resourceType: 'employee',
       resourceId: access.employeeId,
       result: 'allowed',
-      ip: request.socket?.remoteAddress ?? null,
+      ip: request.ip ?? request.socket?.remoteAddress ?? null,
     });
     return this.toMe(access, session.csrfToken);
   }
@@ -166,7 +166,7 @@ export class AuthController {
         resourceType: 'employee',
         resourceId: access.employeeId,
         result: 'allowed',
-        ip: request.socket?.remoteAddress ?? null,
+        ip: request.ip ?? request.socket?.remoteAddress ?? null,
       });
       response.redirect(302, '/ui/');
     } catch (error) {
@@ -204,7 +204,7 @@ export class AuthController {
       resourceType: 'employee',
       resourceId: request.access?.employeeId ?? null,
       result: 'allowed',
-      ip: request.socket?.remoteAddress ?? null,
+      ip: request.ip ?? request.socket?.remoteAddress ?? null,
     });
   }
 
@@ -231,7 +231,7 @@ export class AuthController {
       resourceId: null,
       result: 'denied',
       reason,
-      ip: request.socket?.remoteAddress ?? null,
+      ip: request.ip ?? request.socket?.remoteAddress ?? null,
     });
     response.setHeader(
       'Set-Cookie',
