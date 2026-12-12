@@ -32,6 +32,7 @@ const HR_SUBTREE = '00000000-0000-4000-8000-00000000db31';
 const RD_SUBTREE = '00000000-0000-4000-8000-00000000db32';
 const HR_DOC = '00000000-0000-4000-8000-00000000db41';
 const RD_DOC = '00000000-0000-4000-8000-00000000db42';
+const EMPTY_KB = '00000000-0000-4000-8000-00000000db51';
 
 function fixedEmbedding(): number[] {
   const vector = new Array<number>(1024).fill(0);
@@ -49,8 +50,8 @@ describe('Document ACL reindex', () => {
   let metrics: MetricsService;
 
   async function cleanup(): Promise<void> {
-    await prisma.document.deleteMany({ where: { kbId: KB_ID } });
-    await prisma.knowledgeBase.deleteMany({ where: { id: KB_ID } });
+    await prisma.document.deleteMany({ where: { kbId: { in: [KB_ID, EMPTY_KB] } } });
+    await prisma.knowledgeBase.deleteMany({ where: { id: { in: [KB_ID, EMPTY_KB] } } });
     await prisma.aclGroupMember.deleteMany({
       where: { subjectId: { in: [HR_USER, RD_USER] } },
     });
@@ -248,6 +249,17 @@ describe('Document ACL reindex', () => {
     });
     await seedDocument(HR_DOC, 'HR 休假制度', [HR_SUBTREE]);
     await seedDocument(RD_DOC, '研发值班制度', [RD_SUBTREE]);
+
+    await prisma.knowledgeBase.create({
+      data: {
+        id: EMPTY_KB,
+        name: 'ACL 重索引空库',
+        ownerDeptId: HR_DEPT,
+        defaultPermission: 'read',
+        classification: 2,
+        createdBy: HR_USER,
+      },
+    });
   });
 
   afterAll(async () => {
@@ -305,5 +317,20 @@ describe('Document ACL reindex', () => {
     await expect(
       reindex.reindexDocument('00000000-0000-4000-8000-00000000db99'),
     ).rejects.toMatchObject({ code: 'DOCUMENT_NOT_FOUND' });
+  });
+
+  it('rejects unknown knowledge bases', async () => {
+    await expect(
+      reindex.reindexKnowledgeBase('00000000-0000-4000-8000-00000000db98'),
+    ).rejects.toMatchObject({ code: 'KB_NOT_FOUND' });
+  });
+
+  it('returns zero counts for an empty knowledge base', async () => {
+    await expect(reindex.reindexKnowledgeBase(EMPTY_KB)).resolves.toMatchObject({
+      kbId: EMPTY_KB,
+      documents: 0,
+      chunks: 0,
+      embeddings: 0,
+    });
   });
 });

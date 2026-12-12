@@ -116,9 +116,9 @@ export class DocumentIngestProcessor implements IngestJobProcessor {
 
       // A concurrent document-ACL edit may have committed while this job held
       // an older document snapshot; re-derive the copies from the current row.
+      stage = 'INDEX_FAILED';
       await this.aclReindex.reindexDocument(documentId, 'ingest');
 
-      stage = 'INDEX_FAILED';
       await this.status.markCompleted(documentId);
       this.metrics.recordIngest('completed');
     } catch (error) {

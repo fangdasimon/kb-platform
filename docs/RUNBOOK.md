@@ -195,7 +195,7 @@ pnpm acl:reindex -- --document <doc-uuid>   # 单篇
 pnpm acl:reindex -- --kb <kb-uuid>          # 整个库
 ```
 
-  输出 `documents/chunks/embeddings` 处理行数；指标 `kb_acl_reindex_total{trigger="ingest|ingest_failed|command",result}`，日志 `event=document_acl_reindexed`。
+  输出 `documents/chunks/embeddings` 处理行数；指标 `kb_acl_reindex_total{trigger="ingest|ingest_failed|command",result}`，日志 `event=document_acl_reindexed`（整库为 `knowledge_base_acl_reindexed`）。
 - 文档 `classification` 不通过该接口修改；需要调整密级时按新需求走 SPEC 变更。
 
 ### 2.3 组织同步（T-034）
