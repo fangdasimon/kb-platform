@@ -24,7 +24,8 @@ function createController() {
 }
 
 describe('AdminReferenceController', () => {
-  const request = { access: { employeeId: 'actor' } } as never;
+  const access = { employeeId: 'actor' };
+  const request = { access } as never;
 
   it('rejects invalid query parameters', async () => {
     const { controller, documents } = createController();
@@ -72,14 +73,14 @@ describe('AdminReferenceController', () => {
     const { controller, aclGroups, documents } = createController();
 
     await controller.aclGroups('group', ' HR ', '10', request);
-    expect(aclGroups).toHaveBeenCalledWith(request.access, {
+    expect(aclGroups).toHaveBeenCalledWith(access, {
       type: 'group',
       query: 'HR',
       limit: 10,
     });
 
     await controller.documents(KB_ID, 'failed', '2', KB_ID, '5', request);
-    expect(documents).toHaveBeenCalledWith(request.access, KB_ID, {
+    expect(documents).toHaveBeenCalledWith(access, KB_ID, {
       status: 'failed',
       classification: 2,
       cursor: KB_ID,
