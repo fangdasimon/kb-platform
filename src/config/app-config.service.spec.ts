@@ -44,6 +44,15 @@ describe('AppConfigService auth session defaults', () => {
     );
   });
 
+  it('requires https for the OAuth redirect in production', () => {
+    expect(() =>
+      service({
+        NODE_ENV: 'production',
+        FEISHU_OAUTH_REDIRECT_URI: 'http://kb.test/auth/feishu/callback',
+      }),
+    ).toThrow(/FEISHU_OAUTH_REDIRECT_URI must use https/);
+  });
+
   it('defaults cookie security by environment and accepts an override', () => {
     expect(service().sessionCookieSecure).toBe(false);
     expect(service({ NODE_ENV: 'production' }).sessionCookieSecure).toBe(true);

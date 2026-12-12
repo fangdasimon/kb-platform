@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { readCookie } from '../src/common/http/cookie';
 import { AppConfigModule } from '../src/config/app-config.module';
@@ -46,6 +46,11 @@ function cookieValue(value: string | string[] | undefined): string {
     return session ?? '';
   }
   return value ?? '';
+}
+
+function setCookieHeader(response: OAuthResponse): string {
+  const header = response.headers['set-cookie'];
+  return Array.isArray(header) ? header.join('\n') : (header ?? '');
 }
 
 function stateFrom(response: OAuthResponse): string {
@@ -116,6 +121,10 @@ describe('Feishu OAuth login', () => {
     });
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   afterAll(async () => {
     vi.unstubAllGlobals();
     if (prisma) {
@@ -140,6 +149,11 @@ describe('Feishu OAuth login', () => {
     expect(authorize.searchParams.get('client_id')).toBe('cli_test');
     const state = authorize.searchParams.get('state')!;
     expect(stateFrom(start)).toBe(state);
+    const stateCookie = setCookieHeader(start);
+    expect(stateCookie).toContain('HttpOnly');
+    expect(stateCookie).toContain('SameSite=Lax');
+    expect(stateCookie).toContain('Path=/auth/feishu');
+    expect(stateCookie).not.toContain('Secure');
 
     stubFeishu('oauth-union');
     const callback = createResponse();
@@ -179,19 +193,32 @@ describe('Feishu OAuth login', () => {
     expect(failed).not.toBeNull();
   });
 
-  it('rejects a state that does not match the browser cookie', async () => {
-    const start = createResponse();
-    await controller.feishuStart(start as never);
-    const state = stateFrom(start);
+  it('rejects a valid state that does not match the browser cookie', async () => {
+    const first = createResponse();
+    await controller.feishuStart(first as never);
+    const stateA = stateFrom(first);
+    const second = createResponse();
+    await controller.feishuStart(second as never);
+    const stateB = stateFrom(second);
+    expect(stateA).not.toBe(stateB);
 
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
     const response = createResponse();
     await controller.feishuCallback(
       'code',
-      `${state}-other`,
-      request(`kb_oauth_state=${state}`),
+      stateB,
+      request(`kb_oauth_state=${stateA}`),
       response as never,
     );
+
     expect(response.location).toBe('/ui/login?error=oauth');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(setCookieHeader(response)).not.toContain('kb_session=');
+    const failed = await prisma.auditLog.findFirst({
+      where: { action: 'auth.login_failed', reason: 'OAUTH_STATE_INVALID', ip: '127.0.0.1' },
+    });
+    expect(failed).not.toBeNull();
   });
 
   it('rejects an employee outside the org and audits it', async () => {
@@ -208,9 +235,28 @@ describe('Feishu OAuth login', () => {
       response as never,
     );
     expect(response.location).toBe('/ui/login?error=oauth');
+    expect(setCookieHeader(response)).not.toContain('kb_session=');
     const failed = await prisma.auditLog.findFirst({
       where: { action: 'auth.login_failed', reason: 'UNKNOWN_OR_INACTIVE', ip: '127.0.0.1' },
     });
     expect(failed).not.toBeNull();
+  });
+
+  it('refuses OAuth login for a left employee', async () => {
+    await prisma.employee.update({ where: { id: EMPLOYEE }, data: { status: 'left' } });
+    const start = createResponse();
+    await controller.feishuStart(start as never);
+    const state = stateFrom(start);
+    stubFeishu('oauth-union');
+
+    const response = createResponse();
+    await controller.feishuCallback(
+      'code',
+      state,
+      request(`kb_oauth_state=${state}`),
+      response as never,
+    );
+    expect(response.location).toBe('/ui/login?error=oauth');
+    expect(setCookieHeader(response)).not.toContain('kb_session=');
   });
 });

@@ -4,7 +4,7 @@ import { AppConfigService } from '../../config/app-config.service';
 
 const OAUTH_TIMEOUT_MS = 10_000;
 
-export type FeishuOAuthErrorCode = 'TOKEN_EXCHANGE_FAILED' | 'USER_INFO_FAILED';
+export type FeishuOAuthErrorCode = 'NOT_CONFIGURED' | 'TOKEN_EXCHANGE_FAILED' | 'USER_INFO_FAILED';
 
 export class FeishuOAuthError extends Error {
   constructor(
@@ -36,7 +36,7 @@ export class FeishuOAuthService {
   authorizeUrl(state: string): string {
     const redirectUri = this.config.feishuOAuthRedirectUri;
     if (!redirectUri) {
-      throw new FeishuOAuthError('TOKEN_EXCHANGE_FAILED', 'Feishu OAuth is not configured');
+      throw new FeishuOAuthError('NOT_CONFIGURED', 'Feishu OAuth is not configured');
     }
     const url = new URL(this.config.feishuOAuthAuthorizeUrl);
     url.searchParams.set('client_id', this.config.feishuAppId);
@@ -49,7 +49,7 @@ export class FeishuOAuthService {
   async exchange(code: string): Promise<{ unionId: string }> {
     const redirectUri = this.config.feishuOAuthRedirectUri;
     if (!redirectUri) {
-      throw new FeishuOAuthError('TOKEN_EXCHANGE_FAILED', 'Feishu OAuth is not configured');
+      throw new FeishuOAuthError('NOT_CONFIGURED', 'Feishu OAuth is not configured');
     }
 
     const tokenResponse = await fetch(this.config.feishuOAuthTokenUrl, {

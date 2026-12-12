@@ -124,7 +124,18 @@ export class AuthController {
       await this.failOAuth(request, response, 'OAUTH_STATE_INVALID');
       return;
     }
-    if (!(await this.oauthState.consume(state))) {
+    let stateValid: boolean;
+    try {
+      stateValid = await this.oauthState.consume(state);
+    } catch (error) {
+      this.logger.warn({
+        event: 'feishu_oauth_state_failed',
+        error: error instanceof Error ? error.message : String(error),
+      });
+      await this.failOAuth(request, response, 'OAUTH_STATE_INVALID');
+      return;
+    }
+    if (!stateValid) {
       await this.failOAuth(request, response, 'OAUTH_STATE_INVALID');
       return;
     }

@@ -9,6 +9,10 @@ export class AppConfigService {
     if (this.nodeEnv === 'production' && this.authDevMode) {
       throw new Error('AUTH_DEV_MODE must be false when NODE_ENV=production');
     }
+    const oauthRedirect = this.feishuOAuthRedirectUri;
+    if (this.nodeEnv === 'production' && oauthRedirect && !oauthRedirect.startsWith('https://')) {
+      throw new Error('FEISHU_OAUTH_REDIRECT_URI must use https when NODE_ENV=production');
+    }
   }
 
   get nodeEnv(): Env['NODE_ENV'] {
