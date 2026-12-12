@@ -18,6 +18,8 @@ export interface RequestLogger {
   warn: LogMethod;
   error: LogMethod;
   fatal: LogMethod;
+  /** Flushes the async pino destination (sonic-boom) before process exit. */
+  flush?: () => Promise<void>;
 }
 
 export interface CreateLoggerOptions {
@@ -78,6 +80,10 @@ export function createPinoLogger(options: CreateLoggerOptions): RequestLogger {
     warn: (fields, message) => logger.warn(fields, message),
     error: (fields, message) => logger.error(fields, message),
     fatal: (fields, message) => logger.fatal(fields, message),
+    flush: () =>
+      new Promise<void>((resolve) => {
+        logger.flush(() => resolve());
+      }),
   };
 }
 
