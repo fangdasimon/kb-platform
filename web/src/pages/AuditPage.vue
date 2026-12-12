@@ -25,7 +25,16 @@ const columns = [
   { colKey: 'actorId', title: '操作者', ellipsis: true },
 ];
 
-const filters = reactive({ action: '', resourceType: '', result: '' });
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const filters = reactive({
+  actorId: '',
+  resourceId: '',
+  action: '',
+  resourceType: '',
+  result: '',
+  from: '',
+  to: '',
+});
 const rows = ref<AuditLogRow[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
@@ -33,6 +42,7 @@ const cursor = ref<string | undefined>(undefined);
 const nextCursor = ref<string | null>(null);
 const history = ref<Array<string | undefined>>([]);
 let disposed = false;
+let loadSeq = 0;
 
 function messageOf(failure: unknown): string {
   return failure instanceof ApiError
@@ -42,28 +52,58 @@ function messageOf(failure: unknown): string {
       : '查询失败';
 }
 
+function validateFilters(): string | null {
+  for (const [value, field] of [
+    [filters.actorId, '操作者 ID'],
+    [filters.resourceId, '资源 ID'],
+  ] as const) {
+    if (value.trim() && !UUID_PATTERN.test(value.trim())) {
+      return `${field} 必须是 UUID`;
+    }
+  }
+  for (const [value, field] of [
+    [filters.from, '开始时间'],
+    [filters.to, '结束时间'],
+  ] as const) {
+    if (value.trim() && Number.isNaN(Date.parse(value))) {
+      return `${field} 必须是 ISO 时间`;
+    }
+  }
+  return null;
+}
+
 async function load(): Promise<void> {
+  const invalid = validateFilters();
+  if (invalid) {
+    error.value = invalid;
+    return;
+  }
+  const seq = ++loadSeq;
   loading.value = true;
   error.value = null;
   try {
     const page: AuditLogPage = await listAuditLogs({
+      actorId: filters.actorId.trim() || undefined,
+      resourceId: filters.resourceId.trim() || undefined,
       action: filters.action || undefined,
       resourceType: filters.resourceType || undefined,
       result: filters.result ? (filters.result as 'allowed' | 'denied') : undefined,
+      from: filters.from ? new Date(filters.from).toISOString() : undefined,
+      to: filters.to ? new Date(filters.to).toISOString() : undefined,
       cursor: cursor.value,
       limit: 50,
     });
-    if (disposed) {
+    if (disposed || seq !== loadSeq) {
       return;
     }
     rows.value = page.items;
     nextCursor.value = page.nextCursor;
   } catch (failure) {
-    if (!disposed) {
+    if (!disposed && seq === loadSeq) {
       error.value = messageOf(failure);
     }
   } finally {
-    if (!disposed) {
+    if (!disposed && seq === loadSeq) {
       loading.value = false;
     }
   }
@@ -103,9 +143,18 @@ onBeforeUnmount(() => {
 <template>
   <section class="page">
     <h1>审计日志</h1>
-    <p>仅平台管理员可查看；支持按动作、资源类型、结果过滤与 keyset 分页。</p>
+    <p>仅平台管理员可查看；支持按人/资源/动作/结果/时间过滤与 keyset 分页。</p>
 
     <form class="audit-filters" @submit.prevent="reset">
+      <label for="audit-actor">操作者 ID（UUID）</label>
+      <input id="audit-actor" v-model="filters.actorId" class="dev-input" placeholder="员工 UUID" />
+      <label for="audit-resource-id">资源 ID（UUID）</label>
+      <input
+        id="audit-resource-id"
+        v-model="filters.resourceId"
+        class="dev-input"
+        placeholder="文档/KB UUID"
+      />
       <label for="audit-action">动作</label>
       <input
         id="audit-action"
@@ -119,6 +168,20 @@ onBeforeUnmount(() => {
         v-model="filters.resourceType"
         class="dev-input"
         placeholder="document / knowledge_base"
+      />
+      <label for="audit-from">开始时间（ISO）</label>
+      <input
+        id="audit-from"
+        v-model="filters.from"
+        class="dev-input"
+        placeholder="2026-12-01T00:00:00Z"
+      />
+      <label for="audit-to">结束时间（ISO）</label>
+      <input
+        id="audit-to"
+        v-model="filters.to"
+        class="dev-input"
+        placeholder="2026-12-31T23:59:59Z"
       />
       <TSelect v-model="filters.result" aria-label="结果筛选" :options="RESULT_OPTIONS" />
       <TButton theme="primary" type="submit" :loading="loading">查询</TButton>

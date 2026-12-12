@@ -60,6 +60,14 @@ describe('router auth guard', () => {
     expect(platformRouter.currentRoute.value.name).toBe('audit');
   });
 
+  it('allows a knowledge admin into permission preview', async () => {
+    setSessionForTest({ ...ADMIN, roles: { platformAdmin: false, knowledgeAdmin: true } });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/preview');
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe('preview');
+  });
+
   it('keeps public login and 404 routes accessible', async () => {
     setSessionForTest(null);
     const router = createAppRouter(createMemoryHistory());

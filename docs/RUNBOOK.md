@@ -343,7 +343,7 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 权限预览与审计页（T-056）：
 
 - `/ui/preview`：输入员工 union id + 文档 UUID，展示 allowed、拒绝原因、用户密级/组/部门；平台管理员或对应库知识管理员可用。
-- `/ui/audit`：仅平台管理员（路由 meta + 菜单）；按动作/资源类型/结果过滤，keyset 分页；拒绝记录展示 reason。
+- `/ui/audit`：仅平台管理员（路由 meta + 菜单）；按操作者 ID、资源 ID、动作、资源类型、结果、起止时间（ISO）过滤，keyset 分页；拒绝记录展示 reason。
 
 文档页与上传（T-055）：
 
