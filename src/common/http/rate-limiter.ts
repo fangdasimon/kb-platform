@@ -59,17 +59,35 @@ export class RateLimiter {
   }
 
   check(key: string): RateLimitDecision {
+    return this.checkMany([key]);
+  }
+
+  /**
+   * Checks several buckets for one request (e.g. session + peer IP) and
+   * consumes exactly one global token when all of them allow it. Rejected
+   * requests consume nothing.
+   */
+  checkMany(keys: string[]): RateLimitDecision {
+    const unique = [...new Set(keys)];
+    if (unique.length === 0) {
+      return { allowed: true, scope: 'identity', retryAfterMs: 0 };
+    }
+
     const now = this.now();
-    const bucket = this.bucketFor(key);
-    refill(bucket, now, this.perMs, this.burst);
+    const buckets = unique.map((key) => this.bucketFor(key));
+    for (const bucket of buckets) {
+      refill(bucket, now, this.perMs, this.burst);
+    }
     refill(this.globalBucket, now, this.globalPerMs, this.globalCapacity);
 
-    if (bucket.tokens < 1) {
-      return {
-        allowed: false,
-        scope: 'identity',
-        retryAfterMs: retryAfter(bucket.tokens, this.perMs),
-      };
+    for (const bucket of buckets) {
+      if (bucket.tokens < 1) {
+        return {
+          allowed: false,
+          scope: 'identity',
+          retryAfterMs: retryAfter(bucket.tokens, this.perMs),
+        };
+      }
     }
     if (this.globalBucket.tokens < 1) {
       return {
@@ -79,7 +97,9 @@ export class RateLimiter {
       };
     }
 
-    bucket.tokens -= 1;
+    for (const bucket of buckets) {
+      bucket.tokens -= 1;
+    }
     this.globalBucket.tokens -= 1;
     return { allowed: true, scope: 'identity', retryAfterMs: 0 };
   }

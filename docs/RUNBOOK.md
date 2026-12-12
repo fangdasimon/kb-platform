@@ -329,8 +329,8 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 - CSRF：会话写请求（POST/PUT/PATCH/DELETE）必须带 `x-csrf-token`（`/auth/me` 返回）；缺失/不匹配 403 `CSRF_INVALID`。dev header 通道没有会话，不适用 CSRF。
 - **生产只接受会话 Cookie**；`x-union-id` 仅在 dev 模式生效。生产启动时若 `AUTH_DEV_MODE=true` 直接失败；compose 默认注入 `AUTH_DEV_MODE=false`。
 - 本地 compose 是 `NODE_ENV=production` 且 HTTP，`Secure` Cookie 不会被浏览器保存；本地管理端开发用 `pnpm dev` + `pnpm web:dev`，或临时 `SESSION_COOKIE_SECURE=false`。正式环境由 T-058 的 HTTPS 入口承载。
-- 限流：有会话时按 session id 哈希，否则按 dev header/IP；生产不接受 header 身份。
-- 审计：`auth.login` / `auth.logout` / `auth.csrf`；不再每个请求重复写登录成功。
+- 限流：有会话时同时检查 session id 哈希与对端 IP 双桶（防止换随机 Cookie 绕过）；dev header 按身份；生产无会话按 IP。反向代理后需在 T-058 配置可信客户端 IP（当前读 socket IP）。
+- 审计：`auth.login`（成功）/ `auth.login_failed`（拒绝）/ `auth.logout` / `auth.csrf`；不再每个请求重复写登录成功。
 
 ---
 

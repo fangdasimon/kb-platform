@@ -34,8 +34,8 @@ function createLimiter(): RateLimiter {
 
 describe('rate limit middleware', () => {
   it('skips health and metrics probes', () => {
-    const check = vi.fn();
-    const limiter = { check } as unknown as RateLimiter;
+    const checkMany = vi.fn().mockReturnValue({ allowed: true, scope: 'identity' });
+    const limiter = { checkMany } as unknown as RateLimiter;
     const middleware = createRateLimitMiddleware({
       limiter,
       metrics: new MetricsService('kb-test'),
@@ -47,12 +47,12 @@ describe('rate limit middleware', () => {
       middleware({ method: 'GET', originalUrl: path, headers: {} }, createResponse(), next);
       expect(next).toHaveBeenCalledTimes(1);
     }
-    expect(check).not.toHaveBeenCalled();
+    expect(checkMany).not.toHaveBeenCalled();
   });
 
   it('skips the SPA shell but still limits API paths', () => {
-    const check = vi.fn().mockReturnValue({ allowed: true, scope: 'identity' });
-    const limiter = { check } as unknown as RateLimiter;
+    const checkMany = vi.fn().mockReturnValue({ allowed: true, scope: 'identity' });
+    const limiter = { checkMany } as unknown as RateLimiter;
     const middleware = createRateLimitMiddleware({
       limiter,
       metrics: new MetricsService('kb-test'),
@@ -71,7 +71,7 @@ describe('rate limit middleware', () => {
       middleware({ method, originalUrl: path, headers: {} }, createResponse(), next);
       expect(next).toHaveBeenCalledTimes(1);
     }
-    expect(check).not.toHaveBeenCalled();
+    expect(checkMany).not.toHaveBeenCalled();
 
     middleware(
       { method: 'GET', originalUrl: '/admin/kbs', headers: {} },
@@ -79,7 +79,7 @@ describe('rate limit middleware', () => {
       vi.fn(),
     );
     middleware({ method: 'POST', originalUrl: '/ui/', headers: {} }, createResponse(), vi.fn());
-    expect(check).toHaveBeenCalledTimes(2);
+    expect(checkMany).toHaveBeenCalledTimes(2);
   });
 
   it('returns a 429 envelope with Retry-After and counts the rejection', async () => {
@@ -121,8 +121,8 @@ describe('rate limit middleware', () => {
   it('keys by a hash of the union id and falls back to the peer address', () => {
     const checks: string[] = [];
     const limiter = {
-      check: (key: string) => {
-        checks.push(key);
+      checkMany: (keys: string[]) => {
+        checks.push(...keys);
         return { allowed: true, scope: 'identity' as const, retryAfterMs: 0 };
       },
     } as unknown as RateLimiter;
@@ -156,8 +156,8 @@ describe('rate limit middleware', () => {
   it('prefers the session hash and ignores a dev header in production', () => {
     const checks: string[] = [];
     const limiter = {
-      check: (key: string) => {
-        checks.push(key);
+      checkMany: (keys: string[]) => {
+        checks.push(...keys);
         return { allowed: true, scope: 'identity' as const, retryAfterMs: 0 };
       },
     } as unknown as RateLimiter;
@@ -197,8 +197,8 @@ describe('rate limit middleware', () => {
   it('does not let random session cookies bypass the peer bucket', () => {
     const keys: string[] = [];
     const limiter = {
-      check: vi.fn((key: string) => {
-        keys.push(key);
+      checkMany: vi.fn((requestKeys: string[]) => {
+        keys.push(...requestKeys);
         return { allowed: true, scope: 'identity' as const, retryAfterMs: 0 };
       }),
     } as unknown as RateLimiter;
@@ -226,8 +226,8 @@ describe('rate limit middleware', () => {
   });
 
   it('does nothing when disabled', () => {
-    const check = vi.fn();
-    const limiter = { check } as unknown as RateLimiter;
+    const checkMany = vi.fn();
+    const limiter = { checkMany } as unknown as RateLimiter;
     const next = vi.fn();
     createRateLimitMiddleware({
       limiter,
@@ -236,6 +236,6 @@ describe('rate limit middleware', () => {
     })({ method: 'GET', originalUrl: '/qa/stream', headers: {} }, createResponse(), next);
 
     expect(next).toHaveBeenCalledTimes(1);
-    expect(check).not.toHaveBeenCalled();
+    expect(checkMany).not.toHaveBeenCalled();
   });
 });

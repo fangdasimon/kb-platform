@@ -61,37 +61,34 @@ export function createRateLimitMiddleware(
       return;
     }
 
-    // Always include the peer IP bucket. Without it a caller could rotate
-    // random session cookies (or dev headers) to get a fresh identity bucket
-    // and starve everyone through the shared global bucket.
-    for (const key of identityKeys(request, options)) {
-      const decision = options.limiter.check(key);
-      if (decision.allowed) {
-        continue;
-      }
-
-      options.metrics.recordRateLimited(decision.scope);
-      // Rejections happen before routing; give the HTTP metrics middleware a
-      // bounded label instead of falling back to "unmatched".
-      request.metricsRoute = 'rate_limited';
-      response.statusCode = 429;
-      response.setHeader(
-        'retry-after',
-        String(Math.max(1, Math.ceil(decision.retryAfterMs / 1_000))),
-      );
-      response.setHeader('content-type', 'application/json; charset=utf-8');
-      response.end(
-        JSON.stringify({
-          error: {
-            code: 'RATE_LIMITED',
-            message: 'too many requests',
-            requestId: currentRequestId() ?? null,
-          },
-        }),
-      );
+    // Session requests carry both the session and peer-IP bucket so rotating
+    // a random cookie cannot mint unlimited identities. checkMany consumes a
+    // single global token for the whole request.
+    const decision = options.limiter.checkMany(identityKeys(request, options));
+    if (decision.allowed) {
+      next();
       return;
     }
-    next();
+
+    options.metrics.recordRateLimited(decision.scope);
+    // Rejections happen before routing; give the HTTP metrics middleware a
+    // bounded label instead of falling back to "unmatched".
+    request.metricsRoute = 'rate_limited';
+    response.statusCode = 429;
+    response.setHeader(
+      'retry-after',
+      String(Math.max(1, Math.ceil(decision.retryAfterMs / 1_000))),
+    );
+    response.setHeader('content-type', 'application/json; charset=utf-8');
+    response.end(
+      JSON.stringify({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'too many requests',
+          requestId: currentRequestId() ?? null,
+        },
+      }),
+    );
   };
 }
 

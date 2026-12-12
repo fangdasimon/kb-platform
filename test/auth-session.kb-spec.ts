@@ -280,7 +280,12 @@ describe('admin auth session', () => {
     ).rejects.toMatchObject({ status: 403 });
 
     const audit = await prisma.auditLog.findFirst({
-      where: { action: 'auth.login_failed', result: 'denied', reason: 'UNKNOWN_OR_INACTIVE' },
+      where: {
+        action: 'auth.login_failed',
+        result: 'denied',
+        reason: 'UNKNOWN_OR_INACTIVE',
+        ip: '127.0.0.1',
+      },
     });
     expect(audit).not.toBeNull();
     expect(config.authDevMode).toBe(true);
