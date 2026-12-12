@@ -45,6 +45,7 @@ export class MetricsService {
   private readonly modelQueueWait: Histogram<'endpoint'>;
   private readonly modelInFlight: Gauge<'endpoint'>;
   private readonly retentionDeleted: Counter<'table'>;
+  private readonly aclChanges: Counter<'result'>;
 
   constructor(service: string) {
     this.registry.setDefaultLabels({ service });
@@ -150,6 +151,12 @@ export class MetricsService {
       labelNames: ['table'] as const,
       registers: [this.registry],
     });
+    this.aclChanges = new Counter({
+      name: 'kb_acl_changes_total',
+      help: 'Document-level ACL updates by result',
+      labelNames: ['result'] as const,
+      registers: [this.registry],
+    });
   }
 
   get contentType(): string {
@@ -207,6 +214,10 @@ export class MetricsService {
 
   recordIngest(status: 'completed' | 'failed'): void {
     this.ingestDocuments.inc({ status });
+  }
+
+  recordAclChange(result: 'updated' | 'denied'): void {
+    this.aclChanges.inc({ result });
   }
 
   recordRateLimited(scope: string): void {
