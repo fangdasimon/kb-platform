@@ -208,7 +208,7 @@ pnpm acl:pilot:audit -- --kb <kb-uuid> [--query 制度] [--union-id <union> ...]
 
 - 只读：逐员工逐文档跑 `canReadDocument` + 父块 `findDocumentChunks`，再跑向量/BM25/混合检索；任何返回文档越权记为 leak，`leaks` 或 `errors` 非 0 时退出码 1。
 - `--details` 需配合 `--union-id`，把员工可见文档（只含 employeeId/标题，不输出 union_id/姓名）打印到 stdout 并写入 `--out`；`--skip-vector` 跳过模型调用，适合每日快检。
-- `--limit` 是员工上限（默认 500）；active 员工超过上限时报告 `truncated=true` 并以退出码 1 结束，必须先调大或分批审计，不能把截断结果当 0 泄漏。
+- `--limit` 是员工上限（默认 500）；active 员工超过上限时报告 `truncated=true` 并以退出码 1 结束，必须先调大或按 `--union-id` 分批审计（`--limit` 只设上限，不提供分页/offset），不能把截断结果当 0 泄漏。
 - 检索返回不在该 KB 内的文档按 `unknown_result_document` 记 error 并退出 1（fail-closed），不会静默跳过鉴权。
 - 试点配置与 7 天观察记录：`docs/pilots/p5-mixed-acl-pilot.md`；日检 JSON 存 `docs/pilots/runs/`。
 

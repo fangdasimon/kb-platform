@@ -164,7 +164,12 @@ async function main() {
         if (!document) {
           // A result outside this KB is either a stale index or a cross-KB
           // leak; fail closed instead of skipping the authorization check.
-          errors.push({ type: 'unknown_result_document', mode, documentId: row.documentId });
+          errors.push({
+            type: 'unknown_result_document',
+            mode,
+            employeeId: access.employeeId,
+            documentId: row.documentId,
+          });
           continue;
         }
         if (!acl.canReadDocument(access, document).allowed) {
