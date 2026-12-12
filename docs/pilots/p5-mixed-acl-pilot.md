@@ -58,7 +58,7 @@ pnpm acl:pilot:audit -- --kb 00000000-0000-4000-8000-0000000000b1 \
 
 定向可见性（`--union-id ... --details --skip-vector`）：
 
-| 员工 employeeId（脱敏） | 部门 | 可见文档 |
+| 员工 employeeId（不记录 union_id/姓名） | 部门 | 可见文档 |
 |---|---|---|
 | `40e32aef-…` | 研发部 | `policy-01.md` |
 | `63b40c67-…` | 人力资源部 | `policy-02.md` |

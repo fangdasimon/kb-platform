@@ -143,7 +143,7 @@ describe('DocumentIngestProcessor', () => {
       expect.stringMatching(/page limit/),
     );
     expect(indexDocument).not.toHaveBeenCalled();
-    expect(reindexDocument).not.toHaveBeenCalled();
+    expect(reindexDocument).toHaveBeenCalledWith('doc-1', 'ingest_failed');
   });
 
   it('marks parsing failures for retry and rethrows', async () => {

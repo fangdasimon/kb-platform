@@ -99,7 +99,9 @@ export class DocumentAclService {
     if (this.adminAccess.canManageKnowledgeBase(actor, document.ownerDeptPath)) {
       return;
     }
-    this.metrics.recordAclChange('denied');
+    if (action === 'document.acl.update') {
+      this.metrics.recordAclChange('denied');
+    }
     await this.audit.record({
       actorId: actor.employeeId,
       action,
