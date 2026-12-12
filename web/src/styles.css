@@ -54,6 +54,8 @@ body {
 .app-brand {
   font-weight: 600;
   font-size: 1rem;
+  color: inherit;
+  text-decoration: none;
 }
 
 .app-nav {
@@ -74,6 +76,31 @@ body {
   border-bottom-color: #0052d9;
 }
 
+.app-signout {
+  border: 0;
+  background: transparent;
+  color: #4b5160;
+  font: inherit;
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+
+.app-signout:hover,
+.app-signout:focus-visible {
+  color: #0052d9;
+}
+
+.app-account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-user {
+  color: #4b5160;
+  font-size: 0.875rem;
+}
+
 .app-content {
   flex: 1;
   width: 100%;
@@ -90,6 +117,86 @@ body {
 .page p {
   color: #4b5160;
   max-width: 60ch;
+}
+
+.home-alert {
+  margin-top: 1rem;
+}
+
+.login-page {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.login-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+}
+
+.login-intro {
+  color: #4b5160;
+  margin-top: 0;
+}
+
+.login-actions {
+  margin: 1rem 0;
+}
+
+.dev-login {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e7e9ec;
+}
+
+.dev-login label {
+  font-size: 0.875rem;
+  color: #4b5160;
+}
+
+.dev-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #c5c8ce;
+  border-radius: 3px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+.dev-input:focus-visible {
+  outline: 2px solid #0052d9;
+  outline-offset: 1px;
+  border-color: #0052d9;
+}
+
+.dev-submit {
+  padding: 0.5rem 1rem;
+  border: 1px solid #0052d9;
+  border-radius: 3px;
+  background: #0052d9;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dev-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dev-submit:focus-visible {
+  outline: 2px solid #0052d9;
+  outline-offset: 2px;
 }
 
 @media (max-width: 767px) {
