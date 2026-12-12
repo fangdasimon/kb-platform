@@ -174,7 +174,7 @@
 
 | ID    | 任务                                                                 | 依赖         | 自测点                                             | 交付物            | 估时 | 状态 |
 | ----- | -------------------------------------------------------------------- | ------------ | -------------------------------------------------- | ----------------- | ---- | ---- |
-| T-049 | 前端脚手架 + 同源静态托管（Vue3/Vite/TDesign，Docker/CI 构建）        | P5           | `web:build`/`web:test` 通过；`/` 与深链返回 SPA   | `web/` + 构建接线 | 1.5d | 待复审 |
+| T-049 | 前端脚手架 + 同源静态托管（Vue3/Vite/TDesign，Docker/CI 构建）        | P5           | `web:build`/`web:test` 通过；`/` 与深链返回 SPA   | `web/` + 构建接线 | 1.5d | 完成 |
 | T-050 | 会话与开发登录（Redis session、cookie、CSRF、`/auth/me`、guard cookie） | T-049        | 生产/非 dev 伪造 `x-union-id` 401；Cookie 属性；登录轮换 session；`auth.login` 只写一条；`auth.logout` 失效+审计；CSRF 403；限流按会话；未知/离职 401 | 认证基础          | 1.5d | 待办 |
 | T-051 | 飞书 OAuth（authorize→v3 token→user_info union_id）+ 生产 guard      | T-050        | mock 全流程；state 过期/重放/不匹配拒绝；生产禁 dev | OAuth 登录        | 1.5d | 待办 |
 | T-052 | 管理参考数据 API（部门树、ACL 组、`kbs?scope=managed`、KB 文档列表）  | T-049        | 分页/过滤；知识管理员可见子部门 KB；正反向越权；`openapi:generate` 幂等且 CI drift check 通过（保留 `/health`） | API + 生成 OpenAPI | 1.5d | 待办 |
