@@ -123,6 +123,47 @@ body {
   margin-top: 1rem;
 }
 
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.page-header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.page-header p {
+  margin-top: 0;
+}
+
+.page-error {
+  padding: 1rem;
+  border: 1px solid #e34d59;
+  border-radius: 3px;
+  background: #fff1f0;
+  color: #8b1a1a;
+}
+
+.empty-state {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #4b5160;
+}
+
+.form-error {
+  margin: 0.75rem 0 0;
+  color: #e34d59;
+}
+
+@media (max-width: 767px) {
+  .page-header {
+    flex-direction: column;
+  }
+}
+
 .login-page {
   min-height: 60vh;
   display: flex;
