@@ -1,0 +1,22 @@
+{
+  "kbId": "00000000-0000-4000-8000-0000000000b1",
+  "query": "制度",
+  "modes": [
+    "vector",
+    "keyword",
+    "hybrid"
+  ],
+  "documents": 104,
+  "employees": 46,
+  "checks": {
+    "decision": 4784,
+    "vector": 320,
+    "keyword": 264,
+    "hybrid": 320,
+    "parent": 4784
+  },
+  "leaks": [],
+  "warnings": [],
+  "errors": [],
+  "durationMs": 43526
+}

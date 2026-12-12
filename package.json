@@ -41,6 +41,7 @@
     "kb:upload": "node scripts/kb-upload.cjs",
     "org:sync": "pnpm build && node scripts/org-sync.cjs",
     "acl:reindex": "pnpm build && node scripts/acl-reindex.cjs",
+    "acl:pilot:audit": "pnpm build && node scripts/acl-pilot-audit.cjs",
     "backup:db": "node scripts/backup-db.cjs",
     "restore:db": "node scripts/restore-db.cjs",
     "retention:cleanup": "pnpm build && node scripts/retention-cleanup.cjs",
@@ -59,7 +60,7 @@
     "postinstall": "prisma generate --config prisma7.config.ts",
     "verify": "pnpm prisma:generate && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm test:alert-relay && pnpm test:acl-cli",
     "test:alert-relay": "node --test scripts/alert-relay.test.cjs",
-    "test:acl-cli": "node --test scripts/acl-reindex.test.cjs"
+    "test:acl-cli": "node --test scripts/acl-reindex.test.cjs scripts/acl-pilot-audit.test.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",

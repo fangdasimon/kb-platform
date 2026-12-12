@@ -199,6 +199,17 @@ pnpm acl:reindex -- --kb <kb-uuid>          # 整个库
 - 文档 `classification` 不通过该接口修改；需要调整密级时按新需求走 SPEC 变更。
 - 权限矩阵回归：`pnpm test:kb` 运行 `test/acl-matrix.kb-spec.ts`（4 角色 × 4 文档 × 3 密级 = 48 格，逐格校验判定函数 + 向量/BM25/父块路径）；改动权限逻辑必须保持 0 失败。
 
+### 2.2.6 混合权限库试点审计（T-048）
+
+```bash
+pnpm acl:pilot:audit -- --kb <kb-uuid> [--query 制度] [--union-id <union> ...] \
+  [--details] [--skip-vector] [--no-deep] [--limit 500] [--out <file>]
+```
+
+- 只读：逐员工逐文档跑 `canReadDocument` + 父块 `findDocumentChunks`，再跑向量/BM25/混合检索；任何返回文档越权记为 leak，`leaks` 或 `errors` 非 0 时退出码 1。
+- `--details` 需配合 `--union-id`，输出这些员工可见的文档（只含 employeeId/标题，不输出 union_id/姓名）；`--skip-vector` 跳过模型调用，适合每日快检。
+- 试点配置与 7 天观察记录：`docs/pilots/p5-mixed-acl-pilot.md`；日检 JSON 存 `docs/pilots/runs/`。
+
 ### 2.3 组织同步（T-034）
 
 - 数据源：`src/modules/org/mock/fixtures/org-fixture.json`（14 个部门 / 3 层、40 人、1 离职、2 项目组 + HRBP）。用 `HR_MOCK_FIXTURE_PATH` 指向自定义 JSON 可在不改镜像的情况下演练调岗/离职。
