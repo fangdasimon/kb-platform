@@ -192,3 +192,76 @@ export async function uploadDocument(input: UploadDocumentInput): Promise<{
   }
   return { documentId: body.documentId, taskId: body.taskId };
 }
+
+export interface PreviewReason {
+  code: string;
+  message: string;
+}
+
+export interface PermissionPreview {
+  actor: {
+    found: boolean;
+    unionId: string;
+    employeeId?: string;
+    name?: string;
+    status?: 'active' | 'left';
+  };
+  document: {
+    id: string;
+    kbId: string;
+    title: string;
+    classification: number;
+    aclGroupIds: string[];
+  };
+  allowed: boolean;
+  reasons: PreviewReason[];
+  clearance: number;
+  groups: Array<{ id: string; type: string; name: string; classification: number }>;
+  departments: Array<{ id: string; path: string; name: string }>;
+}
+
+export interface AuditLogRow {
+  id: string;
+  actorId: string | null;
+  action: string;
+  resourceType: string;
+  resourceId: string | null;
+  result: 'allowed' | 'denied';
+  reason: string | null;
+  ip: string | null;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditLogRow[];
+  nextCursor: string | null;
+}
+
+export interface AuditLogFilters {
+  actorId?: string;
+  action?: string;
+  resourceType?: string;
+  resourceId?: string;
+  result?: 'allowed' | 'denied';
+  cursor?: string;
+  limit?: number;
+}
+
+export function getPermissionPreview(
+  unionId: string,
+  documentId: string,
+): Promise<PermissionPreview> {
+  const query = new URLSearchParams({ unionId, documentId });
+  return apiFetch<PermissionPreview>(`/admin/permissions/preview?${query.toString()}`);
+}
+
+export function listAuditLogs(filters: AuditLogFilters = {}): Promise<AuditLogPage> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') {
+      query.set(key, String(value));
+    }
+  }
+  query.set('limit', String(filters.limit ?? 50));
+  return apiFetch<AuditLogPage>(`/admin/audit-logs?${query.toString()}`);
+}

@@ -26,6 +26,8 @@ async function signOut(): Promise<void> {
         <RouterLink to="/">概览</RouterLink>
         <RouterLink to="/kbs">知识库</RouterLink>
         <RouterLink to="/documents">文档</RouterLink>
+        <RouterLink to="/preview">权限预览</RouterLink>
+        <RouterLink v-if="user?.roles.platformAdmin" to="/audit">审计</RouterLink>
       </nav>
       <div v-if="user" class="app-account">
         <span class="app-user">{{ user.name }}</span>

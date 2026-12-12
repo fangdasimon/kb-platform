@@ -139,6 +139,48 @@ body {
   margin-top: 0;
 }
 
+.preview-form,
+.audit-filters {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin-bottom: 1rem;
+}
+
+.preview-form label,
+.audit-filters label {
+  font-size: 0.875rem;
+  color: #4b5160;
+}
+
+.preview-result {
+  margin-top: 1rem;
+}
+
+.preview-grid {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0 0;
+}
+
+.preview-grid dt {
+  color: #4b5160;
+}
+
+.preview-grid dd {
+  margin: 0;
+}
+
+.reason-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.group-tag {
+  margin: 0 0.25rem 0.25rem 0;
+}
+
 .toolbar {
   display: flex;
   gap: 0.75rem;

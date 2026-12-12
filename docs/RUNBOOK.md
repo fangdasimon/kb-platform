@@ -340,6 +340,11 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 - 右上角「退出登录」调用 `POST /auth/logout`（带 `x-csrf-token`），成功后回登录页。
 - 页面内的写请求使用 `/auth/me` 下发的 CSRF token（`x-csrf-token`），Cookie 由浏览器自动携带。
 
+权限预览与审计页（T-056）：
+
+- `/ui/preview`：输入员工 union id + 文档 UUID，展示 allowed、拒绝原因、用户密级/组/部门；平台管理员或对应库知识管理员可用。
+- `/ui/audit`：仅平台管理员（路由 meta + 菜单）；按动作/资源类型/结果过滤，keyset 分页；拒绝记录展示 reason。
+
 文档页与上传（T-055）：
 
 - `/ui/documents`：选择知识库后按状态/密级过滤，keyset 分页；有排队/解析/分块/向量化文档时每 3 秒刷新当前页。
