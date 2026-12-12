@@ -27,6 +27,13 @@ export function createAppRouter(
         name: 'documents',
         component: () => import('./pages/DocumentsView.vue'),
       },
+      { path: '/preview', name: 'preview', component: () => import('./pages/PreviewPage.vue') },
+      {
+        path: '/audit',
+        name: 'audit',
+        component: () => import('./pages/AuditPage.vue'),
+        meta: { platformAdmin: true },
+      },
       {
         path: '/:pathMatch(.*)*',
         name: 'not-found',
