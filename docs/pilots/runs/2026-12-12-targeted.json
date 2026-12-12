@@ -1,4 +1,5 @@
 {
+  "generatedAt": "2026-12-12T07:02:57.872Z",
   "kbId": "00000000-0000-4000-8000-0000000000b1",
   "query": "制度",
   "modes": [
@@ -6,6 +7,8 @@
   ],
   "documents": 104,
   "employees": 3,
+  "employeesTotal": 3,
+  "truncated": false,
   "checks": {
     "decision": 312,
     "vector": 0,
@@ -40,5 +43,5 @@
       ]
     }
   ],
-  "durationMs": 492
+  "durationMs": 426
 }

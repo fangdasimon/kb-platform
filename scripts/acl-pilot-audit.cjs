@@ -111,6 +111,7 @@ async function main() {
     );
 
     let employees;
+    let employeesTotal;
     if (options.unionIds.length > 0) {
       employees = await prisma.employee.findMany({
         where: { unionId: { in: options.unionIds } },
@@ -120,7 +121,9 @@ async function main() {
       if (employees.length !== new Set(options.unionIds).size) {
         throw new Error('one or more --union-id values were not found');
       }
+      employeesTotal = employees.length;
     } else {
+      employeesTotal = await prisma.employee.count({ where: { status: 'active' } });
       employees = await prisma.employee.findMany({
         where: { status: 'active' },
         select: { id: true, unionId: true, status: true },
@@ -128,6 +131,7 @@ async function main() {
         take: options.limit,
       });
     }
+    const truncated = employees.length < employeesTotal;
 
     const modes = options.skipVector ? ['keyword'] : ['vector', 'keyword', 'hybrid'];
     const checks = { decision: 0, vector: 0, keyword: 0, hybrid: 0, parent: 0 };
@@ -137,11 +141,41 @@ async function main() {
     const details = [];
     const leakKeys = new Set();
 
+    if (truncated) {
+      errors.push({
+        type: 'employee_limit_reached',
+        employeesTotal,
+        audited: employees.length,
+      });
+    }
+
     const recordLeak = (leak) => {
       const key = `${leak.employeeId}|${leak.documentId}|${leak.mode}`;
       if (!leakKeys.has(key)) {
         leakKeys.add(key);
         leaks.push(leak);
+      }
+    };
+
+    const auditRows = (mode, rows, access) => {
+      checks[mode] += rows.length;
+      for (const row of rows) {
+        const document = documentById.get(row.documentId);
+        if (!document) {
+          // A result outside this KB is either a stale index or a cross-KB
+          // leak; fail closed instead of skipping the authorization check.
+          errors.push({ type: 'unknown_result_document', mode, documentId: row.documentId });
+          continue;
+        }
+        if (!acl.canReadDocument(access, document).allowed) {
+          recordLeak({
+            type: 'leak',
+            mode,
+            employeeId: access.employeeId,
+            documentId: document.id,
+            title: document.title,
+          });
+        }
       }
     };
 
@@ -191,56 +225,16 @@ async function main() {
 
       try {
         const keyword = await retrieval.searchKeyword(options.query, options.kbId, 50, scope, 0);
-        checks.keyword += keyword.length;
-        for (const row of keyword) {
-          const document = documentById.get(row.documentId);
-          if (!document) {
-            warnings.push({ type: 'unknown_result_document', documentId: row.documentId });
-            continue;
-          }
-          if (!acl.canReadDocument(access, document).allowed) {
-            recordLeak({
-              type: 'leak',
-              mode: 'keyword',
-              employeeId: employee.id,
-              documentId: document.id,
-              title: document.title,
-            });
-          }
-        }
+        auditRows('keyword', keyword, access);
 
         if (!options.skipVector) {
           const vector = await retrieval.search(options.query, options.kbId, 50, scope);
-          checks.vector += vector.length;
-          for (const row of vector) {
-            const document = documentById.get(row.documentId);
-            if (document && !acl.canReadDocument(access, document).allowed) {
-              recordLeak({
-                type: 'leak',
-                mode: 'vector',
-                employeeId: employee.id,
-                documentId: document.id,
-                title: document.title,
-              });
-            }
-          }
+          auditRows('vector', vector, access);
 
           const hybrid = await retrieval.hybridSearch(options.query, options.kbId, 50, scope, {
             keywordMinScore: 0,
           });
-          checks.hybrid += hybrid.length;
-          for (const row of hybrid) {
-            const document = documentById.get(row.documentId);
-            if (document && !acl.canReadDocument(access, document).allowed) {
-              recordLeak({
-                type: 'leak',
-                mode: 'hybrid',
-                employeeId: employee.id,
-                documentId: document.id,
-                title: document.title,
-              });
-            }
-          }
+          auditRows('hybrid', hybrid, access);
         }
       } catch (error) {
         errors.push({
@@ -256,11 +250,14 @@ async function main() {
     }
 
     const report = {
+      generatedAt: new Date().toISOString(),
       kbId: options.kbId,
       query: options.query,
       modes,
       documents: documents.length,
       employees: employees.length,
+      employeesTotal,
+      truncated,
       checks,
       leaks,
       warnings,
@@ -275,16 +272,20 @@ async function main() {
     console.log(
       JSON.stringify(
         {
+          generatedAt: report.generatedAt,
           kbId: report.kbId,
           query: report.query,
           modes: report.modes,
           documents: report.documents,
           employees: report.employees,
+          employeesTotal: report.employeesTotal,
+          truncated: report.truncated,
           checks: report.checks,
           leaks: report.leaks.length,
           warnings: report.warnings.length,
           errors: report.errors.length,
           durationMs: report.durationMs,
+          ...(options.details ? { details: report.details } : {}),
           ...(options.out ? { out: options.out } : {}),
         },
         null,

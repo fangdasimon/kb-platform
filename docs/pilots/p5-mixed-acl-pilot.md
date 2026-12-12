@@ -48,23 +48,23 @@ pnpm acl:pilot:audit -- --kb 00000000-0000-4000-8000-0000000000b1 \
 
 | 项 | 结果 |
 |---|---|
-| 员工 | 46 名 active 员工（MockHr 组织） |
+| 员工 | 46 名 active 员工（39 `hr-mock` + 1 `demo` + 6 `eval`；本地库现状） |
 | 文档 | 104 篇 |
 | 判定 + 父块检查 | 4,784 + 4,784（逐员工逐文档） |
 | 检索结果检查 | vector 320 / keyword 264 / hybrid 320 |
 | **泄漏** | **0** |
 | 告警/错误 | 0 / 0 |
-| 耗时 | 43.5s（含 46 次 query embedding） |
+| 耗时 | 约 42s（复跑 41.7s；含 92 次 query embedding：vector 与 hybrid 各一次/员工，无缓存） |
 
 定向可见性（`--union-id ... --details --skip-vector`）：
 
-| 员工（脱敏） | 部门 | 可见文档 |
+| 员工 employeeId（脱敏） | 部门 | 可见文档 |
 |---|---|---|
-| 陈一（`40e32aef-…`） | 研发部 | `policy-01.md` |
-| 张三（`63b40c67-…`） | 人力资源部 | `policy-02.md` |
-| 张一（`fd212802-…`） | 采购部 | 无 |
+| `40e32aef-…` | 研发部 | `policy-01.md` |
+| `63b40c67-…` | 人力资源部 | `policy-02.md` |
+| `fd212802-…` | 采购部 | 无 |
 
-完整报告：`docs/pilots/runs/2026-12-12-day0.json`、`docs/pilots/runs/2026-12-12-targeted.json`。
+完整报告：`docs/pilots/runs/2026-12-12-day0.json`、`docs/pilots/runs/2026-12-12-targeted.json`（均含 `generatedAt`、`employeesTotal`、`truncated`）。
 
 ## 3. 7 天观察协议
 
