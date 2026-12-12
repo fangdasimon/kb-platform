@@ -175,11 +175,19 @@ describe('service lifecycle', () => {
     for (const asset of assets) {
       const response = await fetch(`http://127.0.0.1:${port}${asset}`);
       expect(response.status, asset).toBe(200);
+      expect(response.headers.get('content-type'), asset).not.toContain('text/html');
     }
 
     const deepLink = await fetch(`http://127.0.0.1:${port}/ui/kbs`);
     expect(deepLink.status).toBe(200);
     expect(await deepLink.text()).toContain('id="app"');
+
+    const head = await fetch(`http://127.0.0.1:${port}/ui/kbs`, { method: 'HEAD' });
+    expect(head.status).toBe(200);
+
+    const dottedRoute = await fetch(`http://127.0.0.1:${port}/ui/foo.bar`);
+    expect(dottedRoute.status).toBe(200);
+    expect(await dottedRoute.text()).toContain('id="app"');
 
     // The SPA fallback must not shadow API routes.
     const health = await fetch(`http://127.0.0.1:${port}/health`);
