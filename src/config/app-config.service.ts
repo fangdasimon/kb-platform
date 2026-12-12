@@ -101,6 +101,30 @@ export class AppConfigService {
     );
   }
 
+  get feishuOAuthRedirectUri(): string | undefined {
+    return this.config.get('FEISHU_OAUTH_REDIRECT_URI', { infer: true });
+  }
+
+  get feishuOAuthEnabled(): boolean {
+    return Boolean(this.feishuOAuthRedirectUri);
+  }
+
+  get feishuOAuthAuthorizeUrl(): Env['FEISHU_OAUTH_AUTHORIZE_URL'] {
+    return this.config.get('FEISHU_OAUTH_AUTHORIZE_URL', { infer: true });
+  }
+
+  get feishuOAuthTokenUrl(): Env['FEISHU_OAUTH_TOKEN_URL'] {
+    return this.config.get('FEISHU_OAUTH_TOKEN_URL', { infer: true });
+  }
+
+  get feishuOAuthUserInfoUrl(): Env['FEISHU_OAUTH_USERINFO_URL'] {
+    return this.config.get('FEISHU_OAUTH_USERINFO_URL', { infer: true });
+  }
+
+  get feishuOAuthStateTtlSeconds(): Env['FEISHU_OAUTH_STATE_TTL_SECONDS'] {
+    return this.config.get('FEISHU_OAUTH_STATE_TTL_SECONDS', { infer: true });
+  }
+
   get retentionCleanupEnabled(): Env['RETENTION_CLEANUP_ENABLED'] {
     return this.config.get('RETENTION_CLEANUP_ENABLED', { infer: true });
   }

@@ -6,15 +6,17 @@ import {
   Get,
   Header,
   HttpCode,
+  Logger,
   NotFoundException,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
-import { readCookie } from '../../common/http/cookie';
+import { readCookie, serializeClearedCookie, serializeCookie } from '../../common/http/cookie';
 import { AppConfigService } from '../../config/app-config.service';
 import type { UserAccess } from '../acl/acl.types';
 import { KNOWLEDGE_ADMIN_GROUP, PLATFORM_ADMIN_GROUP } from '../acl/admin-groups';
@@ -22,6 +24,10 @@ import { AuditService } from '../audit/audit.service';
 import { AuthService } from './auth.service';
 import { AuthSessionService } from './auth-session.service';
 import { type AuthenticatedRequest, EmployeeAuthGuard } from './employee-auth.guard';
+import { FeishuOAuthError, FeishuOAuthService } from './feishu-oauth.service';
+import { OAuthStateService } from './oauth-state.service';
+
+const OAUTH_STATE_COOKIE = 'kb_oauth_state';
 
 export interface AuthMeDto {
   employeeId: string;
@@ -33,11 +39,15 @@ export interface AuthMeDto {
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: AuthSessionService,
     private readonly audit: AuditService,
     private readonly config: AppConfigService,
+    private readonly oauth: FeishuOAuthService,
+    private readonly oauthState: OAuthStateService,
   ) {}
 
   @Post('dev-login')
@@ -84,6 +94,81 @@ export class AuthController {
     return this.toMe(access, session.csrfToken);
   }
 
+  @Get('feishu/start')
+  async feishuStart(@Res() response: Response): Promise<void> {
+    if (!this.config.feishuOAuthEnabled) {
+      throw new NotFoundException(envelope('NOT_FOUND', 'not found'));
+    }
+    const state = await this.oauthState.issue();
+    this.setStateCookie(response, state);
+    response.setHeader('Cache-Control', 'no-store');
+    response.redirect(302, this.oauth.authorizeUrl(state));
+  }
+
+  @Get('feishu/callback')
+  async feishuCallback(
+    @Query('code') codeValue: string | string[] | undefined,
+    @Query('state') stateValue: string | string[] | undefined,
+    @Req() request: AuthenticatedRequest,
+    @Res() response: Response,
+  ): Promise<void> {
+    if (!this.config.feishuOAuthEnabled) {
+      throw new NotFoundException(envelope('NOT_FOUND', 'not found'));
+    }
+    response.setHeader('Cache-Control', 'no-store');
+    const code = firstValue(codeValue);
+    const state = firstValue(stateValue);
+    const cookieState = readCookie(request.headers.cookie, OAUTH_STATE_COOKIE);
+
+    if (!code || !state || !cookieState || cookieState !== state) {
+      await this.failOAuth(request, response, 'OAUTH_STATE_INVALID');
+      return;
+    }
+    if (!(await this.oauthState.consume(state))) {
+      await this.failOAuth(request, response, 'OAUTH_STATE_INVALID');
+      return;
+    }
+
+    try {
+      const { unionId } = await this.oauth.exchange(code);
+      const access = await this.auth.resolve(unionId);
+      if (!access) {
+        await this.failOAuth(request, response, 'UNKNOWN_OR_INACTIVE');
+        return;
+      }
+
+      const previous = readCookie(request.headers.cookie, this.config.sessionCookieName);
+      if (previous) {
+        await this.sessions.destroy(previous);
+      }
+      const session = await this.sessions.create(access);
+      response.setHeader('Set-Cookie', [
+        this.sessions.cookie(session.id),
+        serializeClearedCookie(OAUTH_STATE_COOKIE, {
+          secure: this.config.sessionCookieSecure,
+          path: '/auth/feishu',
+        }),
+      ]);
+      await this.audit.record({
+        actorId: access.employeeId,
+        action: 'auth.login',
+        resourceType: 'employee',
+        resourceId: access.employeeId,
+        result: 'allowed',
+        ip: request.socket?.remoteAddress ?? null,
+      });
+      response.redirect(302, '/ui/');
+    } catch (error) {
+      const reason = error instanceof FeishuOAuthError ? error.code : 'OAUTH_FAILED';
+      this.logger.warn({
+        event: 'feishu_oauth_failed',
+        reason,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      await this.failOAuth(request, response, reason);
+    }
+  }
+
   @Get('me')
   @Header('Cache-Control', 'no-store')
   @UseGuards(EmployeeAuthGuard)
@@ -112,6 +197,41 @@ export class AuthController {
     });
   }
 
+  private setStateCookie(response: Response, state: string): void {
+    response.setHeader(
+      'Set-Cookie',
+      serializeCookie(OAUTH_STATE_COOKIE, state, {
+        maxAgeSeconds: this.config.feishuOAuthStateTtlSeconds,
+        secure: this.config.sessionCookieSecure,
+        path: '/auth/feishu',
+      }),
+    );
+  }
+
+  private async failOAuth(
+    request: AuthenticatedRequest,
+    response: Response,
+    reason: string,
+  ): Promise<void> {
+    await this.audit.record({
+      actorId: null,
+      action: 'auth.login_failed',
+      resourceType: 'employee',
+      resourceId: null,
+      result: 'denied',
+      reason,
+      ip: request.socket?.remoteAddress ?? null,
+    });
+    response.setHeader(
+      'Set-Cookie',
+      serializeClearedCookie(OAUTH_STATE_COOKIE, {
+        secure: this.config.sessionCookieSecure,
+        path: '/auth/feishu',
+      }),
+    );
+    response.redirect(302, '/ui/login?error=oauth');
+  }
+
   private toMe(access: UserAccess, csrfToken: string | null): AuthMeDto {
     const hasGroup = (name: string): boolean =>
       access.groups.some((group) => group.type === 'group' && group.name === name);
@@ -130,6 +250,11 @@ export class AuthController {
       csrfToken,
     };
   }
+}
+
+function firstValue(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() || undefined;
 }
 
 function parseUnionId(body: unknown): string {

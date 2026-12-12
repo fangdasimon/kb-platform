@@ -40,6 +40,7 @@ export default defineConfig({
       FEISHU_ENABLED: 'false',
       AUTH_DEV_MODE: 'true',
       SESSION_COOKIE_SECURE: 'false',
+      FEISHU_OAUTH_REDIRECT_URI: 'https://kb.test/auth/feishu/callback',
     },
     testTimeout: 30_000,
     hookTimeout: 30_000,

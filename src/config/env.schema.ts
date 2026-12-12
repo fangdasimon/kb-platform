@@ -53,6 +53,20 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
+  // Feishu OAuth (v1.1 admin login). Redirect URI must be registered in the
+  // Feishu developer console; empty disables the OAuth endpoints.
+  FEISHU_OAUTH_REDIRECT_URI: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.url().optional(),
+  ),
+  FEISHU_OAUTH_AUTHORIZE_URL: z
+    .url()
+    .default('https://accounts.feishu.cn/open-apis/authen/v1/authorize'),
+  FEISHU_OAUTH_TOKEN_URL: z.url().default('https://accounts.feishu.cn/oauth/v3/token'),
+  FEISHU_OAUTH_USERINFO_URL: z
+    .url()
+    .default('https://open.feishu.cn/open-apis/authen/v1/user_info'),
+  FEISHU_OAUTH_STATE_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
   // Retention cleanup (SPEC §6). Disabled by default; dry-run via CLI first.
   RETENTION_CLEANUP_ENABLED: z
     .enum(['true', 'false'])

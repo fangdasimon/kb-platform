@@ -330,7 +330,15 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 - **生产只接受会话 Cookie**；`x-union-id` 仅在 dev 模式生效。生产启动时若 `AUTH_DEV_MODE=true` 直接失败；compose 默认注入 `AUTH_DEV_MODE=false`。
 - 本地 compose 是 `NODE_ENV=production` 且 HTTP，`Secure` Cookie 不会被浏览器保存；本地管理端开发用 `pnpm dev` + `pnpm web:dev`，或临时 `SESSION_COOKIE_SECURE=false`。正式环境由 T-058 的 HTTPS 入口承载。
 - 限流：有会话时同时检查 session id 哈希与对端 IP 双桶（防止换随机 Cookie 绕过）；dev header 按身份；生产无会话按 IP。反向代理后需在 T-058 配置可信客户端 IP（当前读 socket IP）。
-- 审计：`auth.login`（成功）/ `auth.login_failed`（拒绝）/ `auth.logout` / `auth.csrf`；不再每个请求重复写登录成功。
+- 审计：`auth.login`（成功）/ `auth.login_failed`（拒绝）/ `auth.logout` / `auth.csrf`；不再每个请求重复写成功登录。
+
+飞书 OAuth（T-051）：
+
+1. 开发者后台 → 应用 → 添加「网页应用」能力 → 安全设置 → 重定向 URL 增加 `https://<内网域名>/auth/feishu/callback`；发版审核。
+2. `.env` 设置 `FEISHU_OAUTH_REDIRECT_URI`（与后台完全一致）；`FEISHU_APP_ID/SECRET` 沿用机器人应用。
+3. 浏览器访问 `GET /auth/feishu/start` → 飞书授权 → 回调 `GET /auth/feishu/callback`；成功后建会话并跳 `/ui/`。
+4. state 存 Redis、一次性、5 分钟 TTL、与浏览器 cookie 绑定；过期/重放/不匹配一律拒绝并审计 `auth.login_failed`。
+5. 只有 active 员工可登录；未知/离职不建会话。真实 OAuth 冒烟在 T-058（HTTPS 入口）执行。
 
 ---
 
