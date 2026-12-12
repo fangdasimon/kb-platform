@@ -1,24 +1,428 @@
-openapi: 3.0.3
+openapi: "3.0.3"
 info:
-  title: 企业知识助手 API
-  version: 0.1.0
-  description: |
-    契约占位。P0 起由 DTO / @nestjs/swagger 生成，不要手改。
-    当前仅列出健康检查与飞书回调入口，其余在对应任务中补齐。
+  title: "企业知识助手 API"
+  version: "0.1.0"
+  description: "P6/v1.1 新增端点由 scripts/openapi-v11.cjs 生成，不要手改；网页管理端使用 /ui/。"
+servers:
+  - url: "/"
 paths:
-  /health:
+  "/health":
     get:
-      summary: 健康检查
+      summary: "健康检查"
       responses:
         "200":
-          description: OK
+          description: "OK"
           content:
-            application/json:
+            "application/json":
               schema:
-                type: object
+                type: "object"
                 properties:
                   status:
-                    type: string
-                    example: ok
+                    type: "string"
+                    example: "ok"
+  "/auth/dev-login":
+    post:
+      summary: "开发登录（仅 AUTH_DEV_MODE && NODE_ENV != production）"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              required:
+                - "unionId"
+              properties:
+                unionId:
+                  type: "string"
+      responses:
+        "200":
+          description: "会话已建立"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AuthMe"
+        "403":
+          description: "员工不存在、离职或未启用 dev 模式"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "dev 模式未开启"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/auth/me":
+    get:
+      summary: "当前管理端身份与 CSRF token"
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: "当前会话"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AuthMe"
+        "401":
+          description: "未登录或会话过期"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "403":
+          description: "员工不可用"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/auth/logout":
+    post:
+      summary: "登出并删除服务端会话"
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: "x-csrf-token"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "204":
+          description: "已登出"
+        "403":
+          description: "CSRF 校验失败"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/auth/feishu/start":
+    get:
+      summary: "开始飞书 OAuth（302 到飞书授权页）"
+      responses:
+        "302":
+          description: "重定向到飞书授权页"
+        "404":
+          description: "OAuth 未配置"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/auth/feishu/callback":
+    get:
+      summary: "飞书 OAuth 回调（state 一次性、5 分钟）"
+      parameters:
+        - name: "code"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+        - name: "state"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "302":
+          description: "成功跳 /ui/；失败跳 /ui/login?error=oauth"
+        "404":
+          description: "OAuth 未配置"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/admin/departments":
+    get:
+      summary: "当前管理员可见的部门（平台管理员全部；知识管理员直属部门子树）"
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: "部门列表"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Department"
+        "403":
+          description: "无管理权限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/admin/acl-groups":
+    get:
+      summary: "ACL 组选择器"
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: "type"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "dept"
+              - "dept_subtree"
+              - "group"
+              - "user"
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+            maxLength: 80
+        - name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 500
+            default: 200
+      responses:
+        "200":
+          description: "ACL 组"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/AclGroup"
+        "403":
+          description: "无管理权限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/admin/kbs":
+    get:
+      summary: "KB 列表（scope=managed 时按管理员范围）"
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: "scope"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "managed"
+        - name: "ownerDeptId"
+          in: "query"
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "知识库"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/KnowledgeBase"
+        "403":
+          description: "无管理权限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/admin/kbs/{kbId}/documents":
+    get:
+      summary: "KB 内文档列表（keyset 分页）"
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: "kbId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "status"
+          in: "query"
+          schema:
+            type: "string"
+            enum:
+              - "pending"
+              - "parsing"
+              - "chunking"
+              - "embedding"
+              - "completed"
+              - "failed"
+        - name: "classification"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 0
+            maximum: 2
+        - name: "cursor"
+          in: "query"
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: "文档页"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DocumentPage"
+        "403":
+          description: "无管理权限"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "KB 不存在"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
 components:
-  schemas: {}
+  securitySchemes:
+    sessionCookie:
+      type: "apiKey"
+      in: "cookie"
+      name: "kb_session"
+  schemas:
+    Error:
+      type: "object"
+      properties:
+        error:
+          type: "object"
+          properties:
+            code:
+              type: "string"
+            message:
+              type: "string"
+            requestId:
+              type: "string"
+              nullable: true
+    AuthMe:
+      type: "object"
+      properties:
+        employeeId:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        roles:
+          type: "object"
+          properties:
+            platformAdmin:
+              type: "boolean"
+            knowledgeAdmin:
+              type: "boolean"
+        directDepartments:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Department"
+        csrfToken:
+          type: "string"
+          nullable: true
+    Department:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        parentId:
+          type: "string"
+          format: "uuid"
+          nullable: true
+        name:
+          type: "string"
+        path:
+          type: "string"
+    AclGroup:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        type:
+          type: "string"
+          enum:
+            - "dept"
+            - "dept_subtree"
+            - "group"
+            - "user"
+        classification:
+          type: "integer"
+          minimum: 0
+          maximum: 2
+    KnowledgeBase:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+        ownerDeptId:
+          type: "string"
+          format: "uuid"
+        ownerDeptPath:
+          type: "string"
+        defaultPermission:
+          type: "string"
+        classification:
+          type: "integer"
+        aclGroupIds:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+        effectiveAclGroupIds:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+    Document:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        title:
+          type: "string"
+        status:
+          type: "string"
+        progress:
+          type: "integer"
+        classification:
+          type: "integer"
+        aclGroupIds:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+        errorCode:
+          type: "string"
+          nullable: true
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+    DocumentPage:
+      type: "object"
+      properties:
+        data:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Document"
+        nextCursor:
+          type: "string"
+          nullable: true

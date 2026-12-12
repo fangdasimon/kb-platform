@@ -147,7 +147,26 @@ export class KbAdminService {
     return this.toDto(row);
   }
 
-  async list(actor: UserAccess, ownerDeptId?: string): Promise<KnowledgeBaseDto[]> {
+  async list(actor: UserAccess, ownerDeptId?: string, scope?: string): Promise<KnowledgeBaseDto[]> {
+    if (scope !== undefined && scope !== 'managed') {
+      throw new KbAdminError('INVALID_INPUT', 'scope must be managed');
+    }
+    if (scope === 'managed') {
+      if (ownerDeptId) {
+        throw new KbAdminError(
+          'INVALID_INPUT',
+          'scope=managed cannot be combined with ownerDeptId',
+        );
+      }
+      const rows = this.adminAccess.isPlatformAdmin(actor)
+        ? await this.repository.list()
+        : this.adminAccess.isKnowledgeAdmin(actor)
+          ? await this.repository.listManaged(
+              actor.directDepartments.map((department) => department.path),
+            )
+          : await this.deny(actor, null);
+      return Promise.all(rows.map((row) => this.toDto(row)));
+    }
     if (ownerDeptId) {
       const department = await this.repository.findDepartment(ownerDeptId);
       if (!department) {

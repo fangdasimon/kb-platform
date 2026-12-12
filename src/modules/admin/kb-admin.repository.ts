@@ -43,4 +43,6 @@ export interface KbAdminRepository {
   update(knowledgeBaseId: string, input: UpdateKnowledgeBaseInput): Promise<KnowledgeBaseRow>;
   findById(knowledgeBaseId: string): Promise<KnowledgeBaseRow | null>;
   list(ownerDeptId?: string): Promise<KnowledgeBaseRow[]>;
+  /** KBs owned by any department under one of the direct-department paths. */
+  listManaged(directDepartmentPaths: string[]): Promise<KnowledgeBaseRow[]>;
 }

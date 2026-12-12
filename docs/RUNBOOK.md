@@ -332,6 +332,21 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 - 限流：有会话时同时检查 session id 哈希与对端 IP 双桶（防止换随机 Cookie 绕过）；dev header 按身份；生产无会话按 IP。反向代理后需在 T-058 配置可信客户端 IP（当前读 socket IP）。
 - 审计：`auth.login`（成功）/ `auth.login_failed`（拒绝）/ `auth.logout` / `auth.csrf`；不再每个请求重复写成功登录。
 
+管理端参考数据 API（T-052）：
+
+```bash
+# 部门树（平台管理员全部；知识管理员直属部门子树）
+curl http://localhost:3000/admin/departments -H 'cookie: kb_session=<id>'
+# ACL 组选择器
+curl 'http://localhost:3000/admin/acl-groups?type=dept_subtree&q=HR&limit=200' -H 'cookie: kb_session=<id>'
+# 所辖 KB / KB 内文档（keyset 分页）
+curl 'http://localhost:3000/admin/kbs?scope=managed' -H 'cookie: kb_session=<id>'
+curl 'http://localhost:3000/admin/kbs/<kb>/documents?status=completed&limit=20' -H 'cookie: kb_session=<id>'
+```
+
+- 仅平台管理员/知识管理员可用；普通员工 403。文档列表按 `created_at,id` 倒序 keyset 分页，`nextCursor` 传回 `cursor`。
+- OpenAPI：`pnpm openapi:generate`（写 `docs/api/openapi.yaml`）、`pnpm openapi:check`（CI drift check）。
+
 飞书 OAuth（T-051）：
 
 1. 开发者后台 → 应用 → 添加「网页应用」能力 → 安全设置 → 重定向 URL 增加 `https://<内网域名>/auth/feishu/callback`；发版审核。

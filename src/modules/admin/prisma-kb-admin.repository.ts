@@ -85,6 +85,27 @@ export class PrismaKbAdminRepository implements KbAdminRepository {
     return Promise.all(rows.map((row) => this.toRow(row)));
   }
 
+  async listManaged(directDepartmentPaths: string[]): Promise<KnowledgeBaseRow[]> {
+    if (directDepartmentPaths.length === 0) {
+      return [];
+    }
+    const departments = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM departments
+      WHERE EXISTS (
+        SELECT 1 FROM unnest(${directDepartmentPaths}::text[]) AS prefix
+        WHERE departments.path = prefix OR departments.path LIKE prefix || '/%'
+      )
+    `;
+    if (departments.length === 0) {
+      return [];
+    }
+    const rows = await this.prisma.knowledgeBase.findMany({
+      where: { ownerDeptId: { in: departments.map((department) => department.id) } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return Promise.all(rows.map((row) => this.toRow(row)));
+  }
+
   private async toRow(row: {
     id: string;
     name: string;
