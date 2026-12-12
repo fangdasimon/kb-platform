@@ -102,6 +102,7 @@ const SCOPES: DocScope[] = [
 
 interface MatrixDocument {
   id: string;
+  kbId: string;
   title: string;
   classification: number;
   aclGroupIds: string[];
@@ -162,6 +163,7 @@ describe('T-047 ACL matrix: 4 roles × 4 documents × 3 classifications', () => 
     const title = `${scope.label} L${level}`;
     const document: MatrixDocument = {
       id,
+      kbId: KB_ID,
       title,
       classification: level,
       aclGroupIds: scope.groups,
