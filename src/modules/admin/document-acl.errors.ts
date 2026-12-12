@@ -1,5 +1,10 @@
 export type DocumentAclErrorCode =
-  'DOCUMENT_NOT_FOUND' | 'FORBIDDEN' | 'INVALID_INPUT' | 'ACL_EMPTY' | 'GROUP_NOT_FOUND';
+  | 'DOCUMENT_NOT_FOUND'
+  | 'KB_NOT_FOUND'
+  | 'FORBIDDEN'
+  | 'INVALID_INPUT'
+  | 'ACL_EMPTY'
+  | 'GROUP_NOT_FOUND';
 
 export class DocumentAclError extends Error {
   constructor(

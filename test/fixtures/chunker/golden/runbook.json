@@ -117,8 +117,8 @@
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 4057,
-      "contentDigest": "814516bef74330e8bbc00af600cb4f3014e56b51f04f8fac5bbceec9559bd373",
+      "contentLength": 4078,
+      "contentDigest": "7f4b220fc16f175cbe18981a659ce8651de09fd5e6bb8acdb758e17acdf005cf",
       "children": [
         {
           "contentLength": 356,
@@ -161,35 +161,35 @@
           "contentDigest": "a3cc910ac41e554eb2d8f6130209d09f6218f409771eb34a65e891bc05f4ac7b"
         },
         {
-          "contentLength": 298,
-          "contentDigest": "2abfdad3c38d6c306966955cef0eb8878cf5dfbda2bc77952f6f0d8338444c16"
+          "contentLength": 372,
+          "contentDigest": "c9eb8c4063bffbe191e5f6861c6a471f1f4548ba35a498fa4c98572ccb44ff7d"
+        },
+        {
+          "contentLength": 336,
+          "contentDigest": "8063eeddf0b53919de326309d6a3ceb4ce4839a81adf082a4a398f1297558cbb"
         },
         {
           "contentLength": 364,
           "contentDigest": "abfbf05e3d5d18a3b5874dd87eeb893cce40479f796b0573a985e13fc1537395"
         },
         {
-          "contentLength": 233,
-          "contentDigest": "d079bd097081e1a5c5237adbf98f5901767a7a666d5afa700f40daffed58e3eb"
-        },
-        {
-          "contentLength": 374,
-          "contentDigest": "8983728d28a3203af718dcd5914c294c93abb6b2c3ecbb5e6c3377aba62e8e8b"
-        },
-        {
-          "contentLength": 83,
-          "contentDigest": "09ab6185d34179e6bf9ff3fc3b095fd815a7935115d773034fb765cda94dc018"
+          "contentLength": 209,
+          "contentDigest": "cc454457c3f8eba728456ea7c819f312c6c97080f0b483668dcd1ec71ec71e80"
         }
       ]
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 4092,
-      "contentDigest": "2e96171d1f37fefe5d5760cff3c2f5db8bc57ccf0005c8af8614cdedcbb0b3cd",
+      "contentLength": 3940,
+      "contentDigest": "c177544cdf7dc2313c2147c8e40b6483af86d9c9e04538962f85e9760f89d6e8",
       "children": [
         {
-          "contentLength": 180,
-          "contentDigest": "31120b95f059e6ec9f61adb822084c48895af5885dacb366f28ae97551e36a20"
+          "contentLength": 374,
+          "contentDigest": "8983728d28a3203af718dcd5914c294c93abb6b2c3ecbb5e6c3377aba62e8e8b"
+        },
+        {
+          "contentLength": 265,
+          "contentDigest": "8f1971a61f309455157ba7297923bf2b8b8bd86026d251b3037251b8910c03f8"
         },
         {
           "contentLength": 300,
@@ -244,27 +244,27 @@
           "contentDigest": "63bc00f43b3c18023075d7a0ce849885225215ec3ddf0ddbc8946a64cdc034d6"
         },
         {
-          "contentLength": 220,
-          "contentDigest": "2cff903f6489f32ce160a56e0e65a2b423e7080645a0283ffa06027b9ff1c64a"
-        },
-        {
-          "contentLength": 316,
-          "contentDigest": "a4339075663dec47e035d1c9378534c61fd3d2230c3dd3bb2904f78f8128d24e"
-        },
-        {
-          "contentLength": 296,
-          "contentDigest": "668aa3b57ea25a2e6fad3cd43791ba0d2889091d7cf8073e774949dce2b663ed"
+          "contentLength": 218,
+          "contentDigest": "ed1f9df7a0f17190e071e63675f5236e0f5eb73cc83161113442a53de36c0b89"
         }
       ]
     },
     {
       "contextHeader": "# 运行手册（RUNBOOK）\n## 2.1 本地 P0 部署",
-      "contentLength": 1202,
-      "contentDigest": "ace15969f6b842db93b5c59f6db225ac5d282bab35cc43a682505c6038216720",
+      "contentLength": 1742,
+      "contentDigest": "f2e239880714da11d36ad7733646b5c10f8f8bf0c95ed697dbe4cda8d918bb4a",
       "children": [
         {
-          "contentLength": 244,
-          "contentDigest": "fdd7674a2bcc453a8f12a4f0ff876f1cc3cd1edf059c6c58039d5c812a9f836c"
+          "contentLength": 316,
+          "contentDigest": "a4339075663dec47e035d1c9378534c61fd3d2230c3dd3bb2904f78f8128d24e"
+        },
+        {
+          "contentLength": 298,
+          "contentDigest": "0ba85c7a9fe9b9f8536f7423173caf8b2f1da46075d64cee7d8d21ff8cdd97ae"
+        },
+        {
+          "contentLength": 319,
+          "contentDigest": "e7b9370321bec1d76cb0d25b88bc53b542eef79df1c1fc7df45779e33356570c"
         },
         {
           "contentLength": 324,

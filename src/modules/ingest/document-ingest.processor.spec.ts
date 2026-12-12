@@ -4,6 +4,7 @@ import type { MetricsService } from '../../common/metrics/metrics.service';
 import type { DocumentParser } from '../../infrastructure/parser/document-parser.port';
 import { PermanentJobError } from '../../infrastructure/queue/ingest-worker';
 import type { ObjectStorage } from '../../infrastructure/storage/object-storage.port';
+import type { DocumentAclReindexService } from '../admin/document-acl-reindex.service';
 import { DocumentIngestProcessor } from './document-ingest.processor';
 import type { DocumentStatusService } from './document-status.service';
 import type { EmbeddingIndexerService } from './embedding-indexer.service';
@@ -67,6 +68,9 @@ function createProcessor(
   const recordIngest = vi.fn();
   const metrics = { recordIngest } as unknown as MetricsService;
 
+  const reindexDocument = vi.fn().mockResolvedValue({ documents: 1, chunks: 0, embeddings: 0 });
+  const aclReindex = { reindexDocument } as unknown as DocumentAclReindexService;
+
   const processor = new DocumentIngestProcessor(
     repository,
     storage,
@@ -74,6 +78,7 @@ function createProcessor(
     status,
     indexer,
     metrics,
+    aclReindex,
   );
   return {
     processor,
@@ -86,6 +91,7 @@ function createProcessor(
     replaceChunks,
     updatePageCount,
     recordIngest,
+    reindexDocument,
   };
 }
 
@@ -103,6 +109,7 @@ describe('DocumentIngestProcessor', () => {
       replaceChunks,
       updatePageCount,
       recordIngest,
+      reindexDocument,
     } = createProcessor();
 
     await processor.process(context);
@@ -120,11 +127,12 @@ describe('DocumentIngestProcessor', () => {
       expect.arrayContaining([expect.objectContaining({ parentIndex: null })]),
     );
     expect(indexDocument).toHaveBeenCalledWith('doc-1');
+    expect(reindexDocument).toHaveBeenCalledWith('doc-1', 'ingest');
     expect(recordIngest).toHaveBeenCalledWith('completed');
   });
 
   it('fails permanently when the page limit is exceeded', async () => {
-    const { processor, markFailed, indexDocument } = createProcessor({
+    const { processor, markFailed, indexDocument, reindexDocument } = createProcessor({
       parsed: { metadata: { page_count: '301' } },
     });
 
@@ -135,10 +143,11 @@ describe('DocumentIngestProcessor', () => {
       expect.stringMatching(/page limit/),
     );
     expect(indexDocument).not.toHaveBeenCalled();
+    expect(reindexDocument).not.toHaveBeenCalled();
   });
 
   it('marks parsing failures for retry and rethrows', async () => {
-    const { processor, markFailed } = createProcessor({
+    const { processor, markFailed, reindexDocument } = createProcessor({
       parseError: new Error('docreader down'),
     });
 
@@ -147,12 +156,16 @@ describe('DocumentIngestProcessor', () => {
     expect(error).not.toBeInstanceOf(PermanentJobError);
     expect((error as Error).message).toMatch(/docreader down/);
     expect(markFailed).toHaveBeenCalledWith('doc-1', 'PARSE_FAILED', 'docreader down');
+    expect(reindexDocument).toHaveBeenCalledWith('doc-1', 'ingest_failed');
   });
 
   it('fails permanently for an unknown document', async () => {
-    const { processor, beginProcessing } = createProcessor({ missingDocument: true });
+    const { processor, beginProcessing, reindexDocument } = createProcessor({
+      missingDocument: true,
+    });
 
     await expect(processor.process(context)).rejects.toBeInstanceOf(PermanentJobError);
     expect(beginProcessing).not.toHaveBeenCalled();
+    expect(reindexDocument).not.toHaveBeenCalled();
   });
 });

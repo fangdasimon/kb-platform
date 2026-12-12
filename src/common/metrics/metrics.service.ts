@@ -46,6 +46,7 @@ export class MetricsService {
   private readonly modelInFlight: Gauge<'endpoint'>;
   private readonly retentionDeleted: Counter<'table'>;
   private readonly aclChanges: Counter<'result'>;
+  private readonly aclReindex: Counter<'trigger' | 'result'>;
 
   constructor(service: string) {
     this.registry.setDefaultLabels({ service });
@@ -157,6 +158,12 @@ export class MetricsService {
       labelNames: ['result'] as const,
       registers: [this.registry],
     });
+    this.aclReindex = new Counter({
+      name: 'kb_acl_reindex_total',
+      help: 'Document ACL reindex runs by trigger and result',
+      labelNames: ['trigger', 'result'] as const,
+      registers: [this.registry],
+    });
   }
 
   get contentType(): string {
@@ -218,6 +225,10 @@ export class MetricsService {
 
   recordAclChange(result: 'updated' | 'denied'): void {
     this.aclChanges.inc({ result });
+  }
+
+  recordAclReindex(trigger: 'ingest' | 'ingest_failed' | 'command', result: 'ok' | 'error'): void {
+    this.aclReindex.inc({ trigger, result });
   }
 
   recordRateLimited(scope: string): void {
