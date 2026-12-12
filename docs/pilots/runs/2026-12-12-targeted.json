@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-12T07:02:57.872Z",
+  "kbId": "00000000-0000-4000-8000-0000000000b1",
+  "query": "制度",
+  "modes": [
+    "keyword"
+  ],
+  "documents": 104,
+  "employees": 3,
+  "employeesTotal": 3,
+  "truncated": false,
+  "checks": {
+    "decision": 312,
+    "vector": 0,
+    "keyword": 2,
+    "hybrid": 0,
+    "parent": 312
+  },
+  "leaks": [],
+  "warnings": [],
+  "errors": [],
+  "details": [
+    {
+      "employeeId": "40e32aef-c78b-46a3-a2e5-41ca293ad6d6",
+      "visible": [
+        {
+          "documentId": "27623c3a-0f20-4258-99a9-47d92b081c67",
+          "title": "policy-01.md"
+        }
+      ]
+    },
+    {
+      "employeeId": "fd212802-ff18-440b-b84f-38466e219c46",
+      "visible": []
+    },
+    {
+      "employeeId": "63b40c67-6702-4dbb-a5e8-dd1786e5d501",
+      "visible": [
+        {
+          "documentId": "1165944b-e2fd-4d92-ab3d-51aa96668b19",
+          "title": "policy-02.md"
+        }
+      ]
+    }
+  ],
+  "durationMs": 426
+}

@@ -137,4 +137,5 @@ pnpm verify       # 全部门禁，提交前必跑
 
 - `docs/SPEC.md` / `docs/PLAN.md` / `docs/RUNBOOK.md` / `docs/REVIEW.md`：规格、计划、运维、复审
 - `docs/LAUNCH-CHECKLIST.md`：v1 上线检查与证据（T-044）
+- `docs/pilots/`：混合权限库试点配置、Day-0 证据与 7 天观察记录（T-048）
 - `docs/adr/` / `docs/evals/` / `docs/api/openapi.yaml`：决策、评测、契约；`spikes/`：P0 前的三个方案级验证
