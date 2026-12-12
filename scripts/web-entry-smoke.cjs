@@ -158,6 +158,19 @@ async function main() {
   }
   record('HTTPS health endpoint');
 
+  const csp = String(health.headers['content-security-policy'] ?? '');
+  if (
+    !csp.includes("default-src 'self'") ||
+    !csp.includes("frame-ancestors 'none'") ||
+    health.headers['x-frame-options'] !== 'DENY' ||
+    health.headers['x-content-type-options'] !== 'nosniff' ||
+    health.headers['referrer-policy'] !== 'no-referrer' ||
+    !String(health.headers['permissions-policy'] ?? '').includes('camera=()')
+  ) {
+    throw new Error('security headers are missing or incomplete');
+  }
+  record('security headers');
+
   const ui = await request(baseUrl, '/ui/', transport);
   if (ui.status !== 200 || !String(ui.headers['content-type']).includes('text/html')) {
     throw new Error(`/ui/ returned ${ui.status} (is web/dist built into the image?)`);

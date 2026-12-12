@@ -25,6 +25,7 @@ import {
   uploadDocument,
 } from '../api/admin';
 import { ApiError } from '../api/client';
+import { useDialogFocus } from '../ui/dialog-focus';
 
 const STATUS_LABELS: Record<string, string> = {
   pending: '排队中',
@@ -86,6 +87,8 @@ const aclVisible = ref(false);
 const aclLoading = ref(false);
 const aclSaving = ref(false);
 const aclError = ref<string | null>(null);
+const uploadFocus = useDialogFocus();
+const aclFocus = useDialogFocus();
 const aclDocument = ref<DocumentRow | null>(null);
 const aclForm = reactive<{ aclGroupIds: string[]; current: DocumentAcl | null }>({
   aclGroupIds: [],
@@ -244,6 +247,7 @@ function previousPage(): void {
 }
 
 function openUpload(): void {
+  uploadFocus.rememberTrigger();
   uploadFile.value = null;
   if (fileInput.value) {
     fileInput.value.value = '';
@@ -253,6 +257,7 @@ function openUpload(): void {
   uploadForm.aclGroupIds = [];
   uploadError.value = null;
   uploadVisible.value = true;
+  uploadFocus.onOpening();
 }
 
 function onFileChange(event: Event): void {
@@ -306,9 +311,11 @@ async function submitUpload(): Promise<void> {
 }
 
 async function openAcl(row: DocumentRow): Promise<void> {
+  aclFocus.rememberTrigger();
   const requestId = ++aclRequestId;
   aclDocument.value = row;
   aclVisible.value = true;
+  aclFocus.onOpening();
   aclLoading.value = true;
   aclError.value = null;
   aclForm.current = null;
@@ -456,7 +463,13 @@ onBeforeUnmount(() => {
       header="上传文档"
       :confirm-btn="{ content: '上传', loading: uploading }"
       width="min(560px, 92vw)"
+      role="dialog"
+      aria-modal="true"
+      aria-label="上传文档"
+      tabindex="-1"
       @confirm="submitUpload"
+      @opened="uploadFocus.onOpened"
+      @closed="uploadFocus.onClosed"
     >
       <TForm label-width="100px">
         <TFormItem label="文件" required>
@@ -492,7 +505,13 @@ onBeforeUnmount(() => {
       :header="aclDocument ? `文档 ACL · ${aclDocument.title}` : '文档 ACL'"
       :confirm-btn="{ content: '保存', loading: aclSaving, disabled: aclLoading }"
       width="min(560px, 92vw)"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="aclDocument ? `文档 ACL · ${aclDocument.title}` : '文档 ACL'"
+      tabindex="-1"
       @confirm="saveAcl"
+      @opened="aclFocus.onOpened"
+      @closed="aclFocus.onClosed"
     >
       <p v-if="aclLoading">加载中…</p>
       <template v-else>

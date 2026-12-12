@@ -1,0 +1,37 @@
+{
+  "departments": {
+    "primary": "00000000-0000-4000-8000-0000000d1001",
+    "other": "00000000-0000-4000-8000-0000000d1002"
+  },
+  "employees": {
+    "admin": "00000000-0000-4000-8000-0000000a1001",
+    "kbAdmin": "00000000-0000-4000-8000-0000000a1002",
+    "employee": "00000000-0000-4000-8000-0000000a1003"
+  },
+  "unions": {
+    "admin": "ui-e2e-admin",
+    "kbAdmin": "ui-e2e-kb-admin",
+    "employee": "ui-e2e-employee"
+  },
+  "subtreeGroups": {
+    "primary": "00000000-0000-4000-8000-0000000b1001",
+    "other": "00000000-0000-4000-8000-0000000b1002"
+  },
+  "kbs": {
+    "primary": "00000000-0000-4000-8000-0000000c1001",
+    "other": "00000000-0000-4000-8000-0000000c1002"
+  },
+  "documents": {
+    "readable": "00000000-0000-4000-8000-0000000e1001",
+    "restricted": "00000000-0000-4000-8000-0000000e1002"
+  },
+  "names": {
+    "departmentPrimary": "UI 测试部",
+    "departmentOther": "UI 其他部",
+    "kbPrimary": "UI 权限库",
+    "kbOther": "UI 其他部门库",
+    "docReadable": "UI 员工手册",
+    "docRestricted": "UI 机密文档"
+  },
+  "auditAction": "ui.e2e.acl_update"
+}

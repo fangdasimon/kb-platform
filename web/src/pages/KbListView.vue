@@ -24,6 +24,7 @@ import {
   updateKnowledgeBase,
 } from '../api/admin';
 import { ApiError } from '../api/client';
+import { useDialogFocus } from '../ui/dialog-focus';
 
 const PERMISSIONS = [
   { label: '只读', value: 'read' },
@@ -43,6 +44,7 @@ const loading = ref(true);
 const saving = ref(false);
 const loadError = ref<string | null>(null);
 const formError = ref<string | null>(null);
+const dialogFocus = useDialogFocus();
 const dialogVisible = ref(false);
 const editingId = ref<string | null>(null);
 const currentEffectiveAclIds = ref<string[]>([]);
@@ -134,6 +136,7 @@ async function load(): Promise<void> {
 }
 
 function openCreate(): void {
+  dialogFocus.rememberTrigger();
   editingId.value = null;
   form.name = '';
   form.ownerDeptId = '';
@@ -143,9 +146,11 @@ function openCreate(): void {
   currentEffectiveAclIds.value = [];
   formError.value = null;
   dialogVisible.value = true;
+  dialogFocus.onOpening();
 }
 
 function openEdit(row: KnowledgeBase): void {
+  dialogFocus.rememberTrigger();
   editingId.value = row.id;
   form.name = row.name;
   form.ownerDeptId = row.ownerDeptId;
@@ -155,6 +160,7 @@ function openEdit(row: KnowledgeBase): void {
   currentEffectiveAclIds.value = [...row.effectiveAclGroupIds];
   formError.value = null;
   dialogVisible.value = true;
+  dialogFocus.onOpening();
 }
 
 async function save(): Promise<void> {
@@ -261,7 +267,13 @@ onMounted(load);
       :header="editingId ? '编辑知识库' : '新建知识库'"
       :confirm-btn="{ content: '保存', loading: saving }"
       width="min(640px, 92vw)"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      :aria-label="editingId ? '编辑知识库' : '新建知识库'"
       @confirm="save"
+      @opened="dialogFocus.onOpened"
+      @closed="dialogFocus.onClosed"
     >
       <TForm label-width="110px">
         <TFormItem label="名称" required>
