@@ -172,6 +172,7 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
   async probeDeniedDocuments(input: DeniedProbeInput): Promise<DeniedDocumentMatch[]> {
     const vector = toVectorLiteral(input.embedding);
     const halfvec = Prisma.raw(`halfvec(${input.dimension})`);
+    const deniedFilter = buildDeniedFilter(input.scope);
 
     const vectorRows = await this.prisma.$queryRaw<{ documentId: string; title: string }[]>`
       SELECT ranked."documentId", ranked.title
@@ -185,6 +186,7 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
         JOIN documents d ON d.id = c.doc_id
         WHERE e.dimension = ${input.dimension}
           AND e.kb_id = ${input.kbId}::uuid
+          ${deniedFilter}
         ORDER BY e.embedding::${halfvec} <=> ${vector}::${halfvec}
         LIMIT ${input.limit}
       ) AS ranked
@@ -204,6 +206,7 @@ export class PrismaRetrievalRepository implements RetrievalRepository {
         WHERE e.dimension = ${input.dimension}
           AND e.kb_id = ${input.kbId}::uuid
           AND e.id @@@ paradedb.match('content', ${input.query})
+          ${deniedFilter}
         ORDER BY score DESC
         LIMIT ${input.limit}
       ) AS ranked
@@ -295,5 +298,14 @@ function buildAclFilter(scope: RetrievalScope): Prisma.Sql {
   return Prisma.sql`
     AND e.acl_group_ids && ${scope.aclGroupIds}::uuid[]
     AND e.classification <= ${scope.maxClassification}
+  `;
+}
+
+function buildDeniedFilter(scope: RetrievalScope): Prisma.Sql {
+  return Prisma.sql`
+    AND NOT (
+      e.acl_group_ids && ${scope.aclGroupIds}::uuid[]
+      AND e.classification <= ${scope.maxClassification}
+    )
   `;
 }

@@ -66,6 +66,8 @@ export interface DeniedProbeInput {
   limit: number;
   minSimilarity: number;
   minScore: number;
+  /** Probe only documents this scope cannot read. */
+  scope: RetrievalScope;
 }
 
 export interface KeywordSearchResult {

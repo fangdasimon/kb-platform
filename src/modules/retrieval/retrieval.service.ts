@@ -126,9 +126,11 @@ export class RetrievalService {
   async probeDeniedDocuments(
     query: string,
     kbId: string,
+    scope: RetrievalScope,
     limit = 3,
   ): Promise<DeniedDocumentMatch[]> {
     assertSearchInput(query, kbId, limit);
+    assertScope(scope);
     const safeLimit = clampLimit(limit);
     const embedding = await this.embedder.embed(query);
     this.assertDimension(embedding);
@@ -141,6 +143,7 @@ export class RetrievalService {
       limit: safeLimit,
       minSimilarity: VECTOR_MIN_SIMILARITY,
       minScore: KEYWORD_MIN_SCORE,
+      scope,
     });
   }
 

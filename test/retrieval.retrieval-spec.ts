@@ -730,6 +730,20 @@ describe('Minimal retrieval', () => {
     expect(beta[0]?.documentId).toBe(aclDocumentBId);
   });
 
+  it('probes only documents outside the caller scope', async () => {
+    const allowed = await service.probeDeniedDocuments('alpha', kbId, {
+      aclGroupIds: [aclGroupA],
+      maxClassification: 2,
+    });
+    expect(allowed.map((match) => match.documentId)).not.toContain(aclDocumentAId);
+
+    const denied = await service.probeDeniedDocuments('alpha', kbId, {
+      aclGroupIds: [aclGroupB],
+      maxClassification: 2,
+    });
+    expect(denied.map((match) => match.documentId)).toContain(aclDocumentAId);
+  });
+
   it('drops vector results below the similarity threshold', async () => {
     const results = await service.search('orthogonal', kbId, 10, defaultScope);
 

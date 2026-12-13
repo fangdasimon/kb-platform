@@ -192,6 +192,7 @@ export class QaService {
         const denied = await this.retrieval.probeDeniedDocuments(
           understanding.rewriteQuery,
           this.config.qaKbId,
+          scope,
         );
         if (denied.length > 0) {
           await this.audit.record({
@@ -259,6 +260,7 @@ export class QaService {
           const denied = await this.retrieval.probeDeniedDocuments(
             understanding.rewriteQuery,
             this.config.qaKbId,
+            scope,
           );
           if (denied.length > 0) {
             outcome = 'permission_denied';
