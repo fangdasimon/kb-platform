@@ -11,6 +11,7 @@ import {
   Tag as TTag,
 } from 'tdesign-vue-next';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import {
   type AclGroup,
@@ -25,6 +26,7 @@ import {
   uploadDocument,
 } from '../api/admin';
 import { ApiError } from '../api/client';
+import AppIcon from '../components/AppIcon.vue';
 import { useDialogFocus } from '../ui/dialog-focus';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -37,6 +39,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 const ACTIVE_STATUSES = new Set(['pending', 'parsing', 'chunking', 'embedding']);
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = ['.pdf', '.md', '.txt', '.docx'];
 const CLASSIFICATIONS = [
   { label: '公开（0）', value: 0 },
   { label: '内部（1）', value: 1 },
@@ -51,6 +54,8 @@ const CLASSIFICATION_OPTIONS = [
   ...CLASSIFICATIONS.map((item) => ({ label: item.label, value: String(item.value) })),
 ];
 
+const route = useRoute();
+const router = useRouter();
 const kbs = ref<KnowledgeBase[]>([]);
 const selectedKbId = ref('');
 const documents = ref<DocumentRow[]>([]);
@@ -77,6 +82,7 @@ const uploadVisible = ref(false);
 const uploading = ref(false);
 const uploadError = ref<string | null>(null);
 const uploadFile = ref<File | null>(null);
+const dragActive = ref(false);
 const uploadForm = reactive({
   title: '',
   classification: 1,
@@ -115,13 +121,13 @@ const uploadClassificationOptions = computed(() => {
 });
 
 const columns = [
-  { colKey: 'title', title: '标题', ellipsis: true },
+  { colKey: 'title', title: '标题', ellipsis: true, minWidth: 220 },
   { colKey: 'status', title: '状态', width: 110 },
-  { colKey: 'errorCode', title: '失败原因', width: 150, ellipsis: true },
+  { colKey: 'errorCode', title: '失败原因', width: 100, ellipsis: true },
   { colKey: 'progress', title: '进度', width: 90 },
   { colKey: 'classification', title: '密级', width: 110 },
   { colKey: 'aclGroupIds', title: '文档 ACL', width: 110 },
-  { colKey: 'updatedAt', title: '更新时间', width: 170 },
+  { colKey: 'updatedAt', title: '更新时间', width: 150 },
   { colKey: 'op', title: '操作', width: 90 },
 ];
 
@@ -207,7 +213,10 @@ async function loadOptions(): Promise<void> {
     }
     kbs.value = kbRows;
     aclGroups.value = groupRows;
-    selectedKbId.value = kbRows[0]?.id ?? '';
+    const requested = typeof route.query.kb === 'string' ? route.query.kb : '';
+    selectedKbId.value = kbRows.some((kb) => kb.id === requested)
+      ? requested
+      : (kbRows[0]?.id ?? '');
     await loadDocuments();
   } catch (failure) {
     error.value = errorMessage(failure);
@@ -260,21 +269,51 @@ function openUpload(): void {
   uploadFocus.onOpening();
 }
 
-function onFileChange(event: Event): void {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0] ?? null;
-  if (file && file.size === 0) {
+function acceptFile(file: File | null): void {
+  if (!file) {
+    uploadFile.value = null;
+    return;
+  }
+  const lower = file.name.toLowerCase();
+  if (!ALLOWED_EXTENSIONS.some((extension) => lower.endsWith(extension))) {
+    uploadFile.value = null;
+    uploadError.value = '仅支持 PDF / Markdown / TXT / DOCX';
+    return;
+  }
+  if (file.size === 0) {
     uploadFile.value = null;
     uploadError.value = '文件为空';
     return;
   }
-  if (file && file.size > MAX_UPLOAD_BYTES) {
+  if (file.size > MAX_UPLOAD_BYTES) {
     uploadFile.value = null;
     uploadError.value = '文件超过 50MB 上限';
     return;
   }
   uploadError.value = null;
   uploadFile.value = file;
+  if (!uploadForm.title.trim()) {
+    uploadForm.title = file.name.replace(/\.[^.]+$/, '');
+  }
+}
+
+function onFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  acceptFile(input.files?.[0] ?? null);
+}
+
+function onDrop(event: DragEvent): void {
+  dragActive.value = false;
+  acceptFile(event.dataTransfer?.files?.[0] ?? null);
+}
+
+function onKbChange(value: unknown): void {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return;
+  }
+  selectedKbId.value = String(value);
+  void router.replace({ query: { ...route.query, kb: selectedKbId.value } });
+  resetPaging();
 }
 
 async function submitUpload(): Promise<void> {
@@ -391,7 +430,7 @@ onBeforeUnmount(() => {
         :options="kbOptions"
         placeholder="选择知识库"
         class="toolbar-kb"
-        @change="resetPaging"
+        @change="onKbChange"
       />
       <TSelect
         v-model="statusFilter"
@@ -473,13 +512,29 @@ onBeforeUnmount(() => {
     >
       <TForm label-width="100px">
         <TFormItem label="文件" required>
-          <input
-            ref="fileInput"
-            type="file"
-            accept=".pdf,.md,.txt,.docx"
-            aria-label="选择文档"
-            @change="onFileChange"
-          />
+          <label
+            class="upload-drop"
+            :class="{ 'is-active': dragActive }"
+            @dragenter.prevent="dragActive = true"
+            @dragover.prevent="dragActive = true"
+            @dragleave.prevent="dragActive = false"
+            @drop.prevent="onDrop"
+          >
+            <input
+              ref="fileInput"
+              class="sr-only"
+              type="file"
+              accept=".pdf,.md,.txt,.docx"
+              aria-label="选择文档"
+              @change="onFileChange"
+            />
+            <span class="upload-drop-icon"><AppIcon name="upload" :size="26" /></span>
+            <strong>{{ uploadFile ? uploadFile.name : '把文件拖到这里，或点击选择' }}</strong>
+            <span class="upload-drop-hint">支持 PDF / Markdown / TXT / DOCX，最大 50MB</span>
+            <span v-if="uploadFile" class="upload-drop-size">
+              {{ (uploadFile.size / 1024 / 1024).toFixed(1) }} MB
+            </span>
+          </label>
         </TFormItem>
         <TFormItem label="标题">
           <TInput v-model="uploadForm.title" aria-label="文档标题" placeholder="默认使用文件名" />

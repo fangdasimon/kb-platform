@@ -30,6 +30,22 @@ describe('router auth guard', () => {
     expect(router.currentRoute.value.name).toBe('kbs');
   });
 
+  it('redirects the root route to chat', async () => {
+    setSessionForTest(ADMIN);
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/');
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe('chat');
+  });
+
+  it('lets an employee without an admin role use chat', async () => {
+    setSessionForTest({ ...ADMIN, roles: { platformAdmin: false, knowledgeAdmin: false } });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/chat');
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe('chat');
+  });
+
   it('sends an authenticated employee without an admin role to forbidden', async () => {
     setSessionForTest({ ...ADMIN, roles: { platformAdmin: false, knowledgeAdmin: false } });
     const router = createAppRouter(createMemoryHistory());

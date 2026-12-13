@@ -17,6 +17,9 @@ async function signOut(): Promise<void> {
     <h1>无管理权限</h1>
     <p>当前账号不是平台管理员或部门知识管理员，无法进入管理端。</p>
     <p>请退出登录后，使用有管理权限的账号重新登录。</p>
-    <button class="app-signout" type="button" @click="signOut">退出登录</button>
+    <div class="forbidden-actions">
+      <RouterLink class="table-link" to="/chat">返回问答</RouterLink>
+      <button class="dev-submit" type="button" @click="signOut">退出登录</button>
+    </div>
   </section>
 </template>

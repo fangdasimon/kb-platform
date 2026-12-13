@@ -1,8 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { setSessionForTest } from '../auth/session';
 import KbListView from './KbListView.vue';
+
+function mountView(options: Parameters<typeof mount>[1] = {}) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/documents', name: 'documents', component: { template: '<div />' } },
+    ],
+  });
+  return mount(KbListView, { ...options, global: { plugins: [router] } });
+}
 
 const KB = {
   id: 'kb-1',
@@ -69,13 +81,14 @@ describe('KbListView', () => {
       directDepartments: [],
       csrfToken: 'csrf-1',
     });
-    const wrapper = mount(KbListView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
 
     expect(wrapper.text()).toContain('部门制度库');
     expect(wrapper.text()).toContain('/company/hr');
     expect(wrapper.text()).toContain('1 个例外');
     expect(wrapper.text()).toContain('HR 组、HR 子树');
+    expect(wrapper.find('a.table-link').attributes('href')).toContain('/documents?kb=kb-1');
 
     await wrapper
       .findAll('button')
@@ -98,7 +111,7 @@ describe('KbListView', () => {
       directDepartments: [],
       csrfToken: 'csrf-1',
     });
-    const wrapper = mount(KbListView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
 
     await wrapper
@@ -131,7 +144,7 @@ describe('KbListView', () => {
         }),
       ),
     );
-    const wrapper = mount(KbListView);
+    const wrapper = mountView();
     await flushPromises();
     expect(wrapper.text()).toContain('没有管理权限');
     expect(wrapper.text()).toContain('重试');
@@ -149,7 +162,7 @@ describe('KbListView', () => {
       directDepartments: [],
       csrfToken: 'csrf-1',
     });
-    const wrapper = mount(KbListView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
 
     await wrapper

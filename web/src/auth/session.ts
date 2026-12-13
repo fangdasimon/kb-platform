@@ -70,6 +70,12 @@ export async function logout(): Promise<void> {
   }
 }
 
+/** Drops the in-memory session after the server reports it is gone. */
+export function clearSession(): void {
+  state.user = null;
+  loaded = true;
+}
+
 /** Headers for authenticated writes; empty when there is no CSRF token. */
 export function csrfHeaders(): Record<string, string> {
   return state.user?.csrfToken ? { 'x-csrf-token': state.user.csrfToken } : {};

@@ -12,11 +12,11 @@ import { ApiError } from '../api/client';
 
 const RESULT_OPTIONS = [
   { label: '全部结果', value: '' },
-  { label: 'allowed', value: 'allowed' },
-  { label: 'denied', value: 'denied' },
+  { label: '允许', value: 'allowed' },
+  { label: '拒绝', value: 'denied' },
 ];
 const columns = [
-  { colKey: 'createdAt', title: '时间', width: 180 },
+  { colKey: 'createdAt', title: '时间', width: 200 },
   { colKey: 'action', title: '动作', width: 190 },
   { colKey: 'resourceType', title: '资源', width: 140 },
   { colKey: 'resourceId', title: '资源 ID', ellipsis: true },
@@ -146,45 +146,67 @@ onBeforeUnmount(() => {
     <p>仅平台管理员可查看；支持按人/资源/动作/结果/时间过滤与 keyset 分页。</p>
 
     <form class="audit-filters" @submit.prevent="reset">
-      <label for="audit-actor">操作者 ID（UUID）</label>
-      <input id="audit-actor" v-model="filters.actorId" class="dev-input" placeholder="员工 UUID" />
-      <label for="audit-resource-id">资源 ID（UUID）</label>
-      <input
-        id="audit-resource-id"
-        v-model="filters.resourceId"
-        class="dev-input"
-        placeholder="文档/KB UUID"
-      />
-      <label for="audit-action">动作</label>
-      <input
-        id="audit-action"
-        v-model="filters.action"
-        class="dev-input"
-        placeholder="例如 qa.answer"
-      />
-      <label for="audit-resource">资源类型</label>
-      <input
-        id="audit-resource"
-        v-model="filters.resourceType"
-        class="dev-input"
-        placeholder="document / knowledge_base"
-      />
-      <label for="audit-from">开始时间（ISO）</label>
-      <input
-        id="audit-from"
-        v-model="filters.from"
-        class="dev-input"
-        placeholder="2026-12-01T00:00:00Z"
-      />
-      <label for="audit-to">结束时间（ISO）</label>
-      <input
-        id="audit-to"
-        v-model="filters.to"
-        class="dev-input"
-        placeholder="2026-12-31T23:59:59Z"
-      />
-      <TSelect v-model="filters.result" aria-label="结果筛选" :options="RESULT_OPTIONS" />
-      <TButton theme="primary" type="submit" :loading="loading">查询</TButton>
+      <div class="filter-field">
+        <label for="audit-actor">操作者 ID（UUID）</label>
+        <input
+          id="audit-actor"
+          v-model="filters.actorId"
+          class="dev-input"
+          placeholder="员工 UUID"
+        />
+      </div>
+      <div class="filter-field">
+        <label for="audit-resource-id">资源 ID（UUID）</label>
+        <input
+          id="audit-resource-id"
+          v-model="filters.resourceId"
+          class="dev-input"
+          placeholder="文档/KB UUID"
+        />
+      </div>
+      <div class="filter-field">
+        <label for="audit-action">动作</label>
+        <input
+          id="audit-action"
+          v-model="filters.action"
+          class="dev-input"
+          placeholder="例如 qa.answer"
+        />
+      </div>
+      <div class="filter-field">
+        <label for="audit-resource">资源类型</label>
+        <input
+          id="audit-resource"
+          v-model="filters.resourceType"
+          class="dev-input"
+          placeholder="document / knowledge_base"
+        />
+      </div>
+      <div class="filter-field">
+        <label for="audit-from">开始时间（ISO）</label>
+        <input
+          id="audit-from"
+          v-model="filters.from"
+          class="dev-input"
+          placeholder="2026-12-01T00:00:00Z"
+        />
+      </div>
+      <div class="filter-field">
+        <label for="audit-to">结束时间（ISO）</label>
+        <input
+          id="audit-to"
+          v-model="filters.to"
+          class="dev-input"
+          placeholder="2026-12-31T23:59:59Z"
+        />
+      </div>
+      <div class="filter-field">
+        <span class="filter-label">结果</span>
+        <TSelect v-model="filters.result" aria-label="结果筛选" :options="RESULT_OPTIONS" />
+      </div>
+      <div class="filter-actions">
+        <TButton theme="primary" type="submit" :loading="loading">查询</TButton>
+      </div>
     </form>
 
     <div v-if="error" class="page-error" role="alert">
@@ -196,7 +218,7 @@ onBeforeUnmount(() => {
       <template #createdAt="{ row }">{{ formatDate(row.createdAt) }}</template>
       <template #result="{ row }">
         <TTag :theme="row.result === 'denied' ? 'danger' : 'success'" variant="light">
-          {{ row.result }}
+          {{ row.result === 'denied' ? '拒绝' : '允许' }}
         </TTag>
       </template>
       <template #empty>

@@ -20,19 +20,36 @@ export function createAppRouter(
         component: () => import('./pages/ForbiddenPage.vue'),
         meta: { public: true },
       },
-      { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
-      { path: '/kbs', name: 'kbs', component: () => import('./pages/KbListView.vue') },
+      { path: '/', redirect: '/chat' },
+      {
+        path: '/chat',
+        name: 'chat',
+        component: () => import('./pages/ChatPage.vue'),
+        meta: { title: '问答' },
+      },
+      {
+        path: '/kbs',
+        name: 'kbs',
+        component: () => import('./pages/KbListView.vue'),
+        meta: { title: '知识库', admin: true },
+      },
       {
         path: '/documents',
         name: 'documents',
         component: () => import('./pages/DocumentsView.vue'),
+        meta: { title: '文档', admin: true },
       },
-      { path: '/preview', name: 'preview', component: () => import('./pages/PreviewPage.vue') },
+      {
+        path: '/preview',
+        name: 'preview',
+        component: () => import('./pages/PreviewPage.vue'),
+        meta: { title: '权限预览', admin: true },
+      },
       {
         path: '/audit',
         name: 'audit',
         component: () => import('./pages/AuditPage.vue'),
-        meta: { platformAdmin: true },
+        meta: { title: '审计日志', admin: true, platformAdmin: true },
       },
       {
         path: '/:pathMatch(.*)*',
@@ -59,7 +76,7 @@ export function createAppRouter(
       return { name: 'login', query: { redirect: to.fullPath } };
     }
     const canManage = state.user.roles.platformAdmin || state.user.roles.knowledgeAdmin;
-    if (!canManage) {
+    if (to.meta.admin === true && !canManage) {
       return { name: 'forbidden' };
     }
     if (to.meta.platformAdmin === true && !state.user.roles.platformAdmin) {

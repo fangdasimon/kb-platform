@@ -13,6 +13,20 @@ interface ErrorEnvelope {
   error?: { code?: string; message?: string };
 }
 
+type UnauthorizedHandler = (error: ApiError) => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+/** Registers the app-wide reaction to an expired/invalid server session. */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler;
+}
+
+export function notifyUnauthorized(error: ApiError): void {
+  if (error.status === 401 && error.code === 'UNAUTHENTICATED') {
+    unauthorizedHandler?.(error);
+  }
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     credentials: 'same-origin',
@@ -28,11 +42,13 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
   const body = (await response.json().catch(() => ({}))) as T & ErrorEnvelope;
   if (!response.ok) {
-    throw new ApiError(
+    const error = new ApiError(
       response.status,
       body.error?.code ?? 'HTTP_ERROR',
       body.error?.message ?? `request failed with ${response.status}`,
     );
+    notifyUnauthorized(error);
+    throw error;
   }
   return body;
 }

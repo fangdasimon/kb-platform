@@ -72,14 +72,14 @@ const aclGroupOptions = computed(() =>
 );
 
 const columns = [
-  { colKey: 'name', title: '名称', ellipsis: true },
-  { colKey: 'ownerDeptPath', title: '所属部门', ellipsis: true },
-  { colKey: 'defaultPermission', title: '默认权限' },
-  { colKey: 'classification', title: '密级' },
-  { colKey: 'aclGroupIds', title: '例外 ACL' },
-  { colKey: 'effectiveAclLabel', title: '有效 ACL' },
-  { colKey: 'updatedAt', title: '更新时间' },
-  { colKey: 'op', title: '操作', width: 90 },
+  { colKey: 'name', title: '名称', ellipsis: true, minWidth: 260 },
+  { colKey: 'ownerDeptPath', title: '所属部门', ellipsis: true, minWidth: 120 },
+  { colKey: 'defaultPermission', title: '默认权限', width: 90 },
+  { colKey: 'classification', title: '密级', width: 110 },
+  { colKey: 'aclGroupIds', title: '例外 ACL', width: 100 },
+  { colKey: 'effectiveAclLabel', title: '有效 ACL', minWidth: 140, ellipsis: true },
+  { colKey: 'updatedAt', title: '更新时间', width: 140 },
+  { colKey: 'op', title: '操作', width: 100 },
 ];
 
 const tableRows = computed(() =>
@@ -250,6 +250,12 @@ onMounted(load);
       </template>
       <template #updatedAt="{ row }">{{ formatDate(row.updatedAt) }}</template>
       <template #op="{ row }">
+        <RouterLink
+          class="table-link"
+          :to="{ name: 'documents', query: { kb: row.id } }"
+          :aria-label="`查看 ${row.name} 的文档`"
+          >文档</RouterLink
+        >
         <TButton variant="text" :aria-label="`编辑 ${row.name}`" @click="openEdit(row)"
           >编辑</TButton
         >
