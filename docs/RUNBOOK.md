@@ -442,7 +442,7 @@ TRUST_PROXY=loopback,uniquelocal         # 或更精确的 Docker/反代网段
 - 本地前置：Postgres/Redis/MinIO 已启动（compose）、已执行 `pnpm migrate`、首次安装浏览器 `pnpm exec playwright install chromium`。
 - 运行：`pnpm test:ui`。它会构建 API 与 web（`VITE_AUTH_DEV_MODE=true`），由 `scripts/web-e2e-server.cjs` 写入确定性 fixture 并启动 3100 端口的测试 API，再跑 `test/ui/*.spec.ts`。
 - Fixture：`test/fixtures/ui-e2e.json`（固定 UUID/union id），员工 `ui-e2e-admin` / `ui-e2e-kb-admin` / `ui-e2e-employee`；不调用模型，不改生产库结构。
-- 覆盖：未登录跳转 `/ui/login?redirect=…`；键盘 Skip link + 表单登录；平台管理员/知识管理员/普通员工的路由与菜单；员工网页问答（mock SSE，答案 + 参考来源）；会话过期跳登录并提示；浏览器主流程（创建 KB → 拖拽/选择上传 → 保存文档 ACL → 权限预览 → 审计过滤）；权限预览 allow/deny 原因；CSP/X-Frame-Options/nosniff、HttpOnly+SameSite+CSRF 403/200；320/768/1024/1440 四个宽度下问答/登录/知识库/文档/预览/审计页无横向滚动；对话框焦点进入、Tab 循环、Esc 返回触发按钮。
+- 覆盖：未登录跳转 `/ui/login?redirect=…`；键盘 Skip link + 表单登录；平台管理员/知识管理员/普通员工的路由与菜单；员工网页问答（mock SSE，答案 + 参考来源）；会话过期跳登录并提示；浏览器主流程（创建 KB → 拖拽上传（选择上传见单测） → 保存文档 ACL → 权限预览 → 审计过滤）；权限预览 allow/deny 原因；CSP/X-Frame-Options/nosniff、HttpOnly+SameSite+CSRF 403/200；320/768/1024/1440 四个宽度下问答/登录/知识库/文档/预览/审计页无横向滚动；对话框焦点进入、Tab 循环、Esc 返回触发按钮。
 - CI：`ui` job（Postgres + Redis + MinIO + dbmate + Chromium + `pnpm test:ui`）；失败上传 `playwright-report/` 与 `test-results/`。
 - 安全头：API 对所有响应设置 `Content-Security-Policy`（`default-src 'self'`、`frame-ancestors 'none'`、`form-action 'self'`、`style-src 'unsafe-inline'` 供 TDesign）、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Permissions-Policy`。HSTS 只由 `web-entry` 对非 localhost 主机下发（§2.11）。
 - 注意：`VITE_AUTH_DEV_MODE=true` 仅用于 E2E 构建；生产镜像不加该变量，`/auth/dev-login` 仍返回 404。

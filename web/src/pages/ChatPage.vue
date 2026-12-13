@@ -64,11 +64,15 @@ function scrollToBottom(): void {
 }
 
 function displayText(message: ChatMessage): string {
-  let text = message.text.replace(/<ref\b[^>]*\/?>/gi, '');
-  // Hide a citation tag that is still split across streaming tokens.
-  const open = text.toLowerCase().lastIndexOf('<ref');
-  if (open >= 0 && !text.slice(open).includes('>')) {
-    text = text.slice(0, open);
+  let text = message.text.replace(/<ref\b[^>]*\/?>/gi, '').replace(/<\/ref\s*>/gi, '');
+  // Hide a tag that is still arriving. The tail may be `<`, `<r`, `<re`,
+  // `<ref`, or `<ref id=`; only truncate when it is a real prefix.
+  const open = text.toLowerCase().lastIndexOf('<');
+  if (open >= 0) {
+    const tail = text.slice(open).toLowerCase();
+    if (!tail.includes('>') && /^<(?:r(?:e(?:f(?:\s[^>]*)?)?)?)?$/.test(tail)) {
+      text = text.slice(0, open);
+    }
   }
   return text.replace(/\n\n参考资料(?:（检索命中）)?：[\s\S]*$/, '').trim();
 }

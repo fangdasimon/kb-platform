@@ -108,6 +108,68 @@ describe('ChatPage', () => {
     wrapper.unmount();
   });
 
+  it('hides partial citation prefixes when the stream ends early', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          sseResponse([
+            'event: answer\ndata: {"text":"年假有 10 天<"}\n\n',
+            'event: answer\ndata: {"text":"re"}\n\n',
+          ]),
+        ),
+    );
+    const wrapper = mountPage();
+    await wrapper.find('#chat-input').setValue('年假有几天？');
+    await wrapper.find('button[aria-label="发送"]').trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('年假有 10 天'));
+
+    expect(wrapper.text()).not.toContain('<re');
+    expect(wrapper.text()).not.toContain('<ref');
+    wrapper.unmount();
+  });
+
+  it('hides partial citation prefixes after an error and strips closing tags', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          sseResponse([
+            'event: answer\ndata: {"text":"年假有 10 天<ref id="}\n\n',
+            'event: error\ndata: {"code":"QA_FAILED","message":"抱歉，处理失败，请稍后重试。"}\n\n',
+          ]),
+        ),
+    );
+    const wrapper = mountPage();
+    await wrapper.find('#chat-input').setValue('年假有几天？');
+    await wrapper.find('button[aria-label="发送"]').trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('抱歉，回答失败'));
+    expect(wrapper.text()).not.toContain('<ref');
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          sseResponse([
+            'event: complete\ndata: {"messageId":"m","answer":"年假有 10 天</ref>","references":[]}\n\n',
+          ]),
+        ),
+    );
+    const clean = mountPage();
+    await clean.find('#chat-input').setValue('年假有几天？');
+    await clean.find('button[aria-label="发送"]').trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(clean.text()).toContain('年假有 10 天'));
+    expect(clean.text()).not.toContain('</ref>');
+    clean.unmount();
+    wrapper.unmount();
+  });
+
   it('does not send on Shift+Enter or while an IME is composing', async () => {
     const fetchMock = vi
       .fn()
