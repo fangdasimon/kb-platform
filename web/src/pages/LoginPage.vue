@@ -18,9 +18,11 @@ const devMode = import.meta.env.DEV || import.meta.env.VITE_AUTH_DEV_MODE === 't
 const oauthError = computed(() =>
   route.query.error ? '飞书登录失败，请重试或联系管理员。' : null,
 );
+const expired = computed(() => route.query.expired === '1');
 
 function redirectTarget(): string {
-  return sanitizeRedirect(route.query.redirect, globalThis.location.origin);
+  const target = sanitizeRedirect(route.query.redirect, globalThis.location.origin);
+  return target === '/' ? '/chat' : target;
 }
 
 async function submit(): Promise<void> {
@@ -47,8 +49,10 @@ function feishuLogin(): void {
 <template>
   <section class="login-page">
     <TCard class="login-card">
-      <h1 class="login-title">企业知识助手 · 管理端</h1>
-      <p class="login-intro">使用飞书账号登录；本地开发可使用 union id。</p>
+      <div class="login-brand"><span class="login-logo">知</span><span>企业知识助手</span></div>
+      <h1 class="login-title">登录后直接问制度</h1>
+      <p class="login-intro">答案来自公司文档并带引用；有管理权限的账号还可维护知识库与文档。</p>
+      <TAlert v-if="expired" theme="warning" message="登录已过期，请重新登录后继续。" />
       <TAlert v-if="oauthError" theme="error" :message="oauthError" />
       <div class="login-actions">
         <TButton theme="primary" size="large" block @click="feishuLogin">使用飞书登录</TButton>

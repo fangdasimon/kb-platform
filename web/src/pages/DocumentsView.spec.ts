@@ -1,8 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { setSessionForTest } from '../auth/session';
 import DocumentsView from './DocumentsView.vue';
+
+function mountView(options: Parameters<typeof mount>[1] = {}) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/documents', component: { template: '<div />' } },
+    ],
+  });
+  return mount(DocumentsView, { ...options, global: { plugins: [router] } });
+}
 
 const KB = {
   id: 'kb-1',
@@ -111,7 +123,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mount(DocumentsView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
 
     expect(wrapper.text()).toContain('年假制度.pdf');
@@ -138,7 +150,7 @@ describe('DocumentsView', () => {
       directDepartments: [],
       csrfToken: 'csrf-1',
     });
-    const wrapper = mount(DocumentsView);
+    const wrapper = mountView();
     await flushPromises();
     const documentCalls = () =>
       fetchMock.mock.calls.filter(([path]) => String(path).includes('/documents?')).length;
@@ -165,7 +177,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mount(DocumentsView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
 
     await wrapper
@@ -209,7 +221,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mount(DocumentsView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
 
     await wrapper
@@ -302,7 +314,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mount(DocumentsView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
 
     const buttonFor = (title: string) =>
@@ -339,7 +351,7 @@ describe('DocumentsView', () => {
         }),
       ),
     );
-    const wrapper = mount(DocumentsView);
+    const wrapper = mountView();
     await flushPromises();
     expect(wrapper.text()).toContain('没有管理权限');
     expect(wrapper.text()).toContain('重试');
@@ -370,7 +382,7 @@ describe('DocumentsView', () => {
         return Promise.resolve(new Response('{}', { status: 404 }));
       }),
     );
-    const wrapper = mount(DocumentsView);
+    const wrapper = mountView();
     await flushPromises();
     expect(wrapper.text()).toContain('PARSE_FAILED');
     wrapper.unmount();
@@ -422,7 +434,7 @@ describe('DocumentsView', () => {
     );
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mount(DocumentsView, { attachTo: host });
+    const wrapper = mountView({ attachTo: host });
     await flushPromises();
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
 

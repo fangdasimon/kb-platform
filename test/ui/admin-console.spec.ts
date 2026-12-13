@@ -74,7 +74,7 @@ test('unauthenticated routes redirect, keyboard works, and admin sees the consol
   const errors = collectConsoleErrors(page);
   await page.goto('/ui/kbs');
   await expect(page).toHaveURL(/\/ui\/login\?redirect=/);
-  await expect(page.getByRole('heading', { name: '企业知识助手 · 管理端' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '登录后直接问制度' })).toBeVisible();
 
   await page.keyboard.press('Tab');
   await expect(page.locator(':focus')).toHaveText('跳到主内容');
@@ -284,6 +284,43 @@ test('the create dialog traps focus and restores it on escape', async ({ page })
   await expect(trigger).toBeFocused();
 });
 
+test('an employee asks a question and sees the streamed answer with sources', async ({ page }) => {
+  await loginAt(page, '/ui/chat', fixtures.unions.employee, /\/ui\/chat$/);
+  await expect(page.getByRole('heading', { name: '问制度，直接得到带引用的答案' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '知识库' })).toHaveCount(0);
+
+  await page.route('**/qa/stream', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream; charset=utf-8',
+      body: [
+        'event: answer\ndata: {"text":"年假有 10 天"}\n\n',
+        'event: references\ndata: [{"chunkId":"chunk-1","documentId":"00000000-0000-4000-8000-0000000e1001","title":"UI 员工手册","similarity":0.92}]\n\n',
+        'event: complete\ndata: {"messageId":"msg-1","answer":"年假有 10 天","references":[{"chunkId":"chunk-1","documentId":"00000000-0000-4000-8000-0000000e1001","title":"UI 员工手册","similarity":0.92}]}\n\n',
+      ].join(''),
+    }),
+  );
+
+  await page.getByLabel('输入问题').fill('年假有几天？');
+  await page.getByRole('button', { name: '发送' }).click();
+  await expect(page.getByText('年假有 10 天')).toBeVisible();
+  await expect(page.getByText('UI 员工手册')).toBeVisible();
+  await expect(page.getByText('参考来源')).toBeVisible();
+});
+
+test('an expired session redirects to login with a friendly message', async ({ page, context }) => {
+  await loginAt(page, '/ui/kbs', fixtures.unions.admin, /\/ui\/kbs$/);
+  await context.clearCookies();
+
+  await page
+    .getByRole('navigation', { name: '主导航' })
+    .getByRole('link', { name: '文档', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/ui\/login\?.*expired=1/);
+  await expect(page.getByText('登录已过期，请重新登录后继续。')).toBeVisible();
+  await expect(page.getByText('session cookie is required')).toHaveCount(0);
+});
+
 for (const viewport of [
   { width: 320, height: 800 },
   { width: 768, height: 1024 },
@@ -300,9 +337,9 @@ for (const viewport of [
 
     await page.getByLabel('本地开发 union id').fill(fixtures.unions.admin);
     await page.getByRole('button', { name: '开发登录' }).click();
-    await expect(page).toHaveURL(/\/ui\/$/);
+    await expect(page).toHaveURL(/\/ui\/chat$/);
 
-    for (const path of ['/ui/kbs', '/ui/documents', '/ui/preview', '/ui/audit']) {
+    for (const path of ['/ui/chat', '/ui/kbs', '/ui/documents', '/ui/preview', '/ui/audit']) {
       await page.goto(path);
       await expect(page.getByRole('heading').first()).toBeVisible();
       expect(

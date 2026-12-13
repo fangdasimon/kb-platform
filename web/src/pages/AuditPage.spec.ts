@@ -36,7 +36,7 @@ describe('AuditPage', () => {
     const wrapper = mount(AuditPage);
     await flushPromises();
     expect(wrapper.text()).toContain('qa.answer');
-    expect(wrapper.text()).toContain('denied');
+    expect(wrapper.text()).toContain('拒绝');
     expect(wrapper.text()).toContain('ACL_DENIED');
   });
   it('sends all filters and validates UUID/ISO values', async () => {
