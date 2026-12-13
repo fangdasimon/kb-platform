@@ -78,6 +78,23 @@ describe('streamQuestion', () => {
     });
   });
 
+  it('handles CRLF split across stream chunks', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          sseResponse([
+            'event: answer\r\ndata: {"text":"年假"}\r',
+            '\n\r\nevent: complete\r\ndata: {"messageId":"m","answer":"年假","references":[]}\r\n\r\n',
+          ]),
+        ),
+    );
+
+    const result = await streamQuestion({ question: '年假', sessionId: 's' }, {});
+    expect(result.answer).toBe('年假');
+  });
+
   it('throws the server error frame', async () => {
     vi.stubGlobal(
       'fetch',

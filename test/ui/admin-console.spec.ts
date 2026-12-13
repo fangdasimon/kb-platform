@@ -91,6 +91,17 @@ test('unauthenticated routes redirect, keyboard works, and admin sees the consol
   expect(errors).toEqual([]);
 });
 
+test('a KB row link opens documents with that KB selected', async ({ page }) => {
+  await loginAt(page, '/ui/kbs', fixtures.unions.admin, /\/ui\/kbs$/);
+  const response = page.waitForResponse(
+    (candidate) =>
+      new URL(candidate.url()).pathname === `/admin/kbs/${fixtures.kbs.primary}/documents`,
+  );
+  await page.getByRole('link', { name: `查看 ${fixtures.names.kbPrimary} 的文档` }).click();
+  await expect(page).toHaveURL(new RegExp(`/ui/documents\\?kb=${fixtures.kbs.primary}`));
+  expect((await response).status()).toBe(200);
+});
+
 test('knowledge admin only sees managed knowledge bases and cannot open audit', async ({
   page,
 }) => {
@@ -218,7 +229,13 @@ test('browser main flow: create KB, upload, save ACL, preview, audit', async ({ 
   await expect(uploadDialog).toBeVisible();
   await assertDialogFocusTrap(page, uploadDialog);
 
-  await uploadDialog.locator('input[type=file]').setInputFiles('test/fixtures/ui-upload.md');
+  const dataTransfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['# UI E2E'], 'ui-e2e.md', { type: 'text/markdown' }));
+    return transfer;
+  });
+  await uploadDialog.locator('.upload-drop').dispatchEvent('drop', { dataTransfer });
+  await expect(uploadDialog.getByText('ui-e2e.md')).toBeVisible();
   const docTitle = `UI E2E 上传文档 ${Date.now()}`;
   await uploadDialog.getByLabel('文档标题').locator('input').fill(docTitle);
   const uploadResponse = page.waitForResponse(

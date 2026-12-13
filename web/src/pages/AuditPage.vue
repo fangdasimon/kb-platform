@@ -12,8 +12,8 @@ import { ApiError } from '../api/client';
 
 const RESULT_OPTIONS = [
   { label: '全部结果', value: '' },
-  { label: 'allowed', value: 'allowed' },
-  { label: 'denied', value: 'denied' },
+  { label: '允许', value: 'allowed' },
+  { label: '拒绝', value: 'denied' },
 ];
 const columns = [
   { colKey: 'createdAt', title: '时间', width: 200 },

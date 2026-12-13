@@ -186,24 +186,6 @@ async function main() {
           update: {},
         });
 
-        // Give the demo employee read access to the demo department subtree so
-        // the web/Feishu Q&A demo can retrieve the seeded documents.
-        await tx.aclGroupMember.upsert({
-          where: {
-            groupId_subjectType_subjectId: {
-              groupId: subtreeGroup.id,
-              subjectType: 'employee',
-              subjectId: demoEmployee.id,
-            },
-          },
-          create: {
-            groupId: subtreeGroup.id,
-            subjectType: 'employee',
-            subjectId: demoEmployee.id,
-          },
-          update: {},
-        });
-
         const kbName = `演示知识库（${KB_ID.slice(-8)}）`;
         await tx.knowledgeBase.upsert({
           where: { id: KB_ID },

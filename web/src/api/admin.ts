@@ -1,4 +1,4 @@
-import { apiFetch, ApiError } from './client';
+import { apiFetch, ApiError, notifyUnauthorized } from './client';
 import { csrfHeaders } from '../auth/session';
 
 export interface KnowledgeBase {
@@ -184,11 +184,13 @@ export async function uploadDocument(input: UploadDocumentInput): Promise<{
     error?: { code?: string; message?: string };
   };
   if (!response.ok || !body.documentId || !body.taskId) {
-    throw new ApiError(
+    const error = new ApiError(
       response.status,
       body.error?.code ?? 'UPLOAD_FAILED',
       body.error?.message ?? '上传失败',
     );
+    notifyUnauthorized(error);
+    throw error;
   }
   return { documentId: body.documentId, taskId: body.taskId };
 }

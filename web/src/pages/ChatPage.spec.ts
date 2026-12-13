@@ -84,6 +84,107 @@ describe('ChatPage', () => {
     wrapper.unmount();
   });
 
+  it('hides citation tags even when they are split across tokens', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          sseResponse([
+            'event: answer\ndata: {"text":"年假有 10 天"}\n\n',
+            'event: answer\ndata: {"text":"<ref id="}\n\n',
+            'event: answer\ndata: {"text":"\\"c1\\"/>"}\n\n',
+            'event: complete\ndata: {"messageId":"msg-1","answer":"年假有 10 天<ref id=\\"c1\\"/>","references":[]}\n\n',
+          ]),
+        ),
+    );
+    const wrapper = mountPage();
+    await wrapper.find('#chat-input').setValue('年假有几天？');
+    await wrapper.find('button[aria-label="发送"]').trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('年假有 10 天'));
+
+    expect(wrapper.text()).not.toContain('<ref');
+    wrapper.unmount();
+  });
+
+  it('does not send on Shift+Enter or while an IME is composing', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        sseResponse([
+          'event: complete\ndata: {"messageId":"msg-1","answer":"答案","references":[]}\n\n',
+        ]),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = mountPage();
+    const input = wrapper.find('#chat-input');
+    await input.setValue('问题');
+
+    await input.trigger('keydown', { key: 'Enter', shiftKey: true });
+    await input.trigger('keydown', { key: 'Enter', isComposing: true });
+    await flushPromises();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await input.trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    wrapper.unmount();
+  });
+
+  it('stops a stream and shows a stopped state', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            );
+          }),
+      ),
+    );
+    const wrapper = mountPage();
+    await wrapper.find('#chat-input').setValue('问题');
+    await wrapper.find('button[aria-label="发送"]').trigger('click');
+    await flushPromises();
+    await wrapper.find('button[aria-label="停止生成"]').trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('已停止生成。'));
+    wrapper.unmount();
+  });
+
+  it('retries the last question after an error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          sseResponse([
+            'event: error\ndata: {"code":"QA_FAILED","message":"抱歉，处理失败，请稍后重试。"}\n\n',
+          ]),
+        )
+        .mockResolvedValueOnce(
+          sseResponse([
+            'event: complete\ndata: {"messageId":"msg-2","answer":"重试成功","references":[]}\n\n',
+          ]),
+        ),
+    );
+    const wrapper = mountPage();
+    await wrapper.find('#chat-input').setValue('年假有几天？');
+    await wrapper.find('button[aria-label="发送"]').trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('抱歉，回答失败'));
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === '重试')!
+      .trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('重试成功'));
+    wrapper.unmount();
+  });
+
   it('starts a new conversation and clears messages', async () => {
     vi.stubGlobal(
       'fetch',

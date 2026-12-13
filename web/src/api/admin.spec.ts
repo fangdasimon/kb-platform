@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { setSessionForTest } from '../auth/session';
 import { uploadDocument } from './admin';
+import { setUnauthorizedHandler } from './client';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  setUnauthorizedHandler(null);
 });
 
 describe('uploadDocument', () => {
@@ -59,6 +61,35 @@ describe('uploadDocument', () => {
     });
     await expect(uploadDocument({ kbId: 'kb-1', file, classification: 1 })).rejects.toThrow(/50MB/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('notifies the app when the upload has no session', async () => {
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'expired' } }), {
+          status: 401,
+        }),
+      ),
+    );
+
+    await expect(
+      uploadDocument({
+        kbId: 'kb-1',
+        file: new File(['x'], 'a.md', { type: 'text/markdown' }),
+        classification: 1,
+      }),
+    ).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it('omits the ACL override header when inheriting', async () => {

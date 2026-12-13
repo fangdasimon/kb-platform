@@ -568,6 +568,13 @@ select {
   border-radius: 6px;
 }
 
+.forbidden-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
 .table-link:hover,
 .table-link:focus-visible {
   background: var(--kb-brand-soft);
@@ -729,9 +736,26 @@ select {
 }
 
 .chat-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 8px 0 0;
   color: #c62828;
   font-size: 13px;
+}
+
+.retry-button {
+  padding: 2px 10px;
+  border: 1px solid #e5a6a6;
+  border-radius: 7px;
+  background: #fff;
+  color: #b42318;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.retry-button:hover {
+  background: #fff5f5;
 }
 
 .sources {
@@ -903,9 +927,11 @@ select {
 }
 
 .upload-drop:hover,
-.upload-drop.is-active {
+.upload-drop.is-active,
+.upload-drop:focus-within {
   border-color: var(--kb-brand);
   background: var(--kb-brand-soft);
+  box-shadow: 0 0 0 3px rgba(0, 82, 217, 0.1);
 }
 
 .upload-drop-icon {

@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { setSessionForTest } from '../auth/session';
 import DocumentsView from './DocumentsView.vue';
 
-function mountView(options: Parameters<typeof mount>[1] = {}) {
+async function mountView(options: Parameters<typeof mount>[1] = {}, initialPath = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -13,6 +13,8 @@ function mountView(options: Parameters<typeof mount>[1] = {}) {
       { path: '/documents', component: { template: '<div />' } },
     ],
   });
+  await router.push(initialPath);
+  await router.isReady();
   return mount(DocumentsView, { ...options, global: { plugins: [router] } });
 }
 
@@ -123,7 +125,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mountView({ attachTo: host });
+    const wrapper = await mountView({ attachTo: host });
     await flushPromises();
 
     expect(wrapper.text()).toContain('年假制度.pdf');
@@ -150,7 +152,7 @@ describe('DocumentsView', () => {
       directDepartments: [],
       csrfToken: 'csrf-1',
     });
-    const wrapper = mountView();
+    const wrapper = await mountView();
     await flushPromises();
     const documentCalls = () =>
       fetchMock.mock.calls.filter(([path]) => String(path).includes('/documents?')).length;
@@ -177,7 +179,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mountView({ attachTo: host });
+    const wrapper = await mountView({ attachTo: host });
     await flushPromises();
 
     await wrapper
@@ -210,6 +212,71 @@ describe('DocumentsView', () => {
     host.remove();
   });
 
+  it('rejects unsupported file types before upload', async () => {
+    const fetchMock = mockApi();
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const wrapper = await mountView({ attachTo: host });
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === '上传文档')!
+      .trigger('click');
+    await flushPromises();
+
+    const input = document.body.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], '恶意.exe', { type: 'application/octet-stream' })],
+    });
+    input.dispatchEvent(new Event('change'));
+    await flushPromises();
+
+    expect(document.body.textContent).toContain('仅支持 PDF / Markdown / TXT / DOCX');
+    expect(fetchMock.mock.calls.filter(([path]) => path === '/documents')).toHaveLength(0);
+    wrapper.unmount();
+    host.remove();
+  });
+
+  it('selects the knowledge base from the ?kb= query', async () => {
+    const second = { ...KB, id: 'kb-2', name: '第二知识库' };
+    const fetchMock = vi.fn((path: string) => {
+      if (path === '/admin/kbs?scope=managed') {
+        return Promise.resolve(new Response(JSON.stringify([second, KB]), { status: 200 }));
+      }
+      if (path.startsWith('/admin/acl-groups')) {
+        return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+      }
+      if (path.startsWith('/admin/kbs/kb-1/documents')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: [], nextCursor: null }), { status: 200 }),
+        );
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setSessionForTest({
+      employeeId: 'admin-1',
+      name: 'Admin',
+      roles: { platformAdmin: true, knowledgeAdmin: false },
+      directDepartments: [],
+      csrfToken: 'csrf-1',
+    });
+    const wrapper = await mountView({}, '/documents?kb=kb-1');
+    await flushPromises();
+
+    const documentPaths = fetchMock.mock.calls.map(([path]) => String(path));
+    expect(documentPaths.some((path) => path.startsWith('/admin/kbs/kb-1/documents'))).toBe(true);
+    expect(documentPaths.some((path) => path.startsWith('/admin/kbs/kb-2/documents'))).toBe(false);
+    wrapper.unmount();
+  });
+
   it('uploads a file with CSRF and KB headers then refreshes', async () => {
     const fetchMock = mockApi();
     setSessionForTest({
@@ -221,7 +288,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mountView({ attachTo: host });
+    const wrapper = await mountView({ attachTo: host });
     await flushPromises();
 
     await wrapper
@@ -314,7 +381,7 @@ describe('DocumentsView', () => {
     });
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mountView({ attachTo: host });
+    const wrapper = await mountView({ attachTo: host });
     await flushPromises();
 
     const buttonFor = (title: string) =>
@@ -351,7 +418,7 @@ describe('DocumentsView', () => {
         }),
       ),
     );
-    const wrapper = mountView();
+    const wrapper = await mountView();
     await flushPromises();
     expect(wrapper.text()).toContain('没有管理权限');
     expect(wrapper.text()).toContain('重试');
@@ -382,7 +449,7 @@ describe('DocumentsView', () => {
         return Promise.resolve(new Response('{}', { status: 404 }));
       }),
     );
-    const wrapper = mountView();
+    const wrapper = await mountView();
     await flushPromises();
     expect(wrapper.text()).toContain('PARSE_FAILED');
     wrapper.unmount();
@@ -434,7 +501,7 @@ describe('DocumentsView', () => {
     );
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const wrapper = mountView({ attachTo: host });
+    const wrapper = await mountView({ attachTo: host });
     await flushPromises();
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
 

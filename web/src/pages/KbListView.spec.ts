@@ -88,6 +88,7 @@ describe('KbListView', () => {
     expect(wrapper.text()).toContain('/company/hr');
     expect(wrapper.text()).toContain('1 个例外');
     expect(wrapper.text()).toContain('HR 组、HR 子树');
+    expect(wrapper.find('a.table-link').attributes('href')).toContain('/documents?kb=kb-1');
 
     await wrapper
       .findAll('button')

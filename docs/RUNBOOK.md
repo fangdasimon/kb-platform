@@ -313,7 +313,7 @@ pnpm retention:cleanup --apply    # 按 RETENTION_BATCH_SIZE 分批删除
 - 开发：`pnpm web:dev` 启动 Vite（5173），`/admin`、`/auth`、`/documents`、`/qa`、`/health` 代理到 `127.0.0.1:3000`；访问 http://localhost:5173/ui/ 。
 - 校验：`pnpm web:lint`、`pnpm web:typecheck`、`pnpm web:test`；`pnpm verify` 会一并执行。
 - Docker：镜像构建阶段同时产出 `web/dist`，运行时由 `api` 容器托管；验证 `curl -I http://localhost:3000/ui/` 为 200，`/ui/kbs` 深链返回 `index.html`。
-- 路由约定：SPA 只占 `/ui/*`；`/` 302 到 `/ui/chat`，登录后默认进入问答；`/admin`、`/auth`、`/documents`、`/health`、`/metrics` 仍是后端 API。
+- 路由约定：SPA 只占 `/ui/*`；`/` 302 到 `/ui/`，SPA 再进入 `/ui/chat`；`/admin`、`/auth`、`/documents`、`/health`、`/metrics` 仍是后端 API。
 
 ### 2.10 管理端认证（T-050）
 
@@ -336,9 +336,9 @@ curl -X POST http://localhost:3000/auth/logout -H 'cookie: kb_session=<id>'   -H
 管理端登录与路由（T-053）：
 
 - `/ui/login`：生产显示「使用飞书登录」；开发构建（Vite `DEV` 或 `VITE_AUTH_DEV_MODE=true`）额外显示 union id 开发登录。
-- 路由守卫：未登录跳 `/ui/login?redirect=<path>`；已登录但无管理角色显示 `/ui/forbidden`；未知路径显示 404。
+- 路由守卫：未登录跳 `/ui/login?redirect=<path>`；无管理角色默认进入 `/ui/chat`，访问管理路由显示 `/ui/forbidden`；未知路径显示 404。
 - `redirect` 仅 dev 登录回跳；飞书 OAuth 回调固定回 `/ui/`（生产深链回跳列入后续）。
-- 右上角「退出登录」调用 `POST /auth/logout`（带 `x-csrf-token`），成功后回登录页。
+- 左侧栏底部「退出登录」调用 `POST /auth/logout`（带 `x-csrf-token`），成功后回登录页。
 - 页面内的写请求使用 `/auth/me` 下发的 CSRF token（`x-csrf-token`），Cookie 由浏览器自动携带。
 
 权限预览与审计页（T-056）：

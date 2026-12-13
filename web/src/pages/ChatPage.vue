@@ -64,7 +64,13 @@ function scrollToBottom(): void {
 }
 
 function displayText(message: ChatMessage): string {
-  return message.text.replace(/\n\n参考资料(?:（检索命中）)?：[\s\S]*$/, '').trim();
+  let text = message.text.replace(/<ref\b[^>]*\/?>/gi, '');
+  // Hide a citation tag that is still split across streaming tokens.
+  const open = text.toLowerCase().lastIndexOf('<ref');
+  if (open >= 0 && !text.slice(open).includes('>')) {
+    text = text.slice(0, open);
+  }
+  return text.replace(/\n\n参考资料(?:（检索命中）)?：[\s\S]*$/, '').trim();
 }
 
 function friendlyError(error: unknown): string {
@@ -171,7 +177,24 @@ function newChat(): void {
   composer.value?.focus();
 }
 
+function retry(message: ChatMessage): void {
+  if (streaming.value) {
+    return;
+  }
+  const index = messages.value.findIndex((item) => item.id === message.id);
+  const userMessage = index > 0 ? messages.value[index - 1] : undefined;
+  if (!userMessage || userMessage.role !== 'user') {
+    return;
+  }
+  const question = userMessage.text;
+  messages.value.splice(index - 1, 2);
+  void send(question);
+}
+
 function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) {
+    return;
+  }
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
     void send();
@@ -219,7 +242,10 @@ onBeforeUnmount(() => controller?.abort());
               正在检索公司制度…
             </p>
             <p v-else class="message-text">{{ displayText(message) }}</p>
-            <p v-if="message.error" class="chat-error" role="alert">{{ message.error }}</p>
+            <p v-if="message.error" class="chat-error" role="alert">
+              {{ message.error }}
+              <button type="button" class="retry-button" @click="retry(message)">重试</button>
+            </p>
           </div>
           <div v-if="message.references.length > 0" class="sources">
             <div class="sources-title">
@@ -234,7 +260,7 @@ onBeforeUnmount(() => controller?.abort());
               >
                 <span class="source-index">{{ index + 1 }}</span>
                 <span class="source-title">{{ reference.title }}</span>
-                <span class="source-score">{{ Math.round(reference.similarity * 100) }}%</span>
+                <span class="source-score">排序分 {{ reference.similarity.toFixed(2) }}</span>
               </div>
             </div>
           </div>
